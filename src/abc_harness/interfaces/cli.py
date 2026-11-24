@@ -158,10 +158,15 @@ def _chat(
 ) -> int:
     from abc_harness.agent.session import ChatSession
 
-    read = terminal_reader(args.runs_dir / ".chat_history")
+    current = {"model": model}
+
+    def status() -> str:
+        m = current["model"]
+        return f"{m.name} · effort {m.effort} · /help for commands · Alt+Enter for a new line"
+
+    read = terminal_reader(args.runs_dir / ".chat_history", status)
     runner = DockerRunner()
     console = None if args.quiet else Console()
-    current = {"model": model}
 
     def switch(name: str, effort: str | None = None) -> str | None:
         try:

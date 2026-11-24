@@ -10,6 +10,8 @@ passes a prompt_toolkit session with history.
 
 from __future__ import annotations
 
+import os
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -295,11 +297,19 @@ def _effort_command(models: ModelControl | None, level: str) -> str:
     return f"The following tasks use effort {level}. Earlier tasks keep the effort they ran with."
 
 
-def terminal_reader(history_file: Path) -> Read:
-    """A prompt_toolkit line reader: history with the arrow keys, Enter sends, Alt+Enter (Esc Enter) adds a line."""
+def terminal_reader(history_file: Path, status: Callable[[], str] | None = None) -> Read:
+    """A prompt_toolkit line reader drawn as an input box: a rule above the prompt and below it a rule and a
+    status line (`status`, for example the model). History with the arrow keys, Enter sends, Alt+Enter (Esc
+    Enter) adds a line. When a line is sent, the box is erased and the prompt with the answer stays in the
+    scrollback, the answer highlighted, so the conversation reads as history above the next box.
+    """
+    import shutil
+
     from prompt_toolkit import PromptSession
+    from prompt_toolkit.application import get_app
     from prompt_toolkit.history import FileHistory
     from prompt_toolkit.key_binding import KeyBindings
+    from prompt_toolkit.styles import Style
 
     bindings = KeyBindings()
 
@@ -307,6 +317,41 @@ def terminal_reader(history_file: Path) -> Read:
     def _(event):  # type: ignore[no-untyped-def]
         event.current_buffer.insert_text("\n")
 
+    def rule() -> str:
+        return "─" * max(1, get_app().output.get_size().columns)
+
+    def toolbar() -> list[tuple[str, str]]:
+        line = [("class:rule", rule())]
+        text = status() if status else ""
+        return line + ([("", "\n"), ("class:status", f" {text}")] if text else [])
+
+    style = Style.from_dict({"rule": "#808080", "prompt": "bold", "status": "#808080",
+                             "bottom-toolbar": "noreverse bg:default", "bottom-toolbar.text": ""})  # fmt: skip
     history_file.parent.mkdir(parents=True, exist_ok=True)
-    prompt = PromptSession(history=FileHistory(str(history_file)), key_bindings=bindings)
-    return lambda message: prompt.prompt(message)
+    session: PromptSession[str] = PromptSession(history=FileHistory(str(history_file)), key_bindings=bindings,
+                                                style=style, erase_when_done=True)  # fmt: skip
+
+    def read(message: str) -> str:
+        head, _, prompt = message.rpartition("\n")
+        if head:
+            print(head)  # a question's lines stay above the box; only its last line is the prompt
+        answer = session.prompt(lambda: [("class:rule", rule() + "\n"), ("class:prompt", prompt)],
+                                bottom_toolbar=toolbar)  # fmt: skip
+        print()
+        print(_echo(prompt + answer, shutil.get_terminal_size().columns))
+        return answer
+
+    return read
+
+
+ECHO_COLOR = "\033[48;5;237m"  # the researcher's lines in the scrollback: a dark grey band
+
+
+def _echo(text: str, width: int) -> str:
+    """The sent line as it stays in the scrollback: each line on a grey band padded to the terminal width."""
+    from prompt_toolkit.utils import get_cwidth  # counts a CJK character as two columns
+
+    if not sys.stdout.isatty() or "NO_COLOR" in os.environ:
+        return text
+    return "\n".join(f"{ECHO_COLOR}{line}{' ' * max(0, width - get_cwidth(line))}\033[0m"
+                     for line in text.split("\n"))  # fmt: skip

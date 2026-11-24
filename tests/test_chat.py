@@ -11,7 +11,7 @@ from doubles.scripted_model import ScriptedModel, last_tool_result, run_last_pro
 from test_literature import blocksim_plan
 
 from abc_harness.agent.session import ChatSession
-from abc_harness.interfaces.chat import HELP, ModelControl, run_chat
+from abc_harness.interfaces.chat import HELP, ModelControl, _echo, run_chat
 
 
 class Inputs:
@@ -276,3 +276,15 @@ def test_switching_to_a_model_without_the_current_effort_moves_to_its_nearest_le
              out.append, models=models)  # fmt: skip
     assert "The following tasks use qwen3.8-flash. It cannot see images" in "\n".join(out)
     assert "It has no effort high, so the effort is now medium." in "\n".join(out)
+
+
+def test_echo_pads_each_sent_line_to_the_terminal_width_counting_cjk_as_two(monkeypatch):
+    monkeypatch.setattr("sys.stdout.isatty", lambda: True)
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    lines = _echo("› 你好\n  ok", 10).split("\n")
+    assert [re.sub(r"\033\[[0-9;]*m", "", line) for line in lines] == ["› 你好    ", "  ok      "]
+
+
+def test_echo_leaves_the_line_plain_without_a_terminal(monkeypatch):
+    monkeypatch.setattr("sys.stdout.isatty", lambda: False)
+    assert _echo("› hi", 10) == "› hi"

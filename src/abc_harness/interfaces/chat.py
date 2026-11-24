@@ -369,17 +369,35 @@ def terminal_reader(
             for text, about, back in completions(document.text_before_cursor, models):
                 yield Completion(text, start_position=-back, display_meta=about)
 
+    def menu_rows() -> int:
+        """Blank rows opened between the top rule and the prompt while the menu is open: prompt_toolkit draws
+        the menu only inside the rows it owns, and it opens upward there because the box sits at the bottom."""
+        buffer = session.default_buffer
+        if buffer.complete_state is None:
+            return 0
+        return min(MENU_ROWS, len(completions(buffer.document.text_before_cursor, models)))
+
     history_file.parent.mkdir(parents=True, exist_ok=True)
     session: PromptSession[str] = PromptSession(history=FileHistory(str(history_file)), key_bindings=bindings,
                                                 style=style, erase_when_done=True, completer=SlashCompleter(),
-                                                complete_while_typing=True)  # fmt: skip
+                                                complete_while_typing=True, reserve_space_for_menu=0)  # fmt: skip
 
     def read(message: str) -> str:
         head, _, prompt = message.rpartition("\n")
         if head:
             print(head)  # a question's lines stay above the box; only its last line is the prompt
-        answer = session.prompt(lambda: [("class:rule", rule() + "\n"), ("class:prompt", prompt)],
-                                bottom_toolbar=toolbar)  # fmt: skip
+        opened = {"most": 0}
+
+        def box() -> list[tuple[str, str]]:
+            # The menu opens upward into blank rows between the top rule and the prompt. prompt_toolkit never
+            # shrinks the rows it owns while reading, so once the menu closes those rows move above the box:
+            # the box keeps its size at the bottom, and sending the line erases the blank rows with it.
+            rows = menu_rows()
+            opened["most"] = max(opened["most"], rows)
+            return [("", "\n" * (opened["most"] - rows)), ("class:rule", rule() + "\n" * (1 + rows)),
+                    ("class:prompt", prompt)]
+
+        answer = session.prompt(box, bottom_toolbar=toolbar)
         print()
         print(_echo(prompt + answer, shutil.get_terminal_size().columns))
         return answer
@@ -387,6 +405,7 @@ def terminal_reader(
     return read
 
 
+MENU_ROWS = 16  # the most completions prompt_toolkit's menu shows at once; it scrolls for more
 ECHO_COLOR = "\033[48;5;237m"  # the researcher's lines in the scrollback: a dark grey band
 
 

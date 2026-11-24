@@ -22,19 +22,25 @@ Write = Callable[[str], None]
 PREVIEW_CHARS = 200
 SPINNER = "₿|"  # a coin turning: its face, then its edge
 SPINNER_COLOR = "\033[38;5;214m"  # bitcoin gold
-# The B cut out of the coin in the chat's opening screen, before it is scaled.
+# The ₿ cut out of the coin in the chat's opening screen, before it is scaled.
 COIN_GLYPH = (
-    "########...",
-    "###...###..",
-    "###....###.",
-    "###...###..",
-    "#########..",
-    "###.....###",
-    "###......##",
-    "###.....###",
-    "#########..",
+    ".....###.###......",
+    ".....###.###......",
+    "##############....",
+    "...####.....####..",
+    "...####......####.",
+    "...####......####.",
+    "...####.....####..",
+    "...############...",
+    "...####.......####",
+    "...####........###",
+    "...####........###",
+    "...####.......####",
+    "##############....",
+    ".....###.###......",
+    ".....###.###......",
 )
-COIN_DIAMETER, COIN_GLYPH_SHARE = 34, 0.42
+COIN_DIAMETER, COIN_GLYPH_SHARE = 34, 0.56
 SPLASH_BELOW = 6  # rows kept under the coin: the greeting lines and the input box with its status line
 # The tool argument that best says what a call is about, in this order.
 TARGET_KEYS = ("path", "pattern", "query", "command", "name", "simulator", "paper", "figure")
@@ -201,7 +207,7 @@ class Console:
 
 
 def coin(diameter: int = COIN_DIAMETER, samples: int = 4) -> list[str]:
-    """A gold coin with a B cut out of it, as text. Each character cell holds two square pixels
+    """A gold coin with a ₿ cut out of it, as text. Each character cell holds two square pixels
     (half blocks), and each pixel is gold when most of its samples are, which smooths the edges."""
     glyph_h, glyph_w = len(COIN_GLYPH), len(COIN_GLYPH[0])
     scale = diameter * COIN_GLYPH_SHARE / glyph_h

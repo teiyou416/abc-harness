@@ -131,7 +131,7 @@ def run(ctx: ToolContext, args: dict[str, Any]) -> str:
     if ctx.execution:
         raise ToolError("this task already ran a plan; write your final answer instead")
     if "execution_image" in args:
-        raise ToolError("plan refused: leave out execution_image; the harness pins the image itself")
+        raise ToolError("plan refused: leave out execution_image; the harness chooses the simulator's image")
     try:
         plan = validate_plan(dict(args))
     except (PlanError, SimulatorError) as e:
@@ -140,7 +140,7 @@ def run(ctx: ToolContext, args: dict[str, Any]) -> str:
     if problems:
         raise ToolError("plan refused: " + "; ".join(problems))
     try:
-        plan = ctx.task.pin_image(plan)
+        ctx.task.simulator_image(plan.simulator)  # a missing image ends the task before the review
     except RunnerError as e:
         raise EndTask(FAILED, str(e)) from e
     ctx.task.add_plan(plan)

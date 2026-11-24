@@ -31,8 +31,7 @@ def run(ctx: ToolContext, args: dict[str, Any]) -> str:
     old, new = args.get("old_text"), args.get("new_text")
     if not isinstance(old, str) or not isinstance(new, str) or not old:
         raise ToolError("old_text must be non-empty text and new_text must be text")
-    assert plan.execution_image is not None
-    ctx.task.workspace.edited(plan.simulator, plan.execution_image)
+    ctx.task.workspace.edited(plan.simulator, ctx.task.simulator_image(plan.simulator))
     try:
         target = ctx.task.workspace.target(path, plan.permitted_paths)
     except EditRefused as e:

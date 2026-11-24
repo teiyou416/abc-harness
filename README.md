@@ -246,7 +246,8 @@ entry in `runs/<task_id>/results.json`. For a BlockSim run, leave out
 | `history.md` | (agent tasks) every message of every context window, with full tool results |
 | `figures/` | (agent tasks) each figure the agent drew: PNG, SVG, the script that drew it, its output, and `index.json` with the captions; the report shows them |
 | `literature.json`, `papers/` | (agent tasks) searches, found and opened library papers, full texts, PDFs and their parser output, viewed figures |
-| `manifest.json` | simulator commit, image ID, command, limits, PDF parses, and task status |
+| `manifest.json` | simulator commit, image ID, command, limits, PDF parses, and task status; `images` names each image the task ran and its versions file |
+| `images/<name>.txt` | what each image the task ran holds: Python and system packages, simulator commit |
 | `results.json`, `report.md` | per-run status and metrics, and the readable report |
 | `answer.md` | the agent's final answer on its own (also in `report.md` under "Agent summary"); the judge and the number check read it |
 | `raw/<run_id>/` | the simulator's own output: `stdout.txt`, `blockList.txt`, `static.json` from SimBlock; `result.xlsx` and one CSV per sheet from BlockSim |

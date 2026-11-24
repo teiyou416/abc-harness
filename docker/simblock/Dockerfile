@@ -19,6 +19,14 @@ RUN mkdir -p /opt/simblock \
  && rm /tmp/simblock.tar.gz \
  && echo "${SIMBLOCK_COMMIT}" > /opt/simblock/REVISION
 
+# What this image holds, for the record each task keeps (docs/image-versions.md).
+RUN mkdir -p /opt/abc-harness && { \
+      echo "## image"; echo "simblock"; \
+      echo "## source"; echo "SimBlock ${SIMBLOCK_COMMIT}"; java -version 2>&1; \
+      echo "## python"; echo "(none)"; \
+      echo "## system"; dpkg-query -W -f='${Package} ${Version}\n'; \
+    } > /opt/abc-harness/versions.txt
+
 LABEL org.abc-harness.simulator="simblock" \
       org.abc-harness.simblock-commit="${SIMBLOCK_COMMIT}"
 

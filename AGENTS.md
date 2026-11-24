@@ -41,8 +41,9 @@ as defined there, and add a term there before using a new one.
 3. **Require approval before execution.** The agent may read files and search
    sources while drafting a plan. Before modifying experiment files or starting
    a simulation, the harness records approval for the specific plan version. A
-   change to the simulator, parameters, metrics, permitted edits, validation
-   check, or execution image requires a new plan version and fresh approval.
+   change to the simulator, parameters, metrics, permitted edits, or validation
+   check requires a new plan version and fresh approval. The execution image is
+   not part of the approval; the manifest records the one each task used.
    Only `abc-harness tune` approves without the researcher, and its records
    and reports say so ([tuning](docs/test/tuning.md)).
 4. **Enforce limits in code.** Write only inside the task workspace. There,
@@ -90,5 +91,5 @@ model client.
 ## Commands
 
 `make check` (lint + offline tests) · `make test` · `make test-docker` · `make test-live` · `make eval-judge` · `make lint` · `make fmt`
-`make image` (build every image) · `make example` / `make example-blocksim` (review and run an example plan)
+`make image` (build every image) · `uv run abc-harness image versions` (refresh docs/image-versions.md) · `make example` / `make example-blocksim` (review and run an example plan)
 `uv run abc-harness ask "<question>"` (agent drafts a plan; `--skill <name>` pins a skill) · `uv run abc-harness chat` (conversation, one task per request) · `uv run abc-harness trace summary runs/<task_id>` · `uv run abc-harness export runs/<task_id>` · `uv run abc-harness tune --note "<change>"` (unattended tuning run) · `uv run abc-harness results` (rebuild `results/`) · `uv run abc-harness clean` (list removable sandbox files; `--yes` removes) · `uv run abc-harness judge runs/<task_id>`

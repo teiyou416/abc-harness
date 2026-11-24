@@ -10,7 +10,8 @@
 # python:3.11-slim, pinned by digest.
 FROM python@sha256:07d4824036af339fa1b6ef769cc99d9c10a141769538b52b3b597c84f7a7b535
 
-RUN pip install --no-cache-dir pandas==1.5.3 numpy==1.26.4 xlsxwriter==3.2.0 openpyxl==3.1.5
+COPY requirements.txt /opt/abc/requirements.txt
+RUN pip install --no-cache-dir --no-deps -r /opt/abc/requirements.txt
 
 ARG BLOCKSIM_COMMIT=603361dab49101cdd820dbfd86e19536d841cbae
 
@@ -24,6 +25,14 @@ RUN mkdir -p /opt/blocksim/src \
  && echo "${BLOCKSIM_COMMIT}" > /opt/blocksim/REVISION
 
 COPY xlsx_to_csv.py /opt/abc/xlsx_to_csv.py
+
+# What this image holds, for the record each task keeps (docs/image-versions.md).
+RUN mkdir -p /opt/abc-harness && { \
+      echo "## image"; echo "blocksim"; \
+      echo "## source"; echo "BlockSim ${BLOCKSIM_COMMIT}"; \
+      echo "## python"; pip freeze; \
+      echo "## system"; dpkg-query -W -f='${Package} ${Version}\n'; \
+    } > /opt/abc-harness/versions.txt
 
 LABEL org.abc-harness.simulator="blocksim" \
       org.abc-harness.blocksim-commit="${BLOCKSIM_COMMIT}"

@@ -1,0 +1,12 @@
+# Every Python package of the BlockSim image, transitive ones included, at the
+# versions verified on 2026-11-25. Installed with --no-deps, so nothing else
+# comes in. pandas stays on 1.5.3: BlockSim calls ExcelWriter.save().
+et_xmlfile==2.0.0
+numpy==1.26.4
+openpyxl==3.1.5
+packaging==26.3
+pandas==1.5.3
+python-dateutil==4.0.0
+pytz==2026.6
+tzdata==2026.6
+XlsxWriter==3.2.0

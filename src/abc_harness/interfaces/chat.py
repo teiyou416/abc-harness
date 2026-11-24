@@ -300,7 +300,8 @@ def _effort_command(models: ModelControl | None, level: str) -> str:
 def terminal_reader(history_file: Path, status: Callable[[], str] | None = None) -> Read:
     """A prompt_toolkit line reader drawn as an input box: a rule above the prompt and below it a rule and a
     status line (`status`, for example the model). History with the arrow keys, Enter sends, Alt+Enter (Esc
-    Enter) adds a line. When a line is sent, the box is erased and the prompt with the answer stays in the
+    Enter) adds a line. On a terminal it starts by pushing the cursor to the last row, so the box sits at
+    the bottom from the first prompt. When a line is sent, the box is erased and the prompt with the answer stays in the
     scrollback, the answer highlighted, so the conversation reads as history above the next box.
     """
     import shutil
@@ -327,6 +328,9 @@ def terminal_reader(history_file: Path, status: Callable[[], str] | None = None)
 
     style = Style.from_dict({"rule": "#808080", "prompt": "bold", "status": "#808080",
                              "bottom-toolbar": "noreverse bg:default", "bottom-toolbar.text": ""})  # fmt: skip
+    if sys.stdout.isatty():
+        # Push the cursor to the last row so the box starts at the bottom and the history scrolls up above it.
+        print("\n" * (shutil.get_terminal_size().lines - 1), end="", flush=True)
     history_file.parent.mkdir(parents=True, exist_ok=True)
     session: PromptSession[str] = PromptSession(history=FileHistory(str(history_file)), key_bindings=bindings,
                                                 style=style, erase_when_done=True)  # fmt: skip

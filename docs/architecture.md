@@ -331,3 +331,39 @@ applies them.
   limits, the task label, and its own timeout.
 - Nothing is installed at runtime. A new dependency means a new image, which
   requires a new plan version and fresh approval.
+
+### Cloud runner (planned, M5.4)
+
+`execution/modal_runner.py` will implement the same `Runner` protocol as the
+Docker runner with Modal Sandboxes, so the task, the tools, and the agent do
+not change.
+
+- **Images.** Each image is pushed to a public registry (GitHub Container
+  Registry) and pinned by digest, `ghcr.io/<owner>/abc-harness-sim@sha256:...`.
+  A plan's `execution_image` becomes that digest for both runners, so a plan
+  approved on one runner names the same bytes on the other. `image build`
+  stays for development; researchers pull.
+- **Choosing.** `--runner docker|modal`, default from `ABC_HARNESS_RUNNER` in
+  `.env`, else `docker`. The manifest and report record the runner. The runner
+  is not part of the plan version: the spike showed identical results across
+  runners, and the image digest is what fixes the environment.
+- **One sandbox per container today.** Every simulation run, sandbox command,
+  figure script, and PDF parse gets a new sandbox with `block_network=True`,
+  the same CPU and memory as its Docker container, and a Modal-side timeout of
+  its own timeout plus 5 minutes. Inputs go in as a tar stream on stdin and the
+  declared outputs come back the same way; nothing else is read back, which is
+  how the read-only source of sandbox exec is kept on Modal.
+- **Parallel runs.** With the Modal runner, a plan's runs execute up to 8 at a
+  time. Records, raw output, and the report keep the plan's order. The Docker
+  runner stays sequential.
+- **Cleanup.** Each sandbox is tagged with its task ID. `cleanup(task_id)`
+  lists the tagged sandboxes and terminates them, on every path that removes
+  Docker containers today: the end of a task, a limit, an error, and Ctrl-C.
+  The Modal-side timeout ends a sandbox even if the harness itself dies.
+- **Cloud spend.** The harness estimates each sandbox's cost from its lifetime,
+  CPU, and memory at list prices, records it in the trace, and stops the task
+  like any other limit when the task's estimate reaches the
+  [cloud spend limit](project-spec.md#limits). `/status` shows the month's
+  estimate. Modal's own workspace budget is the researcher's backstop.
+- **Credentials.** `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET` live in `.env` and
+  go only to the Modal client. No key enters a sandbox.

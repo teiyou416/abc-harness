@@ -44,6 +44,9 @@ Every number that bounds a task lives in this table; other documents name the li
 | Output per judge reply, thinking included | 16,384 tokens | `agent/judge.py` |
 | Time per judge call, retries included | 120 seconds | `agent/judge.py` |
 | Docker Desktop memory | 12 GB, to parse a PDF beside a simulation run | the researcher's Docker settings |
+| Cloud spend per task, estimated from sandbox seconds at list prices (planned, Modal runner only) | $2; `--cloud-limit-usd` changes it | `execution/limits.py` |
+| Sandboxes running at once per task (planned, Modal runner only) | 8 | `execution/modal_runner.py` |
+| A sandbox's lifetime on Modal's side, the backstop if the harness dies (planned) | its run's timeout plus 5 minutes | `execution/modal_runner.py` |
 
 ## Simulator selection
 
@@ -81,6 +84,8 @@ Each supported simulator has a capability card in the repository. A card lists w
 ## Execution environment
 
 Simulators run in a prebuilt Docker image with pinned simulator revisions, no network access, and no API key. The harness and model client stay on the host. [architecture.md](architecture.md#execution-environment) describes the mechanism.
+
+Planned ([M5.4](development-plan.md#m54-cloud-runner-planned)): the same images can run in Modal Sandboxes instead of local Docker, so a researcher needs no Docker. The researcher chooses the runner (`docker` or `modal`); the agent cannot. Every rule above holds in the cloud: the image is pinned by registry digest, sandboxes have no network and no API key, and the harness, not the agent, creates and removes them. Simulation inputs and outputs then pass through Modal, a third party. A spike on 2026-11-24 ran one SimBlock run locally (arm64) and on Modal (x86_64) from the same inputs and seed: every raw output was byte-identical except SimBlock's own wall-clock line in `stdout.txt`, and the sandbox reached neither DNS nor TCP.
 
 ## Literature sources
 

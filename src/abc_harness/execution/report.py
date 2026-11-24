@@ -59,6 +59,7 @@ def write_report(
     ]
     lines += _pdf_parse_line(manifest)
     lines += _approver_line(artifact_dir, plan.version)
+    lines += _cloud_line(manifest)
     lines += _skills_line(manifest)
     if manifest.get("test_double"):
         lines.append("- **These results come from a test double, not from a real simulator.**")
@@ -155,6 +156,13 @@ def metric_rows(records: list[RunRecord], metrics: list[str]) -> list[tuple[str,
     return rows
 
 
+def _cloud_line(manifest: dict[str, Any]) -> list[str]:
+    if manifest.get("runner") != "modal" and not manifest.get("cloud_usd"):
+        return []
+    usd = manifest.get("cloud_usd", 0)
+    return [f"- Runner: {manifest.get('runner')}; estimated cloud spend ${usd:.4f} at list prices"]
+
+
 def _skills_line(manifest: dict[str, Any]) -> list[str]:
     """The researcher's skills the agent followed: pinned ones were in its prompt, read ones it chose."""
     skills = manifest.get("skills") or []
@@ -183,6 +191,7 @@ def _write_planless_report(artifact_dir: Path, manifest: dict[str, Any], summary
         "- No simulation run was started.",
     ]
     lines += _skills_line(manifest)
+    lines += _cloud_line(manifest)
     lines += _pdf_parse_line(manifest)
     if (artifact_dir / "sandbox").exists():
         lines.append("- The agent ran sandbox commands (`sandbox/`) and edited source (`workspace/edited/`); "

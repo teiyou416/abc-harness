@@ -21,7 +21,8 @@ import shutil
 import tarfile
 import tempfile
 import time
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
@@ -36,6 +37,14 @@ TIMEOUT_EXIT = 124  # what `timeout` returns when it stops a command
 # (python in the BlockSim image) ignored terminate and Modal waited out its 30-second grace period. A shell that
 # traps TERM stops within a second.
 IDLE_ENTRYPOINT = ("sh", "-c", "trap 'exit 0' TERM; while :; do sleep 1; done")
+# Modal's list prices for Sandboxes, per second: CPU per requested core (Modal's `cpu` unit), memory per GiB.
+# Taken from third-party summaries on 2026-11-24; Modal's usage page is the bill. Used only to estimate spend.
+USD_PER_CORE_SECOND = 0.0000394
+USD_PER_GIB_SECOND = 0.0000067
+
+
+def estimated_usd(seconds: float, cpu: float, memory_mb: int) -> float:
+    return seconds * (cpu * USD_PER_CORE_SECOND + memory_mb / 1024 * USD_PER_GIB_SECOND)
 
 
 class Sandbox(Protocol):
@@ -71,6 +80,7 @@ class ModalRunner:
 
     def __post_init__(self) -> None:
         self._built: dict[str, str] = {}
+        self.spent_usd = 0.0  # estimated spend on every sandbox this runner started, at list prices
 
     def image_info(self, image: str) -> dict[str, str]:
         """Build (or take from Modal's cache) the image for a tag. A Modal image ID passes through unchanged."""
@@ -88,14 +98,11 @@ class ModalRunner:
 
     def export(self, image: str, image_path: str, dest: Path) -> None:
         """Copy a file or folder out of the image to `dest`, as `docker cp` does."""
-        sandbox = self._create(image, "export", self.cpus, self.memory_mb, 120)
-        try:
+        with self._sandbox(image, "export", self.cpus, self.memory_mb, 120) as sandbox:
             parent, _, name = image_path.rstrip("/").rpartition("/")
             code, data = sandbox.exec(["tar", "-c", "-C", parent or "/", name])
             if code != 0:
                 raise RunnerError(f"{image_path} is not in image {image}")
-        finally:
-            sandbox.terminate()
         with tempfile.TemporaryDirectory() as tmp:
             _untar(data, Path(tmp))
             shutil.move(str(Path(tmp) / name), dest)
@@ -105,16 +112,13 @@ class ModalRunner:
     ) -> RunOutcome:
         """One simulation run: upload the run directory, run the command, and bring the directory back."""
         started = time.monotonic()
-        sandbox = self._create(image, task_id, self.cpus, self.memory_mb, timeout_seconds)
-        try:
+        with self._sandbox(image, task_id, self.cpus, self.memory_mb, timeout_seconds) as sandbox:
             sandbox.exec(["mkdir", "-p", CONTAINER_WORKDIR])
             code, _ = sandbox.exec(["tar", "-x", "-C", CONTAINER_WORKDIR], stdin=_tar(workdir))
             if code != 0:
                 raise RunnerError(f"could not upload {workdir.name} to the sandbox")
             code, _ = sandbox.exec(["sh", "-c", _limited(command, timeout_seconds)], workdir=CONTAINER_WORKDIR)
             _, data = sandbox.exec(["tar", "-c", "-C", CONTAINER_WORKDIR, "."])
-        finally:
-            sandbox.terminate()
         _untar(data, workdir)
         timed_out = code == TIMEOUT_EXIT
         return RunOutcome(None if timed_out else code, timed_out, time.monotonic() - started)
@@ -136,6 +140,20 @@ class ModalRunner:
                 sandbox.terminate()
         except Exception as e:
             raise RunnerError(f"could not end the task's Modal sandboxes: {e}") from e
+
+    @contextmanager
+    def _sandbox(self, image: str, task_id: str, cpu: float, memory_mb: int,
+                 timeout_seconds: float) -> Iterator[Sandbox]:  # fmt: skip
+        """A sandbox that is terminated on the way out, whatever happens, and whose lifetime is charged."""
+        sandbox = self._create(image, task_id, cpu, memory_mb, timeout_seconds)
+        started = time.monotonic()
+        try:
+            yield sandbox
+        finally:
+            try:
+                sandbox.terminate()
+            finally:
+                self.spent_usd += estimated_usd(time.monotonic() - started, cpu, memory_mb)
 
     def _create(self, image: str, task_id: str, cpu: float, memory_mb: int, timeout_seconds: float) -> Sandbox:
         image_id = self.image_info(image)["image_id"]

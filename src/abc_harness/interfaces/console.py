@@ -298,6 +298,11 @@ def task_summary(task_dir: Path) -> list[str]:
                      f"({cached:,} from cache), {tokens.get('output_tokens', 0):,} out")  # fmt: skip
     if trace.get("model_calls"):
         lines.append(estimated_cost_line(task_dir / "trace.jsonl", str(manifest.get("model") or "")))
+    if manifest.get("runner") == "modal" or manifest.get("cloud_usd"):
+        limit = (manifest.get("limits") or {}).get("cloud_limit_usd")
+        of = f" of ${limit:.2f}" if limit is not None else ""
+        lines.append(f"Cloud: an estimated ${manifest.get('cloud_usd', 0):.4f}{of} on Modal sandboxes at list prices "
+                     "(Modal's usage page is the bill)")  # fmt: skip
     if trace.get("tool_calls"):
         calls = ", ".join(f"{name} {n}" for name, n in sorted(trace["tool_calls"].items()))
         lines.append(f"Tools: {calls}; {trace.get('tool_errors', 0)} refused or failed")
@@ -313,6 +318,19 @@ def task_summary(task_dir: Path) -> list[str]:
 
 
 CURRENCY_SIGNS = {"USD": "$", "CNY": "¥"}
+
+
+def cloud_usd_this_month(runs_root: Path, now: datetime | None = None) -> float:
+    """The estimated cloud spend of every task under `runs_root` created this calendar month, chat replies
+    included, from their manifests."""
+    now = now or datetime.now().astimezone()
+    total = 0.0
+    for manifest_file in [*runs_root.glob("*/manifest.json"), *runs_root.glob("sessions/*/replies/*/manifest.json")]:
+        manifest = _read_json(manifest_file) or {}
+        created = str(manifest.get("created_at", ""))
+        if created[:7] == now.strftime("%Y-%m") and manifest.get("cloud_usd"):
+            total += float(manifest["cloud_usd"])
+    return total
 
 
 def judgment_lines(record: dict[str, Any]) -> list[str]:

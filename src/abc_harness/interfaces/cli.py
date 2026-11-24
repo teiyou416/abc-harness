@@ -24,7 +24,12 @@ from abc_harness.agent.model import (
 from abc_harness.agent.secrets import DEFAULT_ENV_FILE, Secrets
 from abc_harness.execution.export import ExportError, export_task
 from abc_harness.execution.figures import PLOT_IMAGE
-from abc_harness.execution.limits import DEFAULT_LLM_CALL_LIMIT, DEFAULT_TIME_LIMIT_SECONDS, Budget
+from abc_harness.execution.limits import (
+    DEFAULT_CLOUD_LIMIT_USD,
+    DEFAULT_LLM_CALL_LIMIT,
+    DEFAULT_TIME_LIMIT_SECONDS,
+    Budget,
+)
 from abc_harness.execution.runner import DockerRunner, RunnerError, build_image
 from abc_harness.execution.task import TaskResult, run_task
 from abc_harness.execution.trace import summarize_trace
@@ -119,6 +124,8 @@ def build_parser() -> argparse.ArgumentParser:
                        help="active runtime limit per task (default: 7200)")  # fmt: skip
         p.add_argument("--quiet", action="store_true",
                        help="hide live progress: the status line and the line kept for each tool call")  # fmt: skip
+        p.add_argument("--cloud-limit-usd", type=float, default=DEFAULT_CLOUD_LIMIT_USD,
+                       help=f"estimated cloud spend per task on the Modal runner (default: {DEFAULT_CLOUD_LIMIT_USD})")  # fmt: skip
         p.add_argument("--runner", choices=RUNNERS,
                        help=f"where images run (default: {RUNNER_SETTING} in .env, else {DEFAULT_RUNNER})")  # fmt: skip
         p.add_argument("--env-file", type=Path, default=DEFAULT_ENV_FILE, help="file holding API keys")
@@ -223,7 +230,8 @@ def _chat(
             text, current["model"], runner,
             lambda question: prompt_answer(question, read=read),
             lambda plan: prompt_decision(plan, read=read, allow_revise=True),
-            budget=lambda: Budget(time_limit_seconds=args.time_limit_seconds, llm_call_limit=args.llm_call_limit),
+            budget=lambda: Budget(time_limit_seconds=args.time_limit_seconds, llm_call_limit=args.llm_call_limit,
+                                 cloud_limit_usd=args.cloud_limit_usd),
             literature=literature, redact=redact, on_event=console, on_start=_announce, library_dir=args.library,
             skills_dir=args.skills_dir, pinned_skills=list(skills.pinned),
         )  # fmt: skip
@@ -282,7 +290,8 @@ def _tune(
         result = run_agent_task(
             request, model, runner, lambda question: NO_RESEARCHER_REPLY, AutoApprove(),
             runs_root=args.runs_dir,
-            budget=Budget(time_limit_seconds=args.time_limit_seconds, llm_call_limit=args.llm_call_limit),
+            budget=Budget(time_limit_seconds=args.time_limit_seconds, llm_call_limit=args.llm_call_limit,
+                                 cloud_limit_usd=args.cloud_limit_usd),
             redact=redact, literature=literature, on_start=_announce, library_dir=args.library,
             on_event=None if args.quiet else Console(),
         )  # fmt: skip
@@ -487,7 +496,8 @@ def main(argv: list[str] | None = None) -> int:
             prompt_answer,
             lambda plan: prompt_decision(plan, allow_revise=True),
             runs_root=args.runs_dir,
-            budget=Budget(time_limit_seconds=args.time_limit_seconds, llm_call_limit=args.llm_call_limit),
+            budget=Budget(time_limit_seconds=args.time_limit_seconds, llm_call_limit=args.llm_call_limit,
+                                 cloud_limit_usd=args.cloud_limit_usd),
             redact=secrets.redact,
             literature=literature,
             on_start=_announce,
@@ -512,7 +522,7 @@ def main(argv: list[str] | None = None) -> int:
         runner,
         prompt_decision,
         runs_root=args.runs_dir,
-        budget=Budget(time_limit_seconds=args.time_limit_seconds),
+        budget=Budget(time_limit_seconds=args.time_limit_seconds, cloud_limit_usd=args.cloud_limit_usd),
         on_start=_announce,
         on_event=None if args.quiet else Console(),
     )

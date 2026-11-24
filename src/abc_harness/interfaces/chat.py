@@ -341,6 +341,8 @@ def terminal_reader(
     from prompt_toolkit.completion import Completer, Completion
     from prompt_toolkit.history import FileHistory
     from prompt_toolkit.key_binding import KeyBindings
+    from prompt_toolkit.output import create_output
+    from prompt_toolkit.output.vt100 import Vt100_Output
     from prompt_toolkit.styles import Style
 
     bindings = KeyBindings()
@@ -377,9 +379,21 @@ def terminal_reader(
         # menu keeps showing every entry while you move through them.
         return min(MENU_ROWS, len(state.completions)) if state else 0
 
+    class FittedOutput(Vt100_Output):
+        """Draws the box at the height it needs. Asking the terminal where the cursor is (CPR) makes
+        prompt_toolkit stretch the box from the cursor to the bottom row, so a prompt that starts mid-screen,
+        as one does after the menu has grown the box upward, fills the rest of the screen. Without CPR it
+        hides the status line unless it is told the rows below the cursor, so it is told one."""
+
+        def get_rows_below_cursor_position(self) -> int:
+            return 1
+
+    output = FittedOutput.from_pty(sys.stdout) if sys.stdout.isatty() else create_output()
+    if isinstance(output, FittedOutput):
+        output.enable_cpr = False
     history_file.parent.mkdir(parents=True, exist_ok=True)
     session: PromptSession[str] = PromptSession(history=FileHistory(str(history_file)), key_bindings=bindings,
-                                                style=style, erase_when_done=True, completer=SlashCompleter(),
+                                                style=style, erase_when_done=True, completer=SlashCompleter(), output=output,
                                                 complete_while_typing=True, reserve_space_for_menu=0)  # fmt: skip
 
     def read(message: str) -> str:

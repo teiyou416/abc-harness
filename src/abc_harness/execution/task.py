@@ -94,6 +94,7 @@ class Task:
         **manifest_fields: Any,
     ) -> None:
         self.runner = runner
+        self.images: dict[str, str] = {}  # simulator name -> the image ID this task uses (simulator_image)
         # Parsed PDFs, keyed by parser image and PDF content, shared by all tasks under runs_root.
         self.pdf_cache = pdf_cache or runs_root / ".cache" / "pdf"
         self.pdf_parses: list[dict[str, Any]] = []
@@ -124,16 +125,13 @@ class Task:
         }
         self.trace.event("task_started", task_id=self.task_id, **manifest_fields)
 
-    def pin_image(self, plan: Plan) -> Plan:
-        """Fix the execution image by ID, so the plan version, and with it the approval, covers the image.
-
-        A plan without `execution_image` gets the ID the simulator's image tag points to now. A plan that
-        already names one (for example a plan.json from an earlier task) keeps it if that image still exists.
-        Raises RunnerError when the image is missing.
-        """
-        image = plan.execution_image or get_simulator(plan.simulator).image_tag
-        image_id = self.runner.image_info(image)["image_id"]
-        return Plan({**plan.data, "execution_image": image_id})
+    def simulator_image(self, simulator_name: str) -> str:
+        """The image ID this task uses for a simulator: the one its image tag points to the first time the task
+        asks, kept for the rest of the task, so the source the agent reads, the sandbox, and the runs share one
+        image. Plans do not pin it; the manifest records it. Raises RunnerError when the image is missing."""
+        if simulator_name not in self.images:
+            self.images[simulator_name] = self.runner.image_info(get_simulator(simulator_name).image_tag)["image_id"]
+        return self.images[simulator_name]
 
     def approved_plan(self) -> Plan | None:
         """The plan version the researcher's latest decision approved, if that decision was an approval."""
@@ -144,21 +142,22 @@ class Task:
 
     def original_source(self, simulator_name: str) -> Path:
         """The simulator source for reading, exported from the image its tag points to now."""
-        image = self.runner.image_info(get_simulator(simulator_name).image_tag)["image_id"]
+        image = self.simulator_image(simulator_name)
         self.started_containers = True
         return self.workspace.original(simulator_name, image)
 
     def sandbox(self, plan: Plan, command: str, timeout_seconds: float) -> tuple[RunOutcome, str]:
         """Sandbox exec for an approved plan with permitted edits. Returns (outcome, saved log path)."""
         require_approval(self.artifact_dir, plan.version)
-        assert plan.execution_image is not None and plan.permitted_paths
-        edited = self.workspace.edited(plan.simulator, plan.execution_image)
+        assert plan.permitted_paths
+        image = self.simulator_image(plan.simulator)
+        edited = self.workspace.edited(plan.simulator, image)
         self.sandbox_calls += 1
         name = f"sandbox-{self.sandbox_calls}"
         timeout = min(timeout_seconds, self.budget.remaining_seconds)
         self.started_containers = True
         self.trace.event("sandbox_started", call=self.sandbox_calls, command=command, timeout_seconds=timeout)
-        outcome = self.runner.sandbox(plan.execution_image, self.task_id, name, edited, self.workspace.scratch_dir,
+        outcome = self.runner.sandbox(image, self.task_id, name, edited, self.workspace.scratch_dir,
                                       command, timeout)  # fmt: skip
         log = Path("sandbox") / f"{self.sandbox_calls:03d}.log"
         (self.artifact_dir / log).parent.mkdir(exist_ok=True)
@@ -246,8 +245,7 @@ class Task:
         path = self.artifact_dir / "plans" / f"{plan.short_version}.json"
         path.write_text(canonical_json(plan.data) + "\n", encoding="utf-8")
         self.trace.event("plan_proposed", plan_version=plan.version, runs=len(plan.runs()),
-                         validation_runs=len(plan.validation_runs()),
-                         execution_image=plan.execution_image)  # fmt: skip
+                         validation_runs=len(plan.validation_runs()))  # fmt: skip
 
     def review(self, plan: Plan, decide: DecideFn) -> tuple[str, str]:
         """Show a plan to the researcher, outside the active-runtime budget, and record the decision."""
@@ -266,14 +264,7 @@ class Task:
         if self.executed is not None:
             raise RuntimeError(f"this task already executed plan {self.executed.short_version}")
         simulator = get_simulator(plan.simulator)
-        image = plan.execution_image
-        if image is None:
-            raise NotApproved("the plan names no execution image; the harness pins one before review")
-        try:
-            self.runner.image_info(image)
-        except RunnerError as e:
-            raise NotApproved(f"the approved execution image {image} is no longer available; "
-                              "propose a new plan version for the current image") from e  # fmt: skip
+        image = self.simulator_image(plan.simulator)
         self.started_containers = True
         original = self.workspace.original(plan.simulator, image)
         edited = None
@@ -359,8 +350,7 @@ class Task:
         limited_by_budget = timeout < plan.run_timeout_seconds
         self.trace.event("run_started", run_id=spec.run_id, plan_version=plan.version, seed=spec.seed,
                          params=spec.params, timeout_seconds=timeout)
-        image = plan.execution_image
-        assert image is not None
+        image = self.simulator_image(plan.simulator)
         outcome = self.runner.run(image, self.task_id, spec.run_id, run_dir, simulator.command(), timeout)
         record.exit_code = outcome.exit_code
         record.duration_seconds = round(outcome.duration_seconds, 3)
@@ -471,7 +461,7 @@ def run_task(
     shutil.copyfile(plan_path, task.artifact_dir / "plan.toml")
     status, stop_reason = FAILED, "unknown"
     try:
-        plan = task.pin_image(plan)
+        task.simulator_image(plan.simulator)  # a missing image fails before the review, not after
         task.add_plan(plan)
         decision, _ = task.review(plan, decide)
         if decision != "approve":

@@ -3,8 +3,9 @@
 A plan version is the SHA-256 of the plan's canonical JSON form. Any change to
 the simulator, parameters, seeds, metrics, permitted edits, or execution image
 changes the version, so an approval recorded for one version never covers
-another. The harness fills `execution_image` with the image ID before the
-researcher sees the plan (`Task.pin_image`).
+another. Plans do not pin an execution image: the task uses the simulator's
+current image and records its ID in the manifest. A plan.json from before
+2026-11-25 may still carry `execution_image`; it loads, and it is ignored.
 """
 
 from __future__ import annotations
@@ -91,11 +92,6 @@ class Plan:
         return [m for m in self.metrics if m not in self.custom_metrics]
 
     @property
-    def execution_image(self) -> str | None:
-        """The image ID this plan runs in; None until the harness pins it."""
-        return self.data.get("execution_image")
-
-    @property
     def run_timeout_seconds(self) -> int:
         return self.data["run_timeout_seconds"]
 
@@ -137,7 +133,6 @@ class Plan:
             "",
             f"Question: {d['question']}",
             f"Simulator: {d['simulator']}",
-            f"Execution image: {d.get('execution_image', 'not pinned yet')}",
             f"Why this simulator: {d['rationale']}",
             "",
             "Baseline parameters:",

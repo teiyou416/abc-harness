@@ -117,7 +117,7 @@ checks that every module appears in this table.
 | Tools | `tools/search_files.py` | Searches the same paths: matching lines as `path:line: text` for a regular expression, or file names for a glob. |
 | Tools | `tools/paths.py` | The readable roots (`examples/`, `source/<simulator>/`, `task/`, and in a chat session `previous/<task_id>/`) and the path check shared by `read_file` and `search_files`. |
 | Tools | `tools/ask_researcher.py` | Asks the researcher a question; the wait is not active time. |
-| Tools | `tools/propose_plan.py` | Validates a plan and its citations, pins the image, and gets the researcher's decision. |
+| Tools | `tools/propose_plan.py` | Validates a plan and its citations, checks the simulator's image exists, and gets the researcher's decision. |
 | Tools | `tools/run_plan.py` | Runs an approved plan and summarises the results, including the validation check, for the model. |
 | Tools | `tools/make_figure.py` | After `run_plan`, runs the agent's matplotlib script in the plot image and shows it the PNG. |
 | Tools | `tools/write_file.py` | Writes a whole permitted source file, or a file under `scratch/`, after approval. |
@@ -227,18 +227,18 @@ can be traced to the exact prompt. Limits are in
    file's SHA-256 to its path, title, arXiv id, and DOI, follows files the
    researcher moves, and is checked before saving so no paper is kept twice.
    Later tasks read a kept arXiv paper from arXiv's HTML.
-5. The model drafts a plan. The harness checks its citations, pins the execution image's ID into
-   it, the Human Interaction tool shows it to the researcher, and the harness
-   records the decision for that plan version.
+5. The model drafts a plan. The harness checks its citations and that the
+   simulator's image exists, the Human Interaction tool shows the plan to the
+   researcher, and the harness records the decision for that plan version.
 6. If the plan permits edits, the agent changes those files with `write_file`
    and `edit_file`, and builds and tests them with `run_command`: the edited
    source is mounted read-only and `scratch/` is the only writable directory.
 7. At `run_plan`, the harness freezes the edits, refuses any change to a file
    the plan does not permit, saves the full diff, and runs the validation check
    on the edited source. A failed check stops the task.
-8. The runner executes simulation runs in exactly the pinned image ID, even if
-   the image tag was rebuilt in the meantime, on the edited or the original
-   source as each configuration says.
+8. The runner executes simulation runs in the image the task has used from its
+   start, even if the image tag was rebuilt in the meantime, on the edited or
+   the original source as each configuration says.
    The report step matches planned runs against completed runs and computes
    metrics from raw output.
 9. The loop ends when the model finishes, the researcher rejects the plan, or a
@@ -279,9 +279,10 @@ applies them.
 - Each simulator has its own image, built from `docker/<simulator>/Dockerfile`
   with `abc-harness image build`. The SimBlock image is a digest-pinned
   `eclipse-temurin:21-jdk` plus the SimBlock source at a pinned commit, checked
-  by SHA-256. Each plan pins the image ID it runs in, and each task manifest
-  records that ID and the simulator commit. Rebuilding an image therefore
-  changes the version of every new plan.
+  by SHA-256. A task resolves the simulator's image tag to an ID the first time
+  it needs it and uses that ID to the end; the manifest records the ID and the
+  simulator commit. Plans do not pin an image, so rebuilding one changes no
+  plan version.
 - SimBlock reads its parameters from Java constants and hard-codes its random
   seed, so every simulation run gets its own source copy with the planned
   constants and seed written in, and compiles it with `javac` in its container.
@@ -330,7 +331,7 @@ applies them.
   `/data`, only `/out` writable, no network, the simulation container's CPU and memory
   limits, the task label, and its own timeout.
 - Nothing is installed at runtime. A new dependency means a new image, which
-  requires a new plan version and fresh approval.
+  the next task uses and records in its manifest.
 
 ### Cloud runner (planned, M5.4)
 

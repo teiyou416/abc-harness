@@ -41,8 +41,9 @@ as defined there, and add a term there before using a new one.
 3. **Require approval before execution.** The agent may read files and search
    sources while drafting a plan. Before modifying experiment files or starting
    a simulation, the harness records approval for the specific plan version. A
-   change to the simulator, parameters, metrics, permitted edits, validation
-   check, or execution image requires a new plan version and fresh approval.
+   change to the simulator, parameters, metrics, permitted edits, or validation
+   check requires a new plan version and fresh approval. The execution image is
+   not part of the approval; the manifest records the one each task used.
    Only `abc-harness tune` approves without the researcher, and its records
    and reports say so ([tuning](docs/test/tuning.md)).
 4. **Enforce limits in code.** Write only inside the task workspace. There,

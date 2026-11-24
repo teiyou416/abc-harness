@@ -175,3 +175,23 @@ def test_token_totals_include_the_calls_that_summarized_the_context(tmp_path):
     summary = summarize_trace(tmp_path / "trace.jsonl")
     assert summary["model_calls"] == 2 and summary["compactions"] == 1
     assert summary["tokens"] == {"input_tokens": 1_100, "output_tokens": 60}
+
+
+def test_splash_fills_one_screen_and_centres_the_coin():
+    from abc_harness.interfaces.console import COIN_DIAMETER, coin, splash
+
+    art = coin()
+    assert len(art) == COIN_DIAMETER // 2 and max(len(row) for row in art) <= COIN_DIAMETER
+    assert " " in art[len(art) // 2].strip()  # the ₿ is cut out of the middle of the coin
+    screen = splash(80, 30, color=False)
+    assert screen.count("\n") == 29  # the cursor ends on the last row, where the input box starts
+    assert "\033" not in screen
+    middle = screen.split("\n")[screen.split("\n").index(next(r for r in screen.split("\n") if r.strip()))]
+    assert middle.startswith(" " * ((80 - COIN_DIAMETER) // 2))
+
+
+def test_splash_in_a_small_terminal_has_no_coin():
+    from abc_harness.interfaces.console import splash
+
+    assert splash(30, 40) == "\n" * 39
+    assert splash(80, 15) == "\n" * 14

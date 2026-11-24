@@ -1,0 +1,7 @@
+{
+  "task_id": "20261124-142100-f970fd",
+  "source": "/Users/teiyou/dev/abc-harness/runs/20261124-142100-f970fd",
+  "title": "SimBlock orphan rate: 30 s vs 600 s block interval",
+  "question": "In SimBlock, with 300 nodes and 100 blocks, is the orphan rate higher at a 30 s block interval than at 600 s?",
+  "status": "completed"
+}

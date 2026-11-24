@@ -288,3 +288,4 @@ def test_echo_pads_each_sent_line_to_the_terminal_width_counting_cjk_as_two(monk
 def test_echo_leaves_the_line_plain_without_a_terminal(monkeypatch):
     monkeypatch.setattr("sys.stdout.isatty", lambda: False)
     assert _echo("› hi", 10) == "› hi"
+

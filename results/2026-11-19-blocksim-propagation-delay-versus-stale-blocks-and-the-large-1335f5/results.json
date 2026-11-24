@@ -1,0 +1,317 @@
+[
+  {
+    "run_id": "delay-0p42s__seed-1",
+    "configuration": "delay-0p42s",
+    "seed": 1,
+    "params": {
+      "simTime": 86400,
+      "HASH_POWERS": [
+        50,
+        20,
+        30
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 1.781,
+    "metrics": {
+      "stale_rate": 0.0,
+      "node0_block_share": 0.5422535211267606
+    },
+    "raw_files": [
+      "raw/delay-0p42s__seed-1/stdout.txt",
+      "raw/delay-0p42s__seed-1/stderr.txt",
+      "raw/delay-0p42s__seed-1/result.xlsx",
+      "raw/delay-0p42s__seed-1/SimOutput.csv",
+      "raw/delay-0p42s__seed-1/Chain.csv",
+      "raw/delay-0p42s__seed-1/Profit.csv",
+      "raw/delay-0p42s__seed-1/InputConfig.csv"
+    ],
+    "diff_file": "changes/delay-0p42s__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "delay-0p42s__seed-2",
+    "configuration": "delay-0p42s",
+    "seed": 2,
+    "params": {
+      "simTime": 86400,
+      "HASH_POWERS": [
+        50,
+        20,
+        30
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 1.646,
+    "metrics": {
+      "stale_rate": 0.0072992700729927005,
+      "node0_block_share": 0.5073529411764706
+    },
+    "raw_files": [
+      "raw/delay-0p42s__seed-2/stdout.txt",
+      "raw/delay-0p42s__seed-2/stderr.txt",
+      "raw/delay-0p42s__seed-2/result.xlsx",
+      "raw/delay-0p42s__seed-2/SimOutput.csv",
+      "raw/delay-0p42s__seed-2/Chain.csv",
+      "raw/delay-0p42s__seed-2/Profit.csv",
+      "raw/delay-0p42s__seed-2/InputConfig.csv"
+    ],
+    "diff_file": "changes/delay-0p42s__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "delay-0p42s__seed-3",
+    "configuration": "delay-0p42s",
+    "seed": 3,
+    "params": {
+      "simTime": 86400,
+      "HASH_POWERS": [
+        50,
+        20,
+        30
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 1.891,
+    "metrics": {
+      "stale_rate": 0.0,
+      "node0_block_share": 0.54375
+    },
+    "raw_files": [
+      "raw/delay-0p42s__seed-3/stdout.txt",
+      "raw/delay-0p42s__seed-3/stderr.txt",
+      "raw/delay-0p42s__seed-3/result.xlsx",
+      "raw/delay-0p42s__seed-3/SimOutput.csv",
+      "raw/delay-0p42s__seed-3/Chain.csv",
+      "raw/delay-0p42s__seed-3/Profit.csv",
+      "raw/delay-0p42s__seed-3/InputConfig.csv"
+    ],
+    "diff_file": "changes/delay-0p42s__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "delay-0p42s__seed-4",
+    "configuration": "delay-0p42s",
+    "seed": 4,
+    "params": {
+      "simTime": 86400,
+      "HASH_POWERS": [
+        50,
+        20,
+        30
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 1.595,
+    "metrics": {
+      "stale_rate": 0.0,
+      "node0_block_share": 0.48120300751879697
+    },
+    "raw_files": [
+      "raw/delay-0p42s__seed-4/stdout.txt",
+      "raw/delay-0p42s__seed-4/stderr.txt",
+      "raw/delay-0p42s__seed-4/result.xlsx",
+      "raw/delay-0p42s__seed-4/SimOutput.csv",
+      "raw/delay-0p42s__seed-4/Chain.csv",
+      "raw/delay-0p42s__seed-4/Profit.csv",
+      "raw/delay-0p42s__seed-4/InputConfig.csv"
+    ],
+    "diff_file": "changes/delay-0p42s__seed-4.diff",
+    "error": null
+  },
+  {
+    "run_id": "delay-0p42s__seed-5",
+    "configuration": "delay-0p42s",
+    "seed": 5,
+    "params": {
+      "simTime": 86400,
+      "HASH_POWERS": [
+        50,
+        20,
+        30
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 1.615,
+    "metrics": {
+      "stale_rate": 0.007407407407407408,
+      "node0_block_share": 0.5149253731343284
+    },
+    "raw_files": [
+      "raw/delay-0p42s__seed-5/stdout.txt",
+      "raw/delay-0p42s__seed-5/stderr.txt",
+      "raw/delay-0p42s__seed-5/result.xlsx",
+      "raw/delay-0p42s__seed-5/SimOutput.csv",
+      "raw/delay-0p42s__seed-5/Chain.csv",
+      "raw/delay-0p42s__seed-5/Profit.csv",
+      "raw/delay-0p42s__seed-5/InputConfig.csv"
+    ],
+    "diff_file": "changes/delay-0p42s__seed-5.diff",
+    "error": null
+  },
+  {
+    "run_id": "delay-60s__seed-1",
+    "configuration": "delay-60s",
+    "seed": 1,
+    "params": {
+      "simTime": 86400,
+      "HASH_POWERS": [
+        50,
+        20,
+        30
+      ],
+      "Bdelay": 60
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 1.866,
+    "metrics": {
+      "stale_rate": 0.06172839506172839,
+      "node0_block_share": 0.5394736842105263
+    },
+    "raw_files": [
+      "raw/delay-60s__seed-1/stdout.txt",
+      "raw/delay-60s__seed-1/stderr.txt",
+      "raw/delay-60s__seed-1/result.xlsx",
+      "raw/delay-60s__seed-1/SimOutput.csv",
+      "raw/delay-60s__seed-1/Chain.csv",
+      "raw/delay-60s__seed-1/Profit.csv",
+      "raw/delay-60s__seed-1/InputConfig.csv"
+    ],
+    "diff_file": "changes/delay-60s__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "delay-60s__seed-2",
+    "configuration": "delay-60s",
+    "seed": 2,
+    "params": {
+      "simTime": 86400,
+      "HASH_POWERS": [
+        50,
+        20,
+        30
+      ],
+      "Bdelay": 60
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 1.57,
+    "metrics": {
+      "stale_rate": 0.07407407407407407,
+      "node0_block_share": 0.448
+    },
+    "raw_files": [
+      "raw/delay-60s__seed-2/stdout.txt",
+      "raw/delay-60s__seed-2/stderr.txt",
+      "raw/delay-60s__seed-2/result.xlsx",
+      "raw/delay-60s__seed-2/SimOutput.csv",
+      "raw/delay-60s__seed-2/Chain.csv",
+      "raw/delay-60s__seed-2/Profit.csv",
+      "raw/delay-60s__seed-2/InputConfig.csv"
+    ],
+    "diff_file": "changes/delay-60s__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "delay-60s__seed-3",
+    "configuration": "delay-60s",
+    "seed": 3,
+    "params": {
+      "simTime": 86400,
+      "HASH_POWERS": [
+        50,
+        20,
+        30
+      ],
+      "Bdelay": 60
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 1.676,
+    "metrics": {
+      "stale_rate": 0.08450704225352113,
+      "node0_block_share": 0.43846153846153846
+    },
+    "raw_files": [
+      "raw/delay-60s__seed-3/stdout.txt",
+      "raw/delay-60s__seed-3/stderr.txt",
+      "raw/delay-60s__seed-3/result.xlsx",
+      "raw/delay-60s__seed-3/SimOutput.csv",
+      "raw/delay-60s__seed-3/Chain.csv",
+      "raw/delay-60s__seed-3/Profit.csv",
+      "raw/delay-60s__seed-3/InputConfig.csv"
+    ],
+    "diff_file": "changes/delay-60s__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "delay-60s__seed-4",
+    "configuration": "delay-60s",
+    "seed": 4,
+    "params": {
+      "simTime": 86400,
+      "HASH_POWERS": [
+        50,
+        20,
+        30
+      ],
+      "Bdelay": 60
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 1.762,
+    "metrics": {
+      "stale_rate": 0.047619047619047616,
+      "node0_block_share": 0.5357142857142857
+    },
+    "raw_files": [
+      "raw/delay-60s__seed-4/stdout.txt",
+      "raw/delay-60s__seed-4/stderr.txt",
+      "raw/delay-60s__seed-4/result.xlsx",
+      "raw/delay-60s__seed-4/SimOutput.csv",
+      "raw/delay-60s__seed-4/Chain.csv",
+      "raw/delay-60s__seed-4/Profit.csv",
+      "raw/delay-60s__seed-4/InputConfig.csv"
+    ],
+    "diff_file": "changes/delay-60s__seed-4.diff",
+    "error": null
+  },
+  {
+    "run_id": "delay-60s__seed-5",
+    "configuration": "delay-60s",
+    "seed": 5,
+    "params": {
+      "simTime": 86400,
+      "HASH_POWERS": [
+        50,
+        20,
+        30
+      ],
+      "Bdelay": 60
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 1.589,
+    "metrics": {
+      "stale_rate": 0.030534351145038167,
+      "node0_block_share": 0.49606299212598426
+    },
+    "raw_files": [
+      "raw/delay-60s__seed-5/stdout.txt",
+      "raw/delay-60s__seed-5/stderr.txt",
+      "raw/delay-60s__seed-5/result.xlsx",
+      "raw/delay-60s__seed-5/SimOutput.csv",
+      "raw/delay-60s__seed-5/Chain.csv",
+      "raw/delay-60s__seed-5/Profit.csv",
+      "raw/delay-60s__seed-5/InputConfig.csv"
+    ],
+    "diff_file": "changes/delay-60s__seed-5.diff",
+    "error": null
+  }
+]

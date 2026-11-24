@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import shutil
 import sys
@@ -22,6 +23,26 @@ Write = Callable[[str], None]
 PREVIEW_CHARS = 200
 SPINNER = "₿|"  # a coin turning: its face, then its edge
 SPINNER_COLOR = "\033[38;5;214m"  # bitcoin gold
+# The ₿ cut out of the coin in the chat's opening screen, before it is tilted and scaled.
+COIN_GLYPH = (
+    ".....###.###......",
+    ".....###.###......",
+    "##############....",
+    "...####.....####..",
+    "...####......####.",
+    "...####......####.",
+    "...####.....####..",
+    "...############...",
+    "...####.......####",
+    "...####........###",
+    "...####........###",
+    "...####.......####",
+    "##############....",
+    ".....###.###......",
+    ".....###.###......",
+)
+COIN_DIAMETER, COIN_TILT_DEGREES, COIN_GLYPH_SHARE = 34, 14, 0.56
+SPLASH_BELOW = 6  # rows kept under the coin: the greeting lines and the input box with its status line
 # The tool argument that best says what a call is about, in this order.
 TARGET_KEYS = ("path", "pattern", "query", "command", "name", "simulator", "paper", "figure")
 
@@ -184,6 +205,43 @@ class Console:
         if kind == "limit_reached":
             return None, [f"! Limit reached: {_short(e.get('detail', ''))}"]
         return None, []
+
+
+def coin(diameter: int = COIN_DIAMETER, tilt: float = COIN_TILT_DEGREES, samples: int = 4) -> list[str]:
+    """A gold coin with a ₿ tilted right cut out of it, as text. Each character cell holds two square pixels
+    (half blocks), and each pixel is gold when most of its samples are, which smooths the edges."""
+    glyph_h, glyph_w = len(COIN_GLYPH), len(COIN_GLYPH[0])
+    scale = diameter * COIN_GLYPH_SHARE / glyph_h
+    cos, sin, r = math.cos(math.radians(tilt)), math.sin(math.radians(tilt)), diameter / 2
+
+    def gold(x: float, y: float) -> bool:
+        cx, cy = x - r, y - r
+        if cx * cx + cy * cy > r * r:
+            return False
+        gx = (cx * cos + cy * sin) / scale + glyph_w / 2  # undo the tilt, then look the point up in the glyph
+        gy = (cy * cos - cx * sin) / scale + glyph_h / 2
+        return not (0 <= gx < glyph_w and 0 <= gy < glyph_h and COIN_GLYPH[int(gy)][int(gx)] == "#")
+
+    def pixel(x: int, y: int) -> bool:
+        hits = sum(gold(x + (i + 0.5) / samples, y + (j + 0.5) / samples) for i in range(samples) for j in range(samples))
+        return hits * 2 >= samples * samples
+
+    cells = {(True, True): "█", (True, False): "▀", (False, True): "▄", (False, False): " "}
+    return ["".join(cells[pixel(x, y), pixel(x, y + 1)] for x in range(diameter)).rstrip()
+            for y in range(0, diameter, 2)]  # fmt: skip
+
+
+def splash(columns: int, lines: int, color: bool = True) -> str:
+    """One screen for the chat to open on: the coin centred, then blank lines down to the last row. A terminal
+    too small for the coin gets only the blank lines."""
+    art = coin()
+    if columns < COIN_DIAMETER + 4 or lines < len(art) + SPLASH_BELOW + 2:
+        return "\n" * (lines - 1)
+    top = (lines - len(art) - SPLASH_BELOW) // 2
+    pad = " " * ((columns - COIN_DIAMETER) // 2)
+    paint = (lambda row: f"{SPINNER_COLOR}{row}\033[0m") if color else (lambda row: row)
+    body = [pad + paint(row) if row else "" for row in art]
+    return "\n" * top + "\n".join(body) + "\n" * (lines - 1 - top - len(art) + 1)
 
 
 def _decision_line(e: dict[str, Any], runs: int, validation_runs: int) -> str:

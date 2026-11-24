@@ -1,0 +1,7 @@
+{
+  "task_id": "20261124-143100-02d0fb",
+  "source": "/Users/teiyou/dev/abc-harness/runs/20261124-143100-02d0fb",
+  "title": "Selfish mining (Eyal-Sirer, gamma=0) vs honest mining at 40% hash power in BlockSim",
+  "question": "In BlockSim, implement Eyal and Sirer's selfish mining for node 0 with gamma = 0, and compare its share of main-chain blocks at 40% hash power with honest mining.",
+  "status": "completed"
+}

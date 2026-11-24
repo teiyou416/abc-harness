@@ -1,0 +1,7 @@
+{
+  "task_id": "20261124-143634-4e8f84",
+  "source": "/Users/teiyou/dev/abc-harness/runs/20261124-143634-4e8f84",
+  "title": "SimBlock: selfish mining by the first node at 20/30/40% hash power vs honest mining",
+  "question": "In SimBlock, implement selfish mining for node 0 and measure its share of main-chain blocks at 20%, 30% and 40% of the total mining power, next to honest mining.",
+  "status": "completed"
+}

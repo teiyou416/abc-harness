@@ -1,0 +1,252 @@
+[
+  {
+    "run_id": "interval-600s__seed-1",
+    "configuration": "interval-600s",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 300,
+      "END_BLOCK_HEIGHT": 100,
+      "INTERVAL": 600000
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 2.461,
+    "metrics": {
+      "t90_ms": 2161.4356435643563,
+      "orphan_rate": 0.0
+    },
+    "raw_files": [
+      "raw/interval-600s__seed-1/stdout.txt",
+      "raw/interval-600s__seed-1/stderr.txt",
+      "raw/interval-600s__seed-1/blockList.txt",
+      "raw/interval-600s__seed-1/static.json"
+    ],
+    "diff_file": "changes/interval-600s__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "interval-600s__seed-2",
+    "configuration": "interval-600s",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 300,
+      "END_BLOCK_HEIGHT": 100,
+      "INTERVAL": 600000
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 2.288,
+    "metrics": {
+      "t90_ms": 2194.128712871287,
+      "orphan_rate": 0.0
+    },
+    "raw_files": [
+      "raw/interval-600s__seed-2/stdout.txt",
+      "raw/interval-600s__seed-2/stderr.txt",
+      "raw/interval-600s__seed-2/blockList.txt",
+      "raw/interval-600s__seed-2/static.json"
+    ],
+    "diff_file": "changes/interval-600s__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "interval-600s__seed-3",
+    "configuration": "interval-600s",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 300,
+      "END_BLOCK_HEIGHT": 100,
+      "INTERVAL": 600000
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 2.283,
+    "metrics": {
+      "t90_ms": 2176.0495049504952,
+      "orphan_rate": 0.0
+    },
+    "raw_files": [
+      "raw/interval-600s__seed-3/stdout.txt",
+      "raw/interval-600s__seed-3/stderr.txt",
+      "raw/interval-600s__seed-3/blockList.txt",
+      "raw/interval-600s__seed-3/static.json"
+    ],
+    "diff_file": "changes/interval-600s__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "interval-600s__seed-4",
+    "configuration": "interval-600s",
+    "seed": 4,
+    "params": {
+      "NUM_OF_NODES": 300,
+      "END_BLOCK_HEIGHT": 100,
+      "INTERVAL": 600000
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 2.25,
+    "metrics": {
+      "t90_ms": 2242.2772277227723,
+      "orphan_rate": 0.0
+    },
+    "raw_files": [
+      "raw/interval-600s__seed-4/stdout.txt",
+      "raw/interval-600s__seed-4/stderr.txt",
+      "raw/interval-600s__seed-4/blockList.txt",
+      "raw/interval-600s__seed-4/static.json"
+    ],
+    "diff_file": "changes/interval-600s__seed-4.diff",
+    "error": null
+  },
+  {
+    "run_id": "interval-600s__seed-5",
+    "configuration": "interval-600s",
+    "seed": 5,
+    "params": {
+      "NUM_OF_NODES": 300,
+      "END_BLOCK_HEIGHT": 100,
+      "INTERVAL": 600000
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 2.229,
+    "metrics": {
+      "t90_ms": 2213.5643564356437,
+      "orphan_rate": 0.0
+    },
+    "raw_files": [
+      "raw/interval-600s__seed-5/stdout.txt",
+      "raw/interval-600s__seed-5/stderr.txt",
+      "raw/interval-600s__seed-5/blockList.txt",
+      "raw/interval-600s__seed-5/static.json"
+    ],
+    "diff_file": "changes/interval-600s__seed-5.diff",
+    "error": null
+  },
+  {
+    "run_id": "interval-30s__seed-1",
+    "configuration": "interval-30s",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 300,
+      "END_BLOCK_HEIGHT": 100,
+      "INTERVAL": 30000
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 2.295,
+    "metrics": {
+      "t90_ms": 2067.627450980392,
+      "orphan_rate": 0.038461538461538464
+    },
+    "raw_files": [
+      "raw/interval-30s__seed-1/stdout.txt",
+      "raw/interval-30s__seed-1/stderr.txt",
+      "raw/interval-30s__seed-1/blockList.txt",
+      "raw/interval-30s__seed-1/static.json"
+    ],
+    "diff_file": "changes/interval-30s__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "interval-30s__seed-2",
+    "configuration": "interval-30s",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 300,
+      "END_BLOCK_HEIGHT": 100,
+      "INTERVAL": 30000
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 2.313,
+    "metrics": {
+      "t90_ms": 2270.747572815534,
+      "orphan_rate": 0.047619047619047616
+    },
+    "raw_files": [
+      "raw/interval-30s__seed-2/stdout.txt",
+      "raw/interval-30s__seed-2/stderr.txt",
+      "raw/interval-30s__seed-2/blockList.txt",
+      "raw/interval-30s__seed-2/static.json"
+    ],
+    "diff_file": "changes/interval-30s__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "interval-30s__seed-3",
+    "configuration": "interval-30s",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 300,
+      "END_BLOCK_HEIGHT": 100,
+      "INTERVAL": 30000
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 2.244,
+    "metrics": {
+      "t90_ms": 2080.5,
+      "orphan_rate": 0.02912621359223301
+    },
+    "raw_files": [
+      "raw/interval-30s__seed-3/stdout.txt",
+      "raw/interval-30s__seed-3/stderr.txt",
+      "raw/interval-30s__seed-3/blockList.txt",
+      "raw/interval-30s__seed-3/static.json"
+    ],
+    "diff_file": "changes/interval-30s__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "interval-30s__seed-4",
+    "configuration": "interval-30s",
+    "seed": 4,
+    "params": {
+      "NUM_OF_NODES": 300,
+      "END_BLOCK_HEIGHT": 100,
+      "INTERVAL": 30000
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 2.283,
+    "metrics": {
+      "t90_ms": 2164.1782178217823,
+      "orphan_rate": 0.038834951456310676
+    },
+    "raw_files": [
+      "raw/interval-30s__seed-4/stdout.txt",
+      "raw/interval-30s__seed-4/stderr.txt",
+      "raw/interval-30s__seed-4/blockList.txt",
+      "raw/interval-30s__seed-4/static.json"
+    ],
+    "diff_file": "changes/interval-30s__seed-4.diff",
+    "error": null
+  },
+  {
+    "run_id": "interval-30s__seed-5",
+    "configuration": "interval-30s",
+    "seed": 5,
+    "params": {
+      "NUM_OF_NODES": 300,
+      "END_BLOCK_HEIGHT": 100,
+      "INTERVAL": 30000
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 2.271,
+    "metrics": {
+      "t90_ms": 2106.158415841584,
+      "orphan_rate": 0.047619047619047616
+    },
+    "raw_files": [
+      "raw/interval-30s__seed-5/stdout.txt",
+      "raw/interval-30s__seed-5/stderr.txt",
+      "raw/interval-30s__seed-5/blockList.txt",
+      "raw/interval-30s__seed-5/static.json"
+    ],
+    "diff_file": "changes/interval-30s__seed-5.diff",
+    "error": null
+  }
+]

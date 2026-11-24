@@ -26,6 +26,7 @@ from abc_harness.interfaces.console import (
     cost_line,
     estimated_cost,
     judgment_lines,
+    splash,
     task_summary,
 )
 
@@ -329,8 +330,10 @@ def terminal_reader(history_file: Path, status: Callable[[], str] | None = None)
     style = Style.from_dict({"rule": "#808080", "prompt": "bold", "status": "#808080",
                              "bottom-toolbar": "noreverse bg:default", "bottom-toolbar.text": ""})  # fmt: skip
     if sys.stdout.isatty():
-        # Push the cursor to the last row so the box starts at the bottom and the history scrolls up above it.
-        print("\n" * (shutil.get_terminal_size().lines - 1), end="", flush=True)
+        # Fill one screen: the coin in the middle, then the cursor on the last row, so the box starts at the
+        # bottom and the history scrolls up above it.
+        size = shutil.get_terminal_size()
+        print(splash(size.columns, size.lines, color="NO_COLOR" not in os.environ), end="", flush=True)
     history_file.parent.mkdir(parents=True, exist_ok=True)
     session: PromptSession[str] = PromptSession(history=FileHistory(str(history_file)), key_bindings=bindings,
                                                 style=style, erase_when_done=True)  # fmt: skip

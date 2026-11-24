@@ -1,7 +1,7 @@
 # One target per command in AGENTS.md. Each target is the command you would
 # otherwise type.
 
-.PHONY: check lint fmt test test-docker test-live tune eval-judge image example example-blocksim
+.PHONY: check lint fmt test test-docker test-modal test-live tune eval-judge image example example-blocksim
 
 check: lint test          ## run before every commit
 
@@ -13,10 +13,13 @@ fmt:                      ## format and auto-fix
 	uv run ruff check --fix src tests
 
 test:                     ## offline tests: no Docker, no API key
-	uv run pytest -m "not docker and not live and not judge_eval"
+	uv run pytest -m "not docker and not live and not judge_eval and not modal"
 
 test-docker:              ## tests that need a Docker daemon
 	uv run pytest -m docker
+
+test-modal:               ## tests in real Modal Sandboxes (a Modal token in .env; a few cents)
+	uv run pytest -m modal
 
 test-live:                ## tests that call a real model or API
 	uv run pytest -m live

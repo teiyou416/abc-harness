@@ -25,7 +25,7 @@ from abc_harness.agent.secrets import DEFAULT_ENV_FILE, Secrets
 from abc_harness.execution.export import ExportError, export_task
 from abc_harness.execution.figures import PLOT_IMAGE
 from abc_harness.execution.limits import DEFAULT_LLM_CALL_LIMIT, DEFAULT_TIME_LIMIT_SECONDS, Budget
-from abc_harness.execution.runner import DockerRunner, build_image
+from abc_harness.execution.runner import DockerRunner, RunnerError, build_image
 from abc_harness.execution.task import TaskResult, run_task
 from abc_harness.execution.trace import summarize_trace
 from abc_harness.interfaces.chat import ModelControl, SkillControl, clean_runs, judge_task, run_chat, terminal_reader
@@ -52,7 +52,9 @@ DEFAULT_LIBRARY_DIR = Path("papers")
 DEFAULT_SKILLS_DIR = Path("skills")
 IMAGE_VERSIONS_DOC = Path("docs/image-versions.md")
 # The researcher's defaults in .env, read but never written by the harness; --model and --effort override them.
-MODEL_SETTING, EFFORT_SETTING = "ABC_HARNESS_MODEL", "ABC_HARNESS_EFFORT"  # the researcher's skills, one <name>/SKILL.md each  # the researcher's local papers, read on demand
+MODEL_SETTING, EFFORT_SETTING = "ABC_HARNESS_MODEL", "ABC_HARNESS_EFFORT"
+RUNNER_SETTING, RUNNERS, DEFAULT_RUNNER = "ABC_HARNESS_RUNNER", ("docker", "modal"), "docker"
+MODAL_TOKEN_NAMES = ("MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET")  # the researcher's skills, one <name>/SKILL.md each  # the researcher's local papers, read on demand
 
 
 def prompt_decision(
@@ -117,6 +119,9 @@ def build_parser() -> argparse.ArgumentParser:
                        help="active runtime limit per task (default: 7200)")  # fmt: skip
         p.add_argument("--quiet", action="store_true",
                        help="hide live progress: the status line and the line kept for each tool call")  # fmt: skip
+        p.add_argument("--runner", choices=RUNNERS,
+                       help=f"where images run (default: {RUNNER_SETTING} in .env, else {DEFAULT_RUNNER})")  # fmt: skip
+        p.add_argument("--env-file", type=Path, default=DEFAULT_ENV_FILE, help="file holding API keys")
 
     run = sub.add_parser("run", help="review a plan file (TOML or plan.json) and run it after approval")
     run.add_argument("plan", type=Path)
@@ -126,7 +131,6 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--model", help=f"default: {MODEL_SETTING} in .env, else {DEFAULT_MODEL}")
         p.add_argument("--effort", choices=EFFORTS, help=f"default: {EFFORT_SETTING} in .env, else {DEFAULT_EFFORT}")
         p.add_argument("--llm-call-limit", type=int, default=DEFAULT_LLM_CALL_LIMIT, help="per task")
-        p.add_argument("--env-file", type=Path, default=DEFAULT_ENV_FILE, help="file holding API keys")
         p.add_argument("--skills-dir", type=Path, default=DEFAULT_SKILLS_DIR, metavar="DIR",
                        help="your skills, one skills/<name>/SKILL.md each (default: skills)")  # fmt: skip
         p.add_argument("--library", type=Path, default=DEFAULT_LIBRARY_DIR, metavar="DIR",
@@ -179,7 +183,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _chat(
-    args: argparse.Namespace, model: Any, literature: Any, redact: Callable[[str], str], key: Callable[[str], Any]
+    args: argparse.Namespace, model: Any, literature: Any, redact: Callable[[str], str], key: Callable[[str], Any],
+    runner: Any,
 ) -> int:
     from abc_harness.agent.session import ChatSession
 
@@ -192,7 +197,6 @@ def _chat(
         pinned = f" · skills (next task): {', '.join(skills.pinned)}" if skills.pinned else ""
         return f"{m.name} · effort {m.effort}{pinned} · /help for commands · Alt+Enter for a new line"
 
-    runner = DockerRunner()
     console = None if args.quiet else Console()
 
     def switch(name: str, effort: str | None = None) -> str | None:
@@ -239,7 +243,8 @@ def _chat(
 
 
 def _tune(
-    args: argparse.Namespace, model: Any, literature: Any, redact: Callable[[str], str], key: Callable[[str], Any]
+    args: argparse.Namespace, model: Any, literature: Any, redact: Callable[[str], str], key: Callable[[str], Any],
+    runner: Any,
 ) -> int:
     import subprocess
 
@@ -275,7 +280,7 @@ def _tune(
 
     def run_one(request: str) -> Path:
         result = run_agent_task(
-            request, model, DockerRunner(), lambda question: NO_RESEARCHER_REPLY, AutoApprove(),
+            request, model, runner, lambda question: NO_RESEARCHER_REPLY, AutoApprove(),
             runs_root=args.runs_dir,
             budget=Budget(time_limit_seconds=args.time_limit_seconds, llm_call_limit=args.llm_call_limit),
             redact=redact, literature=literature, on_start=_announce, library_dir=args.library,
@@ -327,6 +332,26 @@ def write_image_versions(out: Path, runner: Any = None) -> int:
                    + "\n".join(sections), encoding="utf-8")  # fmt: skip
     print(f"Wrote {out} for {len(images)} images.")
     return 0
+
+
+def make_runner(args: argparse.Namespace) -> Any:
+    """The runner a command uses: --runner if given, else ABC_HARNESS_RUNNER in .env, else Docker. The Modal
+    runner gets the Modal token from .env and nothing else. Raises ValueError for a choice it cannot make."""
+    secrets = Secrets.load(args.env_file, names=(RUNNER_SETTING, *MODAL_TOKEN_NAMES))
+    name = args.runner or (secrets.get(RUNNER_SETTING).lower() if secrets.has(RUNNER_SETTING) else DEFAULT_RUNNER)
+    if name == "docker":
+        return DockerRunner()
+    if name != "modal":
+        raise ValueError(f"unknown runner {name!r} ({RUNNER_SETTING} in {args.env_file}); choose docker or modal")
+    missing = [n for n in MODAL_TOKEN_NAMES if not secrets.has(n)]
+    if missing:
+        raise ValueError(f"the Modal runner needs {' and '.join(missing)} in {args.env_file}; create a token in "
+                         "Modal under Settings, API Tokens")  # fmt: skip
+    from abc_harness.execution.modal_runner import ModalRunner, ModalSdk
+
+    images = {sim.image_tag: sim.docker_context for sim in SIMULATORS.values()}
+    images |= {tag: context for context, tag in TOOL_IMAGES.values()}
+    return ModalRunner(ModalSdk(*(secrets.get(n) for n in MODAL_TOKEN_NAMES)), images)
 
 
 def default_model(args: argparse.Namespace, secrets: Secrets) -> tuple[str, str]:
@@ -436,14 +461,15 @@ def main(argv: list[str] | None = None) -> int:
         try:
             name, effort = default_model(args, secrets)
             model = make_model(name, effort, key)
-        except (ModelUnavailable, ValueError) as e:
+            runner = make_runner(args)
+        except (ModelUnavailable, RunnerError, ValueError) as e:
             print(f"error: {e}", file=sys.stderr)
             return 2
         literature = Literature(HttpFetcher(), secrets.get(S2_KEY) if secrets.has(S2_KEY) else None)
         if args.command == "chat":
-            return _chat(args, model, literature, secrets.redact, key)
+            return _chat(args, model, literature, secrets.redact, key, runner)
         if args.command == "tune":
-            return _tune(args, model, literature, secrets.redact, key)
+            return _tune(args, model, literature, secrets.redact, key, runner)
         try:
             available = load_skills(args.skills_dir)
         except SkillError as e:
@@ -457,7 +483,7 @@ def main(argv: list[str] | None = None) -> int:
         result = run_agent_task(
             args.question,
             model,
-            DockerRunner(),
+            runner,
             prompt_answer,
             lambda plan: prompt_decision(plan, allow_revise=True),
             runs_root=args.runs_dir,
@@ -477,12 +503,13 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         load_plan(args.plan)
-    except (PlanError, SimulatorError, OSError) as e:
+        runner = make_runner(args)
+    except (PlanError, SimulatorError, OSError, RunnerError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
     result = run_task(
         args.plan,
-        DockerRunner(),
+        runner,
         prompt_decision,
         runs_root=args.runs_dir,
         budget=Budget(time_limit_seconds=args.time_limit_seconds),

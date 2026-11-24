@@ -1,0 +1,212 @@
+"""Runs the execution images in Modal Sandboxes instead of local Docker (M5.4).
+
+It implements the same `Runner` protocol as `DockerRunner`, so tasks, tools, and the agent do not change. Every
+rule of the Docker runner holds: each sandbox has no network (`block_network`), the same CPU and memory as its
+container, no environment variable from the host, and a tag naming its task, so `cleanup` can find and end every
+sandbox of a task. Modal also ends a sandbox on its own after the run's timeout plus `MODAL_GRACE_SECONDS`, the
+backstop if the harness itself dies.
+
+Modal builds each image from its Dockerfile in the researcher's own account and caches it there. Inputs go into a
+sandbox as a tar stream on stdin, and the run directory comes back the same way.
+
+All Modal calls go through `ModalApi`, so tests use a fake (tests/doubles/fake_modal.py) and never reach Modal.
+The Modal token goes only to the Modal client (AGENTS.md hard rule 5); no key enters a sandbox.
+"""
+
+from __future__ import annotations
+
+import io
+import shlex
+import shutil
+import tarfile
+import tempfile
+import time
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Protocol
+
+from abc_harness.execution.runner import CONTAINER_WORKDIR, RunnerError, RunOutcome
+
+TASK_TAG = "abc-harness-task"
+APP_NAME = "abc-harness"
+MODAL_GRACE_SECONDS = 300  # Modal ends a sandbox this long after its command's timeout, whatever the harness does
+TIMEOUT_EXIT = 124  # what `timeout` returns when it stops a command
+# The sandbox's first process. Process 1 ignores a signal it has no handler for, so an image's own default command
+# (python in the BlockSim image) ignored terminate and Modal waited out its 30-second grace period. A shell that
+# traps TERM stops within a second.
+IDLE_ENTRYPOINT = ("sh", "-c", "trap 'exit 0' TERM; while :; do sleep 1; done")
+
+
+class Sandbox(Protocol):
+    """One running Modal sandbox."""
+
+    def exec(self, args: list[str], stdin: bytes | None = None, workdir: str | None = None) -> tuple[int, bytes]: ...
+
+    def terminate(self) -> None: ...
+
+
+class ModalApi(Protocol):
+    """The few Modal calls the runner makes."""
+
+    def build_image(self, context: Path) -> str: ...
+
+    def create_sandbox(self, image_id: str, cpu: float, memory_mb: int, timeout_seconds: int,
+                       tags: Mapping[str, str]) -> Sandbox: ...
+
+    def list_sandboxes(self, tags: Mapping[str, str]) -> list[Sandbox]: ...
+
+
+@dataclass
+class ModalRunner:
+    """`images` maps each image tag the harness knows to its Docker build context."""
+
+    api: ModalApi
+    images: Mapping[str, Path]
+    cpus: float = 2.0
+    memory_mb: int = 4096
+    pdf_cpus: float = 6.0
+    pdf_memory_mb: int = 6144
+    name: str = "modal"
+
+    def __post_init__(self) -> None:
+        self._built: dict[str, str] = {}
+
+    def image_info(self, image: str) -> dict[str, str]:
+        """Build (or take from Modal's cache) the image for a tag. A Modal image ID passes through unchanged."""
+        if image.startswith("im-"):
+            return {"image": image, "image_id": image}
+        if image not in self._built:
+            context = self.images.get(image)
+            if context is None:
+                raise RunnerError(f"no Dockerfile for image {image}")
+            try:
+                self._built[image] = self.api.build_image(context)
+            except Exception as e:
+                raise RunnerError(f"Modal could not build {image} from {context}: {e}") from e
+        return {"image": image, "image_id": self._built[image]}
+
+    def export(self, image: str, image_path: str, dest: Path) -> None:
+        """Copy a file or folder out of the image to `dest`, as `docker cp` does."""
+        sandbox = self._create(image, "export", self.cpus, self.memory_mb, 120)
+        try:
+            parent, _, name = image_path.rstrip("/").rpartition("/")
+            code, data = sandbox.exec(["tar", "-c", "-C", parent or "/", name])
+            if code != 0:
+                raise RunnerError(f"{image_path} is not in image {image}")
+        finally:
+            sandbox.terminate()
+        with tempfile.TemporaryDirectory() as tmp:
+            _untar(data, Path(tmp))
+            shutil.move(str(Path(tmp) / name), dest)
+
+    def run(
+        self, image: str, task_id: str, run_id: str, workdir: Path, command: str, timeout_seconds: float
+    ) -> RunOutcome:
+        """One simulation run: upload the run directory, run the command, and bring the directory back."""
+        started = time.monotonic()
+        sandbox = self._create(image, task_id, self.cpus, self.memory_mb, timeout_seconds)
+        try:
+            sandbox.exec(["mkdir", "-p", CONTAINER_WORKDIR])
+            code, _ = sandbox.exec(["tar", "-x", "-C", CONTAINER_WORKDIR], stdin=_tar(workdir))
+            if code != 0:
+                raise RunnerError(f"could not upload {workdir.name} to the sandbox")
+            code, _ = sandbox.exec(["sh", "-c", _limited(command, timeout_seconds)], workdir=CONTAINER_WORKDIR)
+            _, data = sandbox.exec(["tar", "-c", "-C", CONTAINER_WORKDIR, "."])
+        finally:
+            sandbox.terminate()
+        _untar(data, workdir)
+        timed_out = code == TIMEOUT_EXIT
+        return RunOutcome(None if timed_out else code, timed_out, time.monotonic() - started)
+
+    def sandbox(self, *args: Any, **kwargs: Any) -> RunOutcome:
+        raise RunnerError("sandbox commands do not run on Modal yet; set ABC_HARNESS_RUNNER=docker")
+
+    def convert_pdf(self, *args: Any, **kwargs: Any) -> RunOutcome:
+        raise RunnerError("PDF parsing does not run on Modal yet; set ABC_HARNESS_RUNNER=docker")
+
+    def plot(self, *args: Any, **kwargs: Any) -> RunOutcome:
+        raise RunnerError("figure scripts do not run on Modal yet; set ABC_HARNESS_RUNNER=docker")
+
+    def cleanup(self, task_id: str) -> None:
+        """End every sandbox of the task. Raises RunnerError if that cannot be confirmed."""
+        try:
+            sandboxes = self.api.list_sandboxes({TASK_TAG: task_id})
+            for sandbox in sandboxes:
+                sandbox.terminate()
+        except Exception as e:
+            raise RunnerError(f"could not end the task's Modal sandboxes: {e}") from e
+
+    def _create(self, image: str, task_id: str, cpu: float, memory_mb: int, timeout_seconds: float) -> Sandbox:
+        image_id = self.image_info(image)["image_id"]
+        lifetime = int(timeout_seconds) + MODAL_GRACE_SECONDS
+        try:
+            return self.api.create_sandbox(image_id, cpu, memory_mb, lifetime, {TASK_TAG: task_id})
+        except Exception as e:
+            raise RunnerError(f"Modal could not start a sandbox: {e}") from e
+
+
+def _limited(command: str, timeout_seconds: float) -> str:
+    """The command under coreutils `timeout`, which exits with TIMEOUT_EXIT when it stops it."""
+    return f"timeout -k 10 {max(1, int(timeout_seconds))} sh -c {shlex.quote(command)}"
+
+
+def _tar(folder: Path) -> bytes:
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w") as tar:
+        for path in sorted(folder.iterdir()):
+            tar.add(path, arcname=path.name)
+    return buffer.getvalue()
+
+
+def _untar(data: bytes, dest: Path) -> None:
+    with tarfile.open(fileobj=io.BytesIO(data)) as tar:
+        tar.extractall(dest, filter="data")  # refuses absolute paths, "..", and links out of dest
+
+
+class ModalSdk:
+    """`ModalApi` on the real Modal SDK. `token_id` and `token_secret` come from .env and go only here."""
+
+    def __init__(self, token_id: str, token_secret: str, app_name: str = APP_NAME) -> None:
+        import modal
+
+        self._modal = modal
+        self._client = modal.Client.from_credentials(token_id, token_secret)
+        self._app = modal.App.lookup(app_name, create_if_missing=True, client=self._client)
+
+    def build_image(self, context: Path) -> str:
+        image = self._modal.Image.from_dockerfile(context / "Dockerfile", context_dir=context)
+        return image.build(self._app).object_id
+
+    def create_sandbox(self, image_id: str, cpu: float, memory_mb: int, timeout_seconds: int,
+                       tags: Mapping[str, str]) -> Sandbox:
+        sandbox = self._modal.Sandbox.create(
+            *IDLE_ENTRYPOINT, app=self._app, image=self._modal.Image.from_id(image_id, client=self._client), cpu=cpu,
+            memory=memory_mb, timeout=timeout_seconds, block_network=True, client=self._client,
+        )  # fmt: skip
+        sandbox.set_tags(dict(tags))
+        return _SdkSandbox(sandbox)
+
+    def list_sandboxes(self, tags: Mapping[str, str]) -> list[Sandbox]:
+        """The task's sandboxes still running. Modal keeps listing a terminated sandbox for a few seconds, with
+        its exit code set, so those are left out."""
+        found = self._modal.Sandbox.list(app_id=self._app.app_id, tags=dict(tags), client=self._client)
+        return [_SdkSandbox(s) for s in found if s.poll() is None]
+
+
+class _SdkSandbox:
+    def __init__(self, sandbox: Any) -> None:
+        self._sandbox = sandbox
+
+    def exec(self, args: list[str], stdin: bytes | None = None, workdir: str | None = None) -> tuple[int, bytes]:
+        process = self._sandbox.exec(*args, text=False, workdir=workdir)
+        if stdin is not None:
+            process.stdin.write(stdin)
+            process.stdin.write_eof()
+            process.stdin.drain()
+        out = process.stdout.read()
+        process.wait()
+        return process.returncode, out
+
+    def terminate(self) -> None:
+        self._sandbox.terminate(wait=True)  # returns once the sandbox has stopped, not when the request is sent

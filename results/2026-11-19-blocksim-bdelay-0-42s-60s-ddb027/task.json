@@ -1,0 +1,7 @@
+{
+  "task_id": "20261119-170953-ddb027",
+  "source": "/Users/teiyou/dev/abc-harness/runs/20261119-170953-ddb027",
+  "title": "BlockSim: Bdelay 0.42s→60s のステール率",
+  "question": "BlockSimにおいて、ブロック伝播遅延が0.42秒から60秒に増加すると、ステールブロック（孤立ブロック）の割合はどのように変化しますか？",
+  "status": "completed"
+}

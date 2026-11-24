@@ -177,7 +177,6 @@ def _chat(
         m = current["model"]
         return f"{m.name} · effort {m.effort} · /help for commands · Alt+Enter for a new line"
 
-    read = terminal_reader(args.runs_dir / ".chat_history", status)
     runner = DockerRunner()
     console = None if args.quiet else Console()
 
@@ -209,7 +208,6 @@ def _chat(
             literature=literature, redact=redact, on_event=console, on_start=_announce, library_dir=args.library,
         )  # fmt: skip
 
-    print(f"ABC Harness chat with {model.name}.")
     def judge(task_dir: Path) -> None:
         judge_task(task_dir, None, lambda name: make_model(name, JUDGE_EFFORT, key),
                    lambda name: key(name) is not None, lambda: _confirm_yes(read), redact)  # fmt: skip
@@ -217,6 +215,8 @@ def _chat(
     models = ModelControl(lambda: current["model"].name, switch, available,
                           effort=lambda: current["model"].effort,
                           set_effort=lambda level: switch(current["model"].name, level))
+    read = terminal_reader(args.runs_dir / ".chat_history", status, models)  # draws the opening screen
+    print(f"ABC Harness chat with {model.name}.")
     return run_chat(lambda: ChatSession(args.runs_dir), turn, read, show_answers=args.quiet,
                     models=models, limits=lambda: (args.time_limit_seconds, args.llm_call_limit),
                     judge=judge)  # fmt: skip

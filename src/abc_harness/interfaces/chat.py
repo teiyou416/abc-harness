@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from abc_harness.agent.model import EFFORTS, MODELS
+from abc_harness.agent.model import EFFORTS, MODELS, efforts_of
 from abc_harness.agent.session import ChatSession, Turn
 from abc_harness.execution.cleanup import LARGE_RUNS_BYTES, apply_cleanup, describe, dir_size, human_size, plan_cleanup
 from abc_harness.execution.results import results_root, write_index
@@ -27,6 +27,7 @@ from abc_harness.interfaces.console import (
     cost_line,
     estimated_cost,
     judgment_lines,
+    splash,
     task_summary,
 )
 
@@ -43,6 +44,10 @@ HELP = """Type a research request and press Enter (Alt+Enter for a new line). Ea
   /help           show this help
   /quit           leave (or Ctrl-D)
 Ctrl-C while a task runs stops that task and returns here."""
+# (command, description) for the input box's menu, read from HELP so the two never disagree. HELP's
+# descriptions start at a fixed column.
+HELP_COLUMN = 18
+COMMANDS = [(line.split()[0], line[HELP_COLUMN:].strip()) for line in HELP.splitlines() if line.startswith("  /")]
 
 
 @dataclass
@@ -300,7 +305,32 @@ def _effort_command(models: ModelControl | None, level: str) -> str:
     return f"The following tasks use effort {level}. Earlier tasks keep the effort they ran with."
 
 
-def terminal_reader(history_file: Path, status: Callable[[], str] | None = None) -> Read:
+def completions(text: str, models: ModelControl | None = None) -> list[tuple[str, str, int]]:
+    """What the input box offers for `text`, the line typed so far: (completion, description, how many
+    characters before the cursor it replaces). Only a line starting with "/" gets any, so answers to plan
+    reviews and the agent's questions never pop a menu. Commands come with their /help line; /model and
+    /effort also complete their argument."""
+    if not text.startswith("/"):
+        return []
+    command, space, argument = text.partition(" ")
+    if not space:
+        return [(name, about, len(command)) for name, about in COMMANDS if name.startswith(command)]
+    if models is None or " " in argument:
+        return []
+    if command == "/model":
+        options = [(name.split(" (")[0], name.partition(" (")[2].rstrip(")")) for name in models.available()]
+    elif command == "/effort":
+        spec = MODELS.get(models.current())
+        options = [(level, "current" if models.effort and level == models.effort() else "")
+                   for level in (efforts_of(spec) if spec else EFFORTS)]  # fmt: skip
+    else:
+        return []
+    return [(name, about, len(argument)) for name, about in options if name.startswith(argument)]
+
+
+def terminal_reader(
+    history_file: Path, status: Callable[[], str] | None = None, models: ModelControl | None = None
+) -> Read:
     """A prompt_toolkit line reader drawn as an input box: a rule above the prompt and below it a rule and a
     status line (`status`, for example the model). History with the arrow keys, Enter sends, Alt+Enter (Esc
     Enter) adds a line. On a terminal it starts by pushing the cursor to the last row, so the box sits at
@@ -311,8 +341,11 @@ def terminal_reader(history_file: Path, status: Callable[[], str] | None = None)
 
     from prompt_toolkit import PromptSession
     from prompt_toolkit.application import get_app
+    from prompt_toolkit.completion import Completer, Completion
     from prompt_toolkit.history import FileHistory
     from prompt_toolkit.key_binding import KeyBindings
+    from prompt_toolkit.output import create_output
+    from prompt_toolkit.output.vt100 import Vt100_Output
     from prompt_toolkit.styles import Style
 
     bindings = KeyBindings()
@@ -332,18 +365,58 @@ def terminal_reader(history_file: Path, status: Callable[[], str] | None = None)
     style = Style.from_dict({"rule": "#808080", "prompt": "bold", "status": "#808080",
                              "bottom-toolbar": "noreverse bg:default", "bottom-toolbar.text": ""})  # fmt: skip
     if sys.stdout.isatty():
-        # Push the cursor to the last row so the box starts at the bottom and the history scrolls up above it.
-        print("\n" * (shutil.get_terminal_size().lines - 1), end="", flush=True)
+        # Fill one screen: the coin in the middle, then the cursor on the last row, so the box starts at the
+        # bottom and the history scrolls up above it.
+        size = shutil.get_terminal_size()
+        print(splash(size.columns, size.lines, color="NO_COLOR" not in os.environ), end="", flush=True)
+    class SlashCompleter(Completer):
+        def get_completions(self, document, complete_event):  # type: ignore[no-untyped-def]
+            for text, about, back in completions(document.text_before_cursor, models):
+                yield Completion(text, start_position=-back, display_meta=about)
+
+    def menu_rows() -> int:
+        """Blank rows opened between the top rule and the prompt while the menu is open: prompt_toolkit draws
+        the menu only inside the rows it owns, and it opens upward there because the box sits at the bottom."""
+        state = session.default_buffer.complete_state
+        # The menu's own list, not one recomputed from the text: picking an entry puts it in the text, and the
+        # menu keeps showing every entry while you move through them.
+        return min(MENU_ROWS, len(state.completions)) if state else 0
+
+    class FittedOutput(Vt100_Output):
+        """Draws the box at the height it needs. Asking the terminal where the cursor is (CPR) makes
+        prompt_toolkit stretch the box from the cursor to the bottom row, so a prompt that starts mid-screen,
+        as one does after the menu has grown the box upward, fills the rest of the screen. Without CPR it
+        hides the status line unless it is told the rows below the cursor, so it is told one."""
+
+        def get_rows_below_cursor_position(self) -> int:
+            return 1
+
+    output = FittedOutput.from_pty(sys.stdout) if sys.stdout.isatty() else create_output()
+    if isinstance(output, FittedOutput):
+        output.enable_cpr = False
     history_file.parent.mkdir(parents=True, exist_ok=True)
     session: PromptSession[str] = PromptSession(history=FileHistory(str(history_file)), key_bindings=bindings,
-                                                style=style, erase_when_done=True)  # fmt: skip
+                                                style=style, erase_when_done=True, completer=SlashCompleter(), output=output,
+                                                complete_while_typing=True, reserve_space_for_menu=0)  # fmt: skip
 
     def read(message: str) -> str:
         head, _, prompt = message.rpartition("\n")
         if head:
             print(head)  # a question's lines stay above the box; only its last line is the prompt
-        answer = session.prompt(lambda: [("class:rule", rule() + "\n"), ("class:prompt", prompt)],
-                                bottom_toolbar=toolbar)  # fmt: skip
+        opened = {"most": 0}
+
+        def box() -> list[tuple[str, str]]:
+            # The menu opens upward into blank rows between the top rule and the prompt. prompt_toolkit never
+            # shrinks the rows it owns while reading, so once the menu closes those rows move above the box:
+            # the box keeps its size at the bottom, and sending the line erases the blank rows with it.
+            rows = menu_rows()
+            opened["most"] = max(opened["most"], rows)
+            return [("", "\n" * (opened["most"] - rows)), ("class:rule", rule() + "\n" * (1 + rows)),
+                    ("class:prompt", prompt)]
+
+        answer = session.prompt(box, bottom_toolbar=toolbar)
+        if opened["most"] and isinstance(output, FittedOutput):
+            print(_scroll_back(opened["most"], shutil.get_terminal_size().lines), end="", flush=True)
         print()
         print(_echo(prompt + answer, shutil.get_terminal_size().columns))
         return answer
@@ -351,6 +424,17 @@ def terminal_reader(history_file: Path, status: Callable[[], str] | None = None)
     return read
 
 
+def _scroll_back(rows: int, lines: int) -> str:
+    """Undo the scroll the completion menu caused. Opening it grew the box at the bottom of the screen by
+    `rows`, which scrolled the screen up; sending the line erased the box, leaving those rows blank under the
+    cursor. Scrolling the screen back down (reverse index at the top row) returns the history to where it was
+    and the cursor to the top of a box of BOX_ROWS at the bottom, so the next box sits at the bottom again."""
+    rows = min(rows, max(0, lines - BOX_ROWS))
+    return f"\033[1;1H{'\033M' * rows}\033[{lines - BOX_ROWS + 1};1H"
+
+
+BOX_ROWS = 4  # the input box: top rule, prompt line, bottom rule, status line
+MENU_ROWS = 16  # the most completions prompt_toolkit's menu shows at once; it scrolls for more
 ECHO_COLOR = "\033[48;5;237m"  # the researcher's lines in the scrollback: a dark grey band
 
 

@@ -1,0 +1,7 @@
+{
+  "task_id": "20261124-111952-aba520",
+  "source": "/Users/teiyou/dev/abc-harness/runs/20261124-111952-aba520",
+  "title": "SM1 自私挖矿：收益份额 vs 算力份额（SimBlock）",
+  "question": "帮我使用simblock模拟自私挖矿，并且要做出图来让我直观感受攻击效果，图和代码我想要你都保存下来。",
+  "status": "completed"
+}

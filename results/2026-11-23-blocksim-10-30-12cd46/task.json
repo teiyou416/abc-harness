@@ -1,0 +1,7 @@
+{
+  "task_id": "20261123-172035-12cd46",
+  "source": "/Users/teiyou/dev/abc-harness/runs/20261123-172035-12cd46",
+  "title": "BlockSim 10 秒与 30 秒出块间隔孤块率对比",
+  "question": "BlockSim 里 10 秒和 30 秒出块间隔的孤块率对比，每组 2 个种子\"，批准计划，等任务跑完。然后依次确认：\n   - 终端最后会显示证据检查是 PASS，以及有多少个数字找到了来源；\n   - 任务目录里有 answer.md 和 trace_check.json；\n   - 输入 /status，能看到花费和任务数；输入 /judge，能给出评分。\n\n   跑完把任务目录告诉我，我来核对产物。",
+  "status": "completed"
+}

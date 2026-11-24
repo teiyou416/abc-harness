@@ -58,7 +58,7 @@ history.
   up score, calls, tool errors, runtime, tokens, and cost for
   [docs/test/tuning.md](test/tuning.md). Baseline 2026-11-24: mean score
   9.6, 3.2 tool errors and $0.49 per task.
-- `make check` runs ruff and 297 offline tests; `make test-docker` runs 11
+- `make check` runs ruff and 303 offline tests; `make test-docker` runs 11
   Docker tests and `make test-live` runs 18 tests against the model APIs and
   literature services.
 

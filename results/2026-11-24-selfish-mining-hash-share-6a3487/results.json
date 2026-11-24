@@ -1,0 +1,2122 @@
+[
+  {
+    "run_id": "honest_q10__seed-101",
+    "configuration": "honest_q10",
+    "seed": 101,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        10,
+        90
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.698,
+    "metrics": {
+      "stale_rate": 0.0,
+      "node0_block_share": 0.10615923885828743
+    },
+    "raw_files": [
+      "raw/honest_q10__seed-101/stdout.txt",
+      "raw/honest_q10__seed-101/stderr.txt",
+      "raw/honest_q10__seed-101/result.xlsx",
+      "raw/honest_q10__seed-101/SimOutput.csv",
+      "raw/honest_q10__seed-101/Chain.csv",
+      "raw/honest_q10__seed-101/Profit.csv",
+      "raw/honest_q10__seed-101/InputConfig.csv"
+    ],
+    "diff_file": "changes/honest_q10__seed-101.diff",
+    "error": null
+  },
+  {
+    "run_id": "honest_q10__seed-102",
+    "configuration": "honest_q10",
+    "seed": 102,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        10,
+        90
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.727,
+    "metrics": {
+      "stale_rate": 0.00047709923664122136,
+      "node0_block_share": 0.0973747016706444
+    },
+    "raw_files": [
+      "raw/honest_q10__seed-102/stdout.txt",
+      "raw/honest_q10__seed-102/stderr.txt",
+      "raw/honest_q10__seed-102/result.xlsx",
+      "raw/honest_q10__seed-102/SimOutput.csv",
+      "raw/honest_q10__seed-102/Chain.csv",
+      "raw/honest_q10__seed-102/Profit.csv",
+      "raw/honest_q10__seed-102/InputConfig.csv"
+    ],
+    "diff_file": "changes/honest_q10__seed-102.diff",
+    "error": null
+  },
+  {
+    "run_id": "honest_q10__seed-103",
+    "configuration": "honest_q10",
+    "seed": 103,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        10,
+        90
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.729,
+    "metrics": {
+      "stale_rate": 0.0,
+      "node0_block_share": 0.08636124275934702
+    },
+    "raw_files": [
+      "raw/honest_q10__seed-103/stdout.txt",
+      "raw/honest_q10__seed-103/stderr.txt",
+      "raw/honest_q10__seed-103/result.xlsx",
+      "raw/honest_q10__seed-103/SimOutput.csv",
+      "raw/honest_q10__seed-103/Chain.csv",
+      "raw/honest_q10__seed-103/Profit.csv",
+      "raw/honest_q10__seed-103/InputConfig.csv"
+    ],
+    "diff_file": "changes/honest_q10__seed-103.diff",
+    "error": null
+  },
+  {
+    "run_id": "honest_q10__seed-104",
+    "configuration": "honest_q10",
+    "seed": 104,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        10,
+        90
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.763,
+    "metrics": {
+      "stale_rate": 0.0,
+      "node0_block_share": 0.09219143576826197
+    },
+    "raw_files": [
+      "raw/honest_q10__seed-104/stdout.txt",
+      "raw/honest_q10__seed-104/stderr.txt",
+      "raw/honest_q10__seed-104/result.xlsx",
+      "raw/honest_q10__seed-104/SimOutput.csv",
+      "raw/honest_q10__seed-104/Chain.csv",
+      "raw/honest_q10__seed-104/Profit.csv",
+      "raw/honest_q10__seed-104/InputConfig.csv"
+    ],
+    "diff_file": "changes/honest_q10__seed-104.diff",
+    "error": null
+  },
+  {
+    "run_id": "honest_q10__seed-105",
+    "configuration": "honest_q10",
+    "seed": 105,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        10,
+        90
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.752,
+    "metrics": {
+      "stale_rate": 0.0,
+      "node0_block_share": 0.10005130836326322
+    },
+    "raw_files": [
+      "raw/honest_q10__seed-105/stdout.txt",
+      "raw/honest_q10__seed-105/stderr.txt",
+      "raw/honest_q10__seed-105/result.xlsx",
+      "raw/honest_q10__seed-105/SimOutput.csv",
+      "raw/honest_q10__seed-105/Chain.csv",
+      "raw/honest_q10__seed-105/Profit.csv",
+      "raw/honest_q10__seed-105/InputConfig.csv"
+    ],
+    "diff_file": "changes/honest_q10__seed-105.diff",
+    "error": null
+  },
+  {
+    "run_id": "selfish_q10__seed-101",
+    "configuration": "selfish_q10",
+    "seed": 101,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        10,
+        90
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.74,
+    "metrics": {
+      "stale_rate": 0.08570029382957885,
+      "node0_block_share": 0.033743974290305304
+    },
+    "raw_files": [
+      "raw/selfish_q10__seed-101/stdout.txt",
+      "raw/selfish_q10__seed-101/stderr.txt",
+      "raw/selfish_q10__seed-101/result.xlsx",
+      "raw/selfish_q10__seed-101/SimOutput.csv",
+      "raw/selfish_q10__seed-101/Chain.csv",
+      "raw/selfish_q10__seed-101/Profit.csv",
+      "raw/selfish_q10__seed-101/InputConfig.csv"
+    ],
+    "diff_file": "changes/selfish_q10__seed-101.diff",
+    "error": null
+  },
+  {
+    "run_id": "selfish_q10__seed-102",
+    "configuration": "selfish_q10",
+    "seed": 102,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        10,
+        90
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.682,
+    "metrics": {
+      "stale_rate": 0.09396636993076163,
+      "node0_block_share": 0.04694323144104803
+    },
+    "raw_files": [
+      "raw/selfish_q10__seed-102/stdout.txt",
+      "raw/selfish_q10__seed-102/stderr.txt",
+      "raw/selfish_q10__seed-102/result.xlsx",
+      "raw/selfish_q10__seed-102/SimOutput.csv",
+      "raw/selfish_q10__seed-102/Chain.csv",
+      "raw/selfish_q10__seed-102/Profit.csv",
+      "raw/selfish_q10__seed-102/InputConfig.csv"
+    ],
+    "diff_file": "changes/selfish_q10__seed-102.diff",
+    "error": null
+  },
+  {
+    "run_id": "selfish_q10__seed-103",
+    "configuration": "selfish_q10",
+    "seed": 103,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        10,
+        90
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.743,
+    "metrics": {
+      "stale_rate": 0.07545219638242893,
+      "node0_block_share": 0.025712688652878703
+    },
+    "raw_files": [
+      "raw/selfish_q10__seed-103/stdout.txt",
+      "raw/selfish_q10__seed-103/stderr.txt",
+      "raw/selfish_q10__seed-103/result.xlsx",
+      "raw/selfish_q10__seed-103/SimOutput.csv",
+      "raw/selfish_q10__seed-103/Chain.csv",
+      "raw/selfish_q10__seed-103/Profit.csv",
+      "raw/selfish_q10__seed-103/InputConfig.csv"
+    ],
+    "diff_file": "changes/selfish_q10__seed-103.diff",
+    "error": null
+  },
+  {
+    "run_id": "selfish_q10__seed-104",
+    "configuration": "selfish_q10",
+    "seed": 104,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        10,
+        90
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.723,
+    "metrics": {
+      "stale_rate": 0.07715430861723446,
+      "node0_block_share": 0.02823018458197611
+    },
+    "raw_files": [
+      "raw/selfish_q10__seed-104/stdout.txt",
+      "raw/selfish_q10__seed-104/stderr.txt",
+      "raw/selfish_q10__seed-104/result.xlsx",
+      "raw/selfish_q10__seed-104/SimOutput.csv",
+      "raw/selfish_q10__seed-104/Chain.csv",
+      "raw/selfish_q10__seed-104/Profit.csv",
+      "raw/selfish_q10__seed-104/InputConfig.csv"
+    ],
+    "diff_file": "changes/selfish_q10__seed-104.diff",
+    "error": null
+  },
+  {
+    "run_id": "selfish_q10__seed-105",
+    "configuration": "selfish_q10",
+    "seed": 105,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        10,
+        90
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.706,
+    "metrics": {
+      "stale_rate": 0.07802141764405915,
+      "node0_block_share": 0.023783185840707963
+    },
+    "raw_files": [
+      "raw/selfish_q10__seed-105/stdout.txt",
+      "raw/selfish_q10__seed-105/stderr.txt",
+      "raw/selfish_q10__seed-105/result.xlsx",
+      "raw/selfish_q10__seed-105/SimOutput.csv",
+      "raw/selfish_q10__seed-105/Chain.csv",
+      "raw/selfish_q10__seed-105/Profit.csv",
+      "raw/selfish_q10__seed-105/InputConfig.csv"
+    ],
+    "diff_file": "changes/selfish_q10__seed-105.diff",
+    "error": null
+  },
+  {
+    "run_id": "honest_q20__seed-101",
+    "configuration": "honest_q20",
+    "seed": 101,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        20,
+        80
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.701,
+    "metrics": {
+      "stale_rate": 0.0005032712632108706,
+      "node0_block_share": 0.1998992950654582
+    },
+    "raw_files": [
+      "raw/honest_q20__seed-101/stdout.txt",
+      "raw/honest_q20__seed-101/stderr.txt",
+      "raw/honest_q20__seed-101/result.xlsx",
+      "raw/honest_q20__seed-101/SimOutput.csv",
+      "raw/honest_q20__seed-101/Chain.csv",
+      "raw/honest_q20__seed-101/Profit.csv",
+      "raw/honest_q20__seed-101/InputConfig.csv"
+    ],
+    "diff_file": "changes/honest_q20__seed-101.diff",
+    "error": null
+  },
+  {
+    "run_id": "honest_q20__seed-102",
+    "configuration": "honest_q20",
+    "seed": 102,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        20,
+        80
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.742,
+    "metrics": {
+      "stale_rate": 0.0004847309743092584,
+      "node0_block_share": 0.19544131910766246
+    },
+    "raw_files": [
+      "raw/honest_q20__seed-102/stdout.txt",
+      "raw/honest_q20__seed-102/stderr.txt",
+      "raw/honest_q20__seed-102/result.xlsx",
+      "raw/honest_q20__seed-102/SimOutput.csv",
+      "raw/honest_q20__seed-102/Chain.csv",
+      "raw/honest_q20__seed-102/Profit.csv",
+      "raw/honest_q20__seed-102/InputConfig.csv"
+    ],
+    "diff_file": "changes/honest_q20__seed-102.diff",
+    "error": null
+  },
+  {
+    "run_id": "honest_q20__seed-103",
+    "configuration": "honest_q20",
+    "seed": 103,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        20,
+        80
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.76,
+    "metrics": {
+      "stale_rate": 0.0010384215991692627,
+      "node0_block_share": 0.18711018711018712
+    },
+    "raw_files": [
+      "raw/honest_q20__seed-103/stdout.txt",
+      "raw/honest_q20__seed-103/stderr.txt",
+      "raw/honest_q20__seed-103/result.xlsx",
+      "raw/honest_q20__seed-103/SimOutput.csv",
+      "raw/honest_q20__seed-103/Chain.csv",
+      "raw/honest_q20__seed-103/Profit.csv",
+      "raw/honest_q20__seed-103/InputConfig.csv"
+    ],
+    "diff_file": "changes/honest_q20__seed-103.diff",
+    "error": null
+  },
+  {
+    "run_id": "honest_q20__seed-104",
+    "configuration": "honest_q20",
+    "seed": 104,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        20,
+        80
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.707,
+    "metrics": {
+      "stale_rate": 0.0010095911155981827,
+      "node0_block_share": 0.19605861546235473
+    },
+    "raw_files": [
+      "raw/honest_q20__seed-104/stdout.txt",
+      "raw/honest_q20__seed-104/stderr.txt",
+      "raw/honest_q20__seed-104/result.xlsx",
+      "raw/honest_q20__seed-104/SimOutput.csv",
+      "raw/honest_q20__seed-104/Chain.csv",
+      "raw/honest_q20__seed-104/Profit.csv",
+      "raw/honest_q20__seed-104/InputConfig.csv"
+    ],
+    "diff_file": "changes/honest_q20__seed-104.diff",
+    "error": null
+  },
+  {
+    "run_id": "honest_q20__seed-105",
+    "configuration": "honest_q20",
+    "seed": 105,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        20,
+        80
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.682,
+    "metrics": {
+      "stale_rate": 0.0005141388174807198,
+      "node0_block_share": 0.1867283950617284
+    },
+    "raw_files": [
+      "raw/honest_q20__seed-105/stdout.txt",
+      "raw/honest_q20__seed-105/stderr.txt",
+      "raw/honest_q20__seed-105/result.xlsx",
+      "raw/honest_q20__seed-105/SimOutput.csv",
+      "raw/honest_q20__seed-105/Chain.csv",
+      "raw/honest_q20__seed-105/Profit.csv",
+      "raw/honest_q20__seed-105/InputConfig.csv"
+    ],
+    "diff_file": "changes/honest_q20__seed-105.diff",
+    "error": null
+  },
+  {
+    "run_id": "selfish_q20__seed-101",
+    "configuration": "selfish_q20",
+    "seed": 101,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        20,
+        80
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.757,
+    "metrics": {
+      "stale_rate": 0.15014577259475217,
+      "node0_block_share": 0.13264722698684964
+    },
+    "raw_files": [
+      "raw/selfish_q20__seed-101/stdout.txt",
+      "raw/selfish_q20__seed-101/stderr.txt",
+      "raw/selfish_q20__seed-101/result.xlsx",
+      "raw/selfish_q20__seed-101/SimOutput.csv",
+      "raw/selfish_q20__seed-101/Chain.csv",
+      "raw/selfish_q20__seed-101/Profit.csv",
+      "raw/selfish_q20__seed-101/InputConfig.csv"
+    ],
+    "diff_file": "changes/selfish_q20__seed-101.diff",
+    "error": null
+  },
+  {
+    "run_id": "selfish_q20__seed-102",
+    "configuration": "selfish_q20",
+    "seed": 102,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        20,
+        80
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.696,
+    "metrics": {
+      "stale_rate": 0.15141187925998054,
+      "node0_block_share": 0.1451520367183018
+    },
+    "raw_files": [
+      "raw/selfish_q20__seed-102/stdout.txt",
+      "raw/selfish_q20__seed-102/stderr.txt",
+      "raw/selfish_q20__seed-102/result.xlsx",
+      "raw/selfish_q20__seed-102/SimOutput.csv",
+      "raw/selfish_q20__seed-102/Chain.csv",
+      "raw/selfish_q20__seed-102/Profit.csv",
+      "raw/selfish_q20__seed-102/InputConfig.csv"
+    ],
+    "diff_file": "changes/selfish_q20__seed-102.diff",
+    "error": null
+  },
+  {
+    "run_id": "selfish_q20__seed-103",
+    "configuration": "selfish_q20",
+    "seed": 103,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        20,
+        80
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.744,
+    "metrics": {
+      "stale_rate": 0.1424317617866005,
+      "node0_block_share": 0.1232638888888889
+    },
+    "raw_files": [
+      "raw/selfish_q20__seed-103/stdout.txt",
+      "raw/selfish_q20__seed-103/stderr.txt",
+      "raw/selfish_q20__seed-103/result.xlsx",
+      "raw/selfish_q20__seed-103/SimOutput.csv",
+      "raw/selfish_q20__seed-103/Chain.csv",
+      "raw/selfish_q20__seed-103/Profit.csv",
+      "raw/selfish_q20__seed-103/InputConfig.csv"
+    ],
+    "diff_file": "changes/selfish_q20__seed-103.diff",
+    "error": null
+  },
+  {
+    "run_id": "selfish_q20__seed-104",
+    "configuration": "selfish_q20",
+    "seed": 104,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        20,
+        80
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.758,
+    "metrics": {
+      "stale_rate": 0.14440611138491868,
+      "node0_block_share": 0.125
+    },
+    "raw_files": [
+      "raw/selfish_q20__seed-104/stdout.txt",
+      "raw/selfish_q20__seed-104/stderr.txt",
+      "raw/selfish_q20__seed-104/result.xlsx",
+      "raw/selfish_q20__seed-104/SimOutput.csv",
+      "raw/selfish_q20__seed-104/Chain.csv",
+      "raw/selfish_q20__seed-104/Profit.csv",
+      "raw/selfish_q20__seed-104/InputConfig.csv"
+    ],
+    "diff_file": "changes/selfish_q20__seed-104.diff",
+    "error": null
+  },
+  {
+    "run_id": "selfish_q20__seed-105",
+    "configuration": "selfish_q20",
+    "seed": 105,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        20,
+        80
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.741,
+    "metrics": {
+      "stale_rate": 0.14350912778904665,
+      "node0_block_share": 0.10183540556542332
+    },
+    "raw_files": [
+      "raw/selfish_q20__seed-105/stdout.txt",
+      "raw/selfish_q20__seed-105/stderr.txt",
+      "raw/selfish_q20__seed-105/result.xlsx",
+      "raw/selfish_q20__seed-105/SimOutput.csv",
+      "raw/selfish_q20__seed-105/Chain.csv",
+      "raw/selfish_q20__seed-105/Profit.csv",
+      "raw/selfish_q20__seed-105/InputConfig.csv"
+    ],
+    "diff_file": "changes/selfish_q20__seed-105.diff",
+    "error": null
+  },
+  {
+    "run_id": "honest_q30__seed-101",
+    "configuration": "honest_q30",
+    "seed": 101,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        30,
+        70
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.708,
+    "metrics": {
+      "stale_rate": 0.0005063291139240507,
+      "node0_block_share": 0.3029381965552178
+    },
+    "raw_files": [
+      "raw/honest_q30__seed-101/stdout.txt",
+      "raw/honest_q30__seed-101/stderr.txt",
+      "raw/honest_q30__seed-101/result.xlsx",
+      "raw/honest_q30__seed-101/SimOutput.csv",
+      "raw/honest_q30__seed-101/Chain.csv",
+      "raw/honest_q30__seed-101/Profit.csv",
+      "raw/honest_q30__seed-101/InputConfig.csv"
+    ],
+    "diff_file": "changes/honest_q30__seed-101.diff",
+    "error": null
+  },
+  {
+    "run_id": "honest_q30__seed-102",
+    "configuration": "honest_q30",
+    "seed": 102,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        30,
+        70
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.743,
+    "metrics": {
+      "stale_rate": 0.0,
+      "node0_block_share": 0.2944362383062531
+    },
+    "raw_files": [
+      "raw/honest_q30__seed-102/stdout.txt",
+      "raw/honest_q30__seed-102/stderr.txt",
+      "raw/honest_q30__seed-102/result.xlsx",
+      "raw/honest_q30__seed-102/SimOutput.csv",
+      "raw/honest_q30__seed-102/Chain.csv",
+      "raw/honest_q30__seed-102/Profit.csv",
+      "raw/honest_q30__seed-102/InputConfig.csv"
+    ],
+    "diff_file": "changes/honest_q30__seed-102.diff",
+    "error": null
+  },
+  {
+    "run_id": "honest_q30__seed-103",
+    "configuration": "honest_q30",
+    "seed": 103,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        30,
+        70
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.761,
+    "metrics": {
+      "stale_rate": 0.0,
+      "node0_block_share": 0.28764278296988577
+    },
+    "raw_files": [
+      "raw/honest_q30__seed-103/stdout.txt",
+      "raw/honest_q30__seed-103/stderr.txt",
+      "raw/honest_q30__seed-103/result.xlsx",
+      "raw/honest_q30__seed-103/SimOutput.csv",
+      "raw/honest_q30__seed-103/Chain.csv",
+      "raw/honest_q30__seed-103/Profit.csv",
+      "raw/honest_q30__seed-103/InputConfig.csv"
+    ],
+    "diff_file": "changes/honest_q30__seed-103.diff",
+    "error": null
+  },
+  {
+    "run_id": "honest_q30__seed-104",
+    "configuration": "honest_q30",
+    "seed": 104,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        30,
+        70
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.77,
+    "metrics": {
+      "stale_rate": 0.0005060728744939271,
+      "node0_block_share": 0.2977215189873418
+    },
+    "raw_files": [
+      "raw/honest_q30__seed-104/stdout.txt",
+      "raw/honest_q30__seed-104/stderr.txt",
+      "raw/honest_q30__seed-104/result.xlsx",
+      "raw/honest_q30__seed-104/SimOutput.csv",
+      "raw/honest_q30__seed-104/Chain.csv",
+      "raw/honest_q30__seed-104/Profit.csv",
+      "raw/honest_q30__seed-104/InputConfig.csv"
+    ],
+    "diff_file": "changes/honest_q30__seed-104.diff",
+    "error": null
+  },
+  {
+    "run_id": "honest_q30__seed-105",
+    "configuration": "honest_q30",
+    "seed": 105,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        30,
+        70
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.689,
+    "metrics": {
+      "stale_rate": 0.0,
+      "node0_block_share": 0.30665978316985026
+    },
+    "raw_files": [
+      "raw/honest_q30__seed-105/stdout.txt",
+      "raw/honest_q30__seed-105/stderr.txt",
+      "raw/honest_q30__seed-105/result.xlsx",
+      "raw/honest_q30__seed-105/SimOutput.csv",
+      "raw/honest_q30__seed-105/Chain.csv",
+      "raw/honest_q30__seed-105/Profit.csv",
+      "raw/honest_q30__seed-105/InputConfig.csv"
+    ],
+    "diff_file": "changes/honest_q30__seed-105.diff",
+    "error": null
+  },
+  {
+    "run_id": "selfish_q30__seed-101",
+    "configuration": "selfish_q30",
+    "seed": 101,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        30,
+        70
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.744,
+    "metrics": {
+      "stale_rate": 0.21389028686462003,
+      "node0_block_share": 0.28297055057618437
+    },
+    "raw_files": [
+      "raw/selfish_q30__seed-101/stdout.txt",
+      "raw/selfish_q30__seed-101/stderr.txt",
+      "raw/selfish_q30__seed-101/result.xlsx",
+      "raw/selfish_q30__seed-101/SimOutput.csv",
+      "raw/selfish_q30__seed-101/Chain.csv",
+      "raw/selfish_q30__seed-101/Profit.csv",
+      "raw/selfish_q30__seed-101/InputConfig.csv"
+    ],
+    "diff_file": "changes/selfish_q30__seed-101.diff",
+    "error": null
+  },
+  {
+    "run_id": "selfish_q30__seed-102",
+    "configuration": "selfish_q30",
+    "seed": 102,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        30,
+        70
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.699,
+    "metrics": {
+      "stale_rate": 0.20827250608272507,
+      "node0_block_share": 0.2661339889366933
+    },
+    "raw_files": [
+      "raw/selfish_q30__seed-102/stdout.txt",
+      "raw/selfish_q30__seed-102/stderr.txt",
+      "raw/selfish_q30__seed-102/result.xlsx",
+      "raw/selfish_q30__seed-102/SimOutput.csv",
+      "raw/selfish_q30__seed-102/Chain.csv",
+      "raw/selfish_q30__seed-102/Profit.csv",
+      "raw/selfish_q30__seed-102/InputConfig.csv"
+    ],
+    "diff_file": "changes/selfish_q30__seed-102.diff",
+    "error": null
+  },
+  {
+    "run_id": "selfish_q30__seed-103",
+    "configuration": "selfish_q30",
+    "seed": 103,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        30,
+        70
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.756,
+    "metrics": {
+      "stale_rate": 0.19275289380976346,
+      "node0_block_share": 0.23690773067331672
+    },
+    "raw_files": [
+      "raw/selfish_q30__seed-103/stdout.txt",
+      "raw/selfish_q30__seed-103/stderr.txt",
+      "raw/selfish_q30__seed-103/result.xlsx",
+      "raw/selfish_q30__seed-103/SimOutput.csv",
+      "raw/selfish_q30__seed-103/Chain.csv",
+      "raw/selfish_q30__seed-103/Profit.csv",
+      "raw/selfish_q30__seed-103/InputConfig.csv"
+    ],
+    "diff_file": "changes/selfish_q30__seed-103.diff",
+    "error": null
+  },
+  {
+    "run_id": "selfish_q30__seed-104",
+    "configuration": "selfish_q30",
+    "seed": 104,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        30,
+        70
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.699,
+    "metrics": {
+      "stale_rate": 0.20639078051335777,
+      "node0_block_share": 0.24818481848184817
+    },
+    "raw_files": [
+      "raw/selfish_q30__seed-104/stdout.txt",
+      "raw/selfish_q30__seed-104/stderr.txt",
+      "raw/selfish_q30__seed-104/result.xlsx",
+      "raw/selfish_q30__seed-104/SimOutput.csv",
+      "raw/selfish_q30__seed-104/Chain.csv",
+      "raw/selfish_q30__seed-104/Profit.csv",
+      "raw/selfish_q30__seed-104/InputConfig.csv"
+    ],
+    "diff_file": "changes/selfish_q30__seed-104.diff",
+    "error": null
+  },
+  {
+    "run_id": "selfish_q30__seed-105",
+    "configuration": "selfish_q30",
+    "seed": 105,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        30,
+        70
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.724,
+    "metrics": {
+      "stale_rate": 0.20614469772051536,
+      "node0_block_share": 0.2690387016229713
+    },
+    "raw_files": [
+      "raw/selfish_q30__seed-105/stdout.txt",
+      "raw/selfish_q30__seed-105/stderr.txt",
+      "raw/selfish_q30__seed-105/result.xlsx",
+      "raw/selfish_q30__seed-105/SimOutput.csv",
+      "raw/selfish_q30__seed-105/Chain.csv",
+      "raw/selfish_q30__seed-105/Profit.csv",
+      "raw/selfish_q30__seed-105/InputConfig.csv"
+    ],
+    "diff_file": "changes/selfish_q30__seed-105.diff",
+    "error": null
+  },
+  {
+    "run_id": "honest_q40__seed-101",
+    "configuration": "honest_q40",
+    "seed": 101,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        40,
+        60
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.763,
+    "metrics": {
+      "stale_rate": 0.00099601593625498,
+      "node0_block_share": 0.4117647058823529
+    },
+    "raw_files": [
+      "raw/honest_q40__seed-101/stdout.txt",
+      "raw/honest_q40__seed-101/stderr.txt",
+      "raw/honest_q40__seed-101/result.xlsx",
+      "raw/honest_q40__seed-101/SimOutput.csv",
+      "raw/honest_q40__seed-101/Chain.csv",
+      "raw/honest_q40__seed-101/Profit.csv",
+      "raw/honest_q40__seed-101/InputConfig.csv"
+    ],
+    "diff_file": "changes/honest_q40__seed-101.diff",
+    "error": null
+  },
+  {
+    "run_id": "honest_q40__seed-102",
+    "configuration": "honest_q40",
+    "seed": 102,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        40,
+        60
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.763,
+    "metrics": {
+      "stale_rate": 0.0009823182711198428,
+      "node0_block_share": 0.3839724680432645
+    },
+    "raw_files": [
+      "raw/honest_q40__seed-102/stdout.txt",
+      "raw/honest_q40__seed-102/stderr.txt",
+      "raw/honest_q40__seed-102/result.xlsx",
+      "raw/honest_q40__seed-102/SimOutput.csv",
+      "raw/honest_q40__seed-102/Chain.csv",
+      "raw/honest_q40__seed-102/Profit.csv",
+      "raw/honest_q40__seed-102/InputConfig.csv"
+    ],
+    "diff_file": "changes/honest_q40__seed-102.diff",
+    "error": null
+  },
+  {
+    "run_id": "honest_q40__seed-103",
+    "configuration": "honest_q40",
+    "seed": 103,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        40,
+        60
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.784,
+    "metrics": {
+      "stale_rate": 0.0,
+      "node0_block_share": 0.3987274655355249
+    },
+    "raw_files": [
+      "raw/honest_q40__seed-103/stdout.txt",
+      "raw/honest_q40__seed-103/stderr.txt",
+      "raw/honest_q40__seed-103/result.xlsx",
+      "raw/honest_q40__seed-103/SimOutput.csv",
+      "raw/honest_q40__seed-103/Chain.csv",
+      "raw/honest_q40__seed-103/Profit.csv",
+      "raw/honest_q40__seed-103/InputConfig.csv"
+    ],
+    "diff_file": "changes/honest_q40__seed-103.diff",
+    "error": null
+  },
+  {
+    "run_id": "honest_q40__seed-104",
+    "configuration": "honest_q40",
+    "seed": 104,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        40,
+        60
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.753,
+    "metrics": {
+      "stale_rate": 0.0010178117048346056,
+      "node0_block_share": 0.39072847682119205
+    },
+    "raw_files": [
+      "raw/honest_q40__seed-104/stdout.txt",
+      "raw/honest_q40__seed-104/stderr.txt",
+      "raw/honest_q40__seed-104/result.xlsx",
+      "raw/honest_q40__seed-104/SimOutput.csv",
+      "raw/honest_q40__seed-104/Chain.csv",
+      "raw/honest_q40__seed-104/Profit.csv",
+      "raw/honest_q40__seed-104/InputConfig.csv"
+    ],
+    "diff_file": "changes/honest_q40__seed-104.diff",
+    "error": null
+  },
+  {
+    "run_id": "honest_q40__seed-105",
+    "configuration": "honest_q40",
+    "seed": 105,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        40,
+        60
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.74,
+    "metrics": {
+      "stale_rate": 0.0010335917312661498,
+      "node0_block_share": 0.4066218313502328
+    },
+    "raw_files": [
+      "raw/honest_q40__seed-105/stdout.txt",
+      "raw/honest_q40__seed-105/stderr.txt",
+      "raw/honest_q40__seed-105/result.xlsx",
+      "raw/honest_q40__seed-105/SimOutput.csv",
+      "raw/honest_q40__seed-105/Chain.csv",
+      "raw/honest_q40__seed-105/Profit.csv",
+      "raw/honest_q40__seed-105/InputConfig.csv"
+    ],
+    "diff_file": "changes/honest_q40__seed-105.diff",
+    "error": null
+  },
+  {
+    "run_id": "selfish_q40__seed-101",
+    "configuration": "selfish_q40",
+    "seed": 101,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        40,
+        60
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.688,
+    "metrics": {
+      "stale_rate": 0.26385358413828164,
+      "node0_block_share": 0.4136740331491713
+    },
+    "raw_files": [
+      "raw/selfish_q40__seed-101/stdout.txt",
+      "raw/selfish_q40__seed-101/stderr.txt",
+      "raw/selfish_q40__seed-101/result.xlsx",
+      "raw/selfish_q40__seed-101/SimOutput.csv",
+      "raw/selfish_q40__seed-101/Chain.csv",
+      "raw/selfish_q40__seed-101/Profit.csv",
+      "raw/selfish_q40__seed-101/InputConfig.csv"
+    ],
+    "diff_file": "changes/selfish_q40__seed-101.diff",
+    "error": null
+  },
+  {
+    "run_id": "selfish_q40__seed-102",
+    "configuration": "selfish_q40",
+    "seed": 102,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        40,
+        60
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.714,
+    "metrics": {
+      "stale_rate": 0.27867203219315895,
+      "node0_block_share": 0.44490934449093444
+    },
+    "raw_files": [
+      "raw/selfish_q40__seed-102/stdout.txt",
+      "raw/selfish_q40__seed-102/stderr.txt",
+      "raw/selfish_q40__seed-102/result.xlsx",
+      "raw/selfish_q40__seed-102/SimOutput.csv",
+      "raw/selfish_q40__seed-102/Chain.csv",
+      "raw/selfish_q40__seed-102/Profit.csv",
+      "raw/selfish_q40__seed-102/InputConfig.csv"
+    ],
+    "diff_file": "changes/selfish_q40__seed-102.diff",
+    "error": null
+  },
+  {
+    "run_id": "selfish_q40__seed-103",
+    "configuration": "selfish_q40",
+    "seed": 103,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        40,
+        60
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.739,
+    "metrics": {
+      "stale_rate": 0.2798210735586481,
+      "node0_block_share": 0.47135955831608006
+    },
+    "raw_files": [
+      "raw/selfish_q40__seed-103/stdout.txt",
+      "raw/selfish_q40__seed-103/stderr.txt",
+      "raw/selfish_q40__seed-103/result.xlsx",
+      "raw/selfish_q40__seed-103/SimOutput.csv",
+      "raw/selfish_q40__seed-103/Chain.csv",
+      "raw/selfish_q40__seed-103/Profit.csv",
+      "raw/selfish_q40__seed-103/InputConfig.csv"
+    ],
+    "diff_file": "changes/selfish_q40__seed-103.diff",
+    "error": null
+  },
+  {
+    "run_id": "selfish_q40__seed-104",
+    "configuration": "selfish_q40",
+    "seed": 104,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        40,
+        60
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.739,
+    "metrics": {
+      "stale_rate": 0.3234704112337011,
+      "node0_block_share": 0.5596738324684952
+    },
+    "raw_files": [
+      "raw/selfish_q40__seed-104/stdout.txt",
+      "raw/selfish_q40__seed-104/stderr.txt",
+      "raw/selfish_q40__seed-104/result.xlsx",
+      "raw/selfish_q40__seed-104/SimOutput.csv",
+      "raw/selfish_q40__seed-104/Chain.csv",
+      "raw/selfish_q40__seed-104/Profit.csv",
+      "raw/selfish_q40__seed-104/InputConfig.csv"
+    ],
+    "diff_file": "changes/selfish_q40__seed-104.diff",
+    "error": null
+  },
+  {
+    "run_id": "selfish_q40__seed-105",
+    "configuration": "selfish_q40",
+    "seed": 105,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        40,
+        60
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.755,
+    "metrics": {
+      "stale_rate": 0.2821447162935971,
+      "node0_block_share": 0.4510514865844815
+    },
+    "raw_files": [
+      "raw/selfish_q40__seed-105/stdout.txt",
+      "raw/selfish_q40__seed-105/stderr.txt",
+      "raw/selfish_q40__seed-105/result.xlsx",
+      "raw/selfish_q40__seed-105/SimOutput.csv",
+      "raw/selfish_q40__seed-105/Chain.csv",
+      "raw/selfish_q40__seed-105/Profit.csv",
+      "raw/selfish_q40__seed-105/InputConfig.csv"
+    ],
+    "diff_file": "changes/selfish_q40__seed-105.diff",
+    "error": null
+  },
+  {
+    "run_id": "honest_q45__seed-101",
+    "configuration": "honest_q45",
+    "seed": 101,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        45,
+        55
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.685,
+    "metrics": {
+      "stale_rate": 0.00049800796812749,
+      "node0_block_share": 0.4663677130044843
+    },
+    "raw_files": [
+      "raw/honest_q45__seed-101/stdout.txt",
+      "raw/honest_q45__seed-101/stderr.txt",
+      "raw/honest_q45__seed-101/result.xlsx",
+      "raw/honest_q45__seed-101/SimOutput.csv",
+      "raw/honest_q45__seed-101/Chain.csv",
+      "raw/honest_q45__seed-101/Profit.csv",
+      "raw/honest_q45__seed-101/InputConfig.csv"
+    ],
+    "diff_file": "changes/honest_q45__seed-101.diff",
+    "error": null
+  },
+  {
+    "run_id": "honest_q45__seed-102",
+    "configuration": "honest_q45",
+    "seed": 102,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        45,
+        55
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.748,
+    "metrics": {
+      "stale_rate": 0.0,
+      "node0_block_share": 0.4359228104898565
+    },
+    "raw_files": [
+      "raw/honest_q45__seed-102/stdout.txt",
+      "raw/honest_q45__seed-102/stderr.txt",
+      "raw/honest_q45__seed-102/result.xlsx",
+      "raw/honest_q45__seed-102/SimOutput.csv",
+      "raw/honest_q45__seed-102/Chain.csv",
+      "raw/honest_q45__seed-102/Profit.csv",
+      "raw/honest_q45__seed-102/InputConfig.csv"
+    ],
+    "diff_file": "changes/honest_q45__seed-102.diff",
+    "error": null
+  },
+  {
+    "run_id": "honest_q45__seed-103",
+    "configuration": "honest_q45",
+    "seed": 103,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        45,
+        55
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.675,
+    "metrics": {
+      "stale_rate": 0.0,
+      "node0_block_share": 0.4591728525980912
+    },
+    "raw_files": [
+      "raw/honest_q45__seed-103/stdout.txt",
+      "raw/honest_q45__seed-103/stderr.txt",
+      "raw/honest_q45__seed-103/result.xlsx",
+      "raw/honest_q45__seed-103/SimOutput.csv",
+      "raw/honest_q45__seed-103/Chain.csv",
+      "raw/honest_q45__seed-103/Profit.csv",
+      "raw/honest_q45__seed-103/InputConfig.csv"
+    ],
+    "diff_file": "changes/honest_q45__seed-103.diff",
+    "error": null
+  },
+  {
+    "run_id": "honest_q45__seed-104",
+    "configuration": "honest_q45",
+    "seed": 104,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        45,
+        55
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.715,
+    "metrics": {
+      "stale_rate": 0.0,
+      "node0_block_share": 0.45138178096212894
+    },
+    "raw_files": [
+      "raw/honest_q45__seed-104/stdout.txt",
+      "raw/honest_q45__seed-104/stderr.txt",
+      "raw/honest_q45__seed-104/result.xlsx",
+      "raw/honest_q45__seed-104/SimOutput.csv",
+      "raw/honest_q45__seed-104/Chain.csv",
+      "raw/honest_q45__seed-104/Profit.csv",
+      "raw/honest_q45__seed-104/InputConfig.csv"
+    ],
+    "diff_file": "changes/honest_q45__seed-104.diff",
+    "error": null
+  },
+  {
+    "run_id": "honest_q45__seed-105",
+    "configuration": "honest_q45",
+    "seed": 105,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        45,
+        55
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.744,
+    "metrics": {
+      "stale_rate": 0.0,
+      "node0_block_share": 0.4764126490409539
+    },
+    "raw_files": [
+      "raw/honest_q45__seed-105/stdout.txt",
+      "raw/honest_q45__seed-105/stderr.txt",
+      "raw/honest_q45__seed-105/result.xlsx",
+      "raw/honest_q45__seed-105/SimOutput.csv",
+      "raw/honest_q45__seed-105/Chain.csv",
+      "raw/honest_q45__seed-105/Profit.csv",
+      "raw/honest_q45__seed-105/InputConfig.csv"
+    ],
+    "diff_file": "changes/honest_q45__seed-105.diff",
+    "error": null
+  },
+  {
+    "run_id": "selfish_q45__seed-101",
+    "configuration": "selfish_q45",
+    "seed": 101,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        45,
+        55
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.656,
+    "metrics": {
+      "stale_rate": 0.3657684630738523,
+      "node0_block_share": 0.6443745082612117
+    },
+    "raw_files": [
+      "raw/selfish_q45__seed-101/stdout.txt",
+      "raw/selfish_q45__seed-101/stderr.txt",
+      "raw/selfish_q45__seed-101/result.xlsx",
+      "raw/selfish_q45__seed-101/SimOutput.csv",
+      "raw/selfish_q45__seed-101/Chain.csv",
+      "raw/selfish_q45__seed-101/Profit.csv",
+      "raw/selfish_q45__seed-101/InputConfig.csv"
+    ],
+    "diff_file": "changes/selfish_q45__seed-101.diff",
+    "error": null
+  },
+  {
+    "run_id": "selfish_q45__seed-102",
+    "configuration": "selfish_q45",
+    "seed": 102,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        45,
+        55
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.752,
+    "metrics": {
+      "stale_rate": 0.3383458646616541,
+      "node0_block_share": 0.5924242424242424
+    },
+    "raw_files": [
+      "raw/selfish_q45__seed-102/stdout.txt",
+      "raw/selfish_q45__seed-102/stderr.txt",
+      "raw/selfish_q45__seed-102/result.xlsx",
+      "raw/selfish_q45__seed-102/SimOutput.csv",
+      "raw/selfish_q45__seed-102/Chain.csv",
+      "raw/selfish_q45__seed-102/Profit.csv",
+      "raw/selfish_q45__seed-102/InputConfig.csv"
+    ],
+    "diff_file": "changes/selfish_q45__seed-102.diff",
+    "error": null
+  },
+  {
+    "run_id": "selfish_q45__seed-103",
+    "configuration": "selfish_q45",
+    "seed": 103,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        45,
+        55
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.738,
+    "metrics": {
+      "stale_rate": 0.34078489816194735,
+      "node0_block_share": 0.5960813865862848
+    },
+    "raw_files": [
+      "raw/selfish_q45__seed-103/stdout.txt",
+      "raw/selfish_q45__seed-103/stderr.txt",
+      "raw/selfish_q45__seed-103/result.xlsx",
+      "raw/selfish_q45__seed-103/SimOutput.csv",
+      "raw/selfish_q45__seed-103/Chain.csv",
+      "raw/selfish_q45__seed-103/Profit.csv",
+      "raw/selfish_q45__seed-103/InputConfig.csv"
+    ],
+    "diff_file": "changes/selfish_q45__seed-103.diff",
+    "error": null
+  },
+  {
+    "run_id": "selfish_q45__seed-104",
+    "configuration": "selfish_q45",
+    "seed": 104,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        45,
+        55
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.749,
+    "metrics": {
+      "stale_rate": 0.34806629834254144,
+      "node0_block_share": 0.6340523882896765
+    },
+    "raw_files": [
+      "raw/selfish_q45__seed-104/stdout.txt",
+      "raw/selfish_q45__seed-104/stderr.txt",
+      "raw/selfish_q45__seed-104/result.xlsx",
+      "raw/selfish_q45__seed-104/SimOutput.csv",
+      "raw/selfish_q45__seed-104/Chain.csv",
+      "raw/selfish_q45__seed-104/Profit.csv",
+      "raw/selfish_q45__seed-104/InputConfig.csv"
+    ],
+    "diff_file": "changes/selfish_q45__seed-104.diff",
+    "error": null
+  },
+  {
+    "run_id": "selfish_q45__seed-105",
+    "configuration": "selfish_q45",
+    "seed": 105,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        45,
+        55
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.673,
+    "metrics": {
+      "stale_rate": 0.34470468431771895,
+      "node0_block_share": 0.62004662004662
+    },
+    "raw_files": [
+      "raw/selfish_q45__seed-105/stdout.txt",
+      "raw/selfish_q45__seed-105/stderr.txt",
+      "raw/selfish_q45__seed-105/result.xlsx",
+      "raw/selfish_q45__seed-105/SimOutput.csv",
+      "raw/selfish_q45__seed-105/Chain.csv",
+      "raw/selfish_q45__seed-105/Profit.csv",
+      "raw/selfish_q45__seed-105/InputConfig.csv"
+    ],
+    "diff_file": "changes/selfish_q45__seed-105.diff",
+    "error": null
+  },
+  {
+    "run_id": "honest_q40_split4__seed-101",
+    "configuration": "honest_q40_split4",
+    "seed": 101,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        40,
+        20,
+        20,
+        20
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.755,
+    "metrics": {
+      "stale_rate": 0.0005227391531625719,
+      "node0_block_share": 0.3980125523012552
+    },
+    "raw_files": [
+      "raw/honest_q40_split4__seed-101/stdout.txt",
+      "raw/honest_q40_split4__seed-101/stderr.txt",
+      "raw/honest_q40_split4__seed-101/result.xlsx",
+      "raw/honest_q40_split4__seed-101/SimOutput.csv",
+      "raw/honest_q40_split4__seed-101/Chain.csv",
+      "raw/honest_q40_split4__seed-101/Profit.csv",
+      "raw/honest_q40_split4__seed-101/InputConfig.csv"
+    ],
+    "diff_file": "changes/honest_q40_split4__seed-101.diff",
+    "error": null
+  },
+  {
+    "run_id": "honest_q40_split4__seed-102",
+    "configuration": "honest_q40_split4",
+    "seed": 102,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        40,
+        20,
+        20,
+        20
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.726,
+    "metrics": {
+      "stale_rate": 0.0009970089730807576,
+      "node0_block_share": 0.4121756487025948
+    },
+    "raw_files": [
+      "raw/honest_q40_split4__seed-102/stdout.txt",
+      "raw/honest_q40_split4__seed-102/stderr.txt",
+      "raw/honest_q40_split4__seed-102/result.xlsx",
+      "raw/honest_q40_split4__seed-102/SimOutput.csv",
+      "raw/honest_q40_split4__seed-102/Chain.csv",
+      "raw/honest_q40_split4__seed-102/Profit.csv",
+      "raw/honest_q40_split4__seed-102/InputConfig.csv"
+    ],
+    "diff_file": "changes/honest_q40_split4__seed-102.diff",
+    "error": null
+  },
+  {
+    "run_id": "honest_q40_split4__seed-103",
+    "configuration": "honest_q40_split4",
+    "seed": 103,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        40,
+        20,
+        20,
+        20
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.764,
+    "metrics": {
+      "stale_rate": 0.0005022601707684581,
+      "node0_block_share": 0.38341708542713565
+    },
+    "raw_files": [
+      "raw/honest_q40_split4__seed-103/stdout.txt",
+      "raw/honest_q40_split4__seed-103/stderr.txt",
+      "raw/honest_q40_split4__seed-103/result.xlsx",
+      "raw/honest_q40_split4__seed-103/SimOutput.csv",
+      "raw/honest_q40_split4__seed-103/Chain.csv",
+      "raw/honest_q40_split4__seed-103/Profit.csv",
+      "raw/honest_q40_split4__seed-103/InputConfig.csv"
+    ],
+    "diff_file": "changes/honest_q40_split4__seed-103.diff",
+    "error": null
+  },
+  {
+    "run_id": "honest_q40_split4__seed-104",
+    "configuration": "honest_q40_split4",
+    "seed": 104,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        40,
+        20,
+        20,
+        20
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.748,
+    "metrics": {
+      "stale_rate": 0.0,
+      "node0_block_share": 0.3969046430354468
+    },
+    "raw_files": [
+      "raw/honest_q40_split4__seed-104/stdout.txt",
+      "raw/honest_q40_split4__seed-104/stderr.txt",
+      "raw/honest_q40_split4__seed-104/result.xlsx",
+      "raw/honest_q40_split4__seed-104/SimOutput.csv",
+      "raw/honest_q40_split4__seed-104/Chain.csv",
+      "raw/honest_q40_split4__seed-104/Profit.csv",
+      "raw/honest_q40_split4__seed-104/InputConfig.csv"
+    ],
+    "diff_file": "changes/honest_q40_split4__seed-104.diff",
+    "error": null
+  },
+  {
+    "run_id": "honest_q40_split4__seed-105",
+    "configuration": "honest_q40_split4",
+    "seed": 105,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        40,
+        20,
+        20,
+        20
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.718,
+    "metrics": {
+      "stale_rate": 0.0009891196834817012,
+      "node0_block_share": 0.3900990099009901
+    },
+    "raw_files": [
+      "raw/honest_q40_split4__seed-105/stdout.txt",
+      "raw/honest_q40_split4__seed-105/stderr.txt",
+      "raw/honest_q40_split4__seed-105/result.xlsx",
+      "raw/honest_q40_split4__seed-105/SimOutput.csv",
+      "raw/honest_q40_split4__seed-105/Chain.csv",
+      "raw/honest_q40_split4__seed-105/Profit.csv",
+      "raw/honest_q40_split4__seed-105/InputConfig.csv"
+    ],
+    "diff_file": "changes/honest_q40_split4__seed-105.diff",
+    "error": null
+  },
+  {
+    "run_id": "selfish_q40_split4__seed-101",
+    "configuration": "selfish_q40_split4",
+    "seed": 101,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        40,
+        20,
+        20,
+        20
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.699,
+    "metrics": {
+      "stale_rate": 0.26328862394436164,
+      "node0_block_share": 0.44302090357383683
+    },
+    "raw_files": [
+      "raw/selfish_q40_split4__seed-101/stdout.txt",
+      "raw/selfish_q40_split4__seed-101/stderr.txt",
+      "raw/selfish_q40_split4__seed-101/result.xlsx",
+      "raw/selfish_q40_split4__seed-101/SimOutput.csv",
+      "raw/selfish_q40_split4__seed-101/Chain.csv",
+      "raw/selfish_q40_split4__seed-101/Profit.csv",
+      "raw/selfish_q40_split4__seed-101/InputConfig.csv"
+    ],
+    "diff_file": "changes/selfish_q40_split4__seed-101.diff",
+    "error": null
+  },
+  {
+    "run_id": "selfish_q40_split4__seed-102",
+    "configuration": "selfish_q40_split4",
+    "seed": 102,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        40,
+        20,
+        20,
+        20
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.705,
+    "metrics": {
+      "stale_rate": 0.281003937007874,
+      "node0_block_share": 0.4804928131416838
+    },
+    "raw_files": [
+      "raw/selfish_q40_split4__seed-102/stdout.txt",
+      "raw/selfish_q40_split4__seed-102/stderr.txt",
+      "raw/selfish_q40_split4__seed-102/result.xlsx",
+      "raw/selfish_q40_split4__seed-102/SimOutput.csv",
+      "raw/selfish_q40_split4__seed-102/Chain.csv",
+      "raw/selfish_q40_split4__seed-102/Profit.csv",
+      "raw/selfish_q40_split4__seed-102/InputConfig.csv"
+    ],
+    "diff_file": "changes/selfish_q40_split4__seed-102.diff",
+    "error": null
+  },
+  {
+    "run_id": "selfish_q40_split4__seed-103",
+    "configuration": "selfish_q40_split4",
+    "seed": 103,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        40,
+        20,
+        20,
+        20
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.69,
+    "metrics": {
+      "stale_rate": 0.2903225806451613,
+      "node0_block_share": 0.4881118881118881
+    },
+    "raw_files": [
+      "raw/selfish_q40_split4__seed-103/stdout.txt",
+      "raw/selfish_q40_split4__seed-103/stderr.txt",
+      "raw/selfish_q40_split4__seed-103/result.xlsx",
+      "raw/selfish_q40_split4__seed-103/SimOutput.csv",
+      "raw/selfish_q40_split4__seed-103/Chain.csv",
+      "raw/selfish_q40_split4__seed-103/Profit.csv",
+      "raw/selfish_q40_split4__seed-103/InputConfig.csv"
+    ],
+    "diff_file": "changes/selfish_q40_split4__seed-103.diff",
+    "error": null
+  },
+  {
+    "run_id": "selfish_q40_split4__seed-104",
+    "configuration": "selfish_q40_split4",
+    "seed": 104,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        40,
+        20,
+        20,
+        20
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.671,
+    "metrics": {
+      "stale_rate": 0.3002018163471241,
+      "node0_block_share": 0.5111751982696467
+    },
+    "raw_files": [
+      "raw/selfish_q40_split4__seed-104/stdout.txt",
+      "raw/selfish_q40_split4__seed-104/stderr.txt",
+      "raw/selfish_q40_split4__seed-104/result.xlsx",
+      "raw/selfish_q40_split4__seed-104/SimOutput.csv",
+      "raw/selfish_q40_split4__seed-104/Chain.csv",
+      "raw/selfish_q40_split4__seed-104/Profit.csv",
+      "raw/selfish_q40_split4__seed-104/InputConfig.csv"
+    ],
+    "diff_file": "changes/selfish_q40_split4__seed-104.diff",
+    "error": null
+  },
+  {
+    "run_id": "selfish_q40_split4__seed-105",
+    "configuration": "selfish_q40_split4",
+    "seed": 105,
+    "params": {
+      "simTime": 1200000,
+      "Binterval": 600,
+      "Bdelay": 0.42,
+      "hasTrans": false,
+      "Bsize": 1.0,
+      "Breward": 12.5,
+      "HASH_POWERS": [
+        40,
+        20,
+        20,
+        20
+      ]
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 0.733,
+    "metrics": {
+      "stale_rate": 0.28992878942014244,
+      "node0_block_share": 0.49641833810888253
+    },
+    "raw_files": [
+      "raw/selfish_q40_split4__seed-105/stdout.txt",
+      "raw/selfish_q40_split4__seed-105/stderr.txt",
+      "raw/selfish_q40_split4__seed-105/result.xlsx",
+      "raw/selfish_q40_split4__seed-105/SimOutput.csv",
+      "raw/selfish_q40_split4__seed-105/Chain.csv",
+      "raw/selfish_q40_split4__seed-105/Profit.csv",
+      "raw/selfish_q40_split4__seed-105/InputConfig.csv"
+    ],
+    "diff_file": "changes/selfish_q40_split4__seed-105.diff",
+    "error": null
+  }
+]

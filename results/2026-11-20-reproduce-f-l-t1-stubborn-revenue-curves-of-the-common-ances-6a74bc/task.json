@@ -1,0 +1,7 @@
+{
+  "task_id": "20261120-102217-6a74bc",
+  "source": "/Users/teiyou/dev/abc-harness/runs/20261120-102217-6a74bc",
+  "title": "Reproduce F/L/T1-stubborn revenue curves of the Common Ancestor paper (Figs. 4-6) in SimBlock",
+  "question": "我想再现common_anchestor.pdf的第5页的figure4,5,6这三张图，分别对应的是F，L，T_1 stubbon三种不同的攻击。你可以使用simblock，通过修改simblock的代码来模拟和运行他的思想和算法，然后用类似的参数跑实验，最终生成对应的三张实验结果的图片来让我对比吗。",
+  "status": "stopped_by_limit"
+}

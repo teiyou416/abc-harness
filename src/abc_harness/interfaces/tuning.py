@@ -44,11 +44,14 @@ def load_tasks(path: Path) -> list[dict[str, str]]:
     return tasks
 
 
-def task_metrics(task: dict[str, str], task_dir: Path, judgment: dict[str, Any] | None, refusal: str) -> dict:
-    """One row: the judge score (0 without one, with the reason) and the efficiency numbers from the trace."""
+def task_metrics(
+    task: dict[str, str], task_dir: Path, judgment: dict[str, Any] | None, refusal: str, model: str = ""
+) -> dict:
+    """One row: the judge score (0 without one, with the reason) and the efficiency numbers from the trace.
+    `model` prices calls whose trace event names no model, as a compaction call does."""
     summary = summarize_trace(task_dir / "trace.jsonl")
     tokens = summary.get("tokens") or {}
-    totals, _, unknown = estimated_cost(task_dir / "trace.jsonl")
+    totals, _, unknown = estimated_cost(task_dir / "trace.jsonl", model)
     scored = judgment is not None and judgment.get("status") == "scored"
     note = "" if scored else (refusal or (judgment or {}).get("reason") or "no verdict")
     return {
@@ -60,6 +63,7 @@ def task_metrics(task: dict[str, str], task_dir: Path, judgment: dict[str, Any] 
         "scored": scored,
         "score_note": note,
         "model_calls": summary.get("model_calls", 0),
+        "tool_errors": summary.get("tool_errors", 0),
         "active_seconds": round(summary.get("active_seconds") or 0.0, 1),
         "input_tokens": sum(v for k, v in tokens.items() if "input" in k),
         "output_tokens": sum(v for k, v in tokens.items() if "output" in k),
@@ -86,12 +90,12 @@ def run_tuning(
         write(f"\n=== Tuning task {task['id']}: {task.get('title', task['request'])}")
         task_dir = run_task(task["request"])
         judgment, refusal = judge_task(task_dir)
-        row = task_metrics(task, task_dir, judgment, refusal)
+        row = task_metrics(task, task_dir, judgment, refusal, meta.get("model", ""))
         rows.append(row)
         with (out_dir / "results.jsonl").open("a", encoding="utf-8") as f:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
         write(f"=== {task['id']}: score {row['score']}{' (' + row['score_note'] + ')' if row['score_note'] else ''}, "
-              f"{row['model_calls']} calls, {row['active_seconds']:.0f}s, ${row['cost_usd']:.2f}")  # fmt: skip
+              f"{row['model_calls']} calls, {row['tool_errors']} tool errors, {row['active_seconds']:.0f}s, ${row['cost_usd']:.2f}")  # fmt: skip
     text = summary_markdown(rows, meta)
     (out_dir / "summary.md").write_text(text, encoding="utf-8")
     write("\n" + text)
@@ -108,18 +112,18 @@ def summary_markdown(rows: list[dict[str, Any]], meta: dict[str, Any]) -> str:
          f"effort {meta.get('effort', '?')}; judge: {meta.get('judge_model', '?')}"),
         f"- Change under test: {meta.get('note') or '(none given)'}",
         "",
-        "| Task | Kind | Status | Score | Calls | Active | Input tokens | Output tokens | Cost | Task directory |",
-        "|---|---|---|---|---|---|---|---|---|---|",
+        "| Task | Kind | Status | Score | Calls | Tool errors | Active | Input tokens | Output tokens | Cost | Task directory |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for r in rows:
         score = f"{r['score']}" + ("" if r["scored"] else f" ({r['score_note']})")
-        lines.append(f"| {r['id']} | {r['kind']} | {r['status']} | {score} | {r['model_calls']} | "
+        lines.append(f"| {r['id']} | {r['kind']} | {r['status']} | {score} | {r['model_calls']} | {r['tool_errors']} | "
                      f"{_minutes(r['active_seconds'])} | {r['input_tokens']:,} | {r['output_tokens']:,} | "
                      f"${r['cost_usd']:.2f} | `{r['task_id']}` |")  # fmt: skip
     if rows:
         mean = statistics.fmean
         lines.append(f"| **Mean** | | | **{mean(r['score'] for r in rows):.1f}** | "
-                     f"{mean(r['model_calls'] for r in rows):.0f} | "
+                     f"{mean(r['model_calls'] for r in rows):.0f} | {mean(r['tool_errors'] for r in rows):.1f} | "
                      f"{_minutes(mean(r['active_seconds'] for r in rows))} | "
                      f"{mean(r['input_tokens'] for r in rows):,.0f} | {mean(r['output_tokens'] for r in rows):,.0f} | "
                      f"${mean(r['cost_usd'] for r in rows):.2f} | |")  # fmt: skip

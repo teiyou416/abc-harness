@@ -52,8 +52,9 @@ history.
   deepseek-v4-pro put four bad cases at exactly the boundary score 5. [M5.2]
 - `abc-harness tune` (`make tune`) runs the five tuning tasks unattended,
   approving each first plan as the tuning script, judges each answer, and sums
-  up score, calls, runtime, tokens, and cost for
-  [docs/test/tuning.md](test/tuning.md). No run yet.
+  up score, calls, tool errors, runtime, tokens, and cost for
+  [docs/test/tuning.md](test/tuning.md). Baseline 2026-11-24: mean score
+  9.6, 3.2 tool errors and $0.49 per task.
 - `make check` runs ruff and 291 offline tests; `make test-docker` runs 11
   Docker tests and `make test-live` runs 18 tests against the model APIs and
   literature services.

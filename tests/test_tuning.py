@@ -33,6 +33,8 @@ def _task_dir(root, name, calls):
     task_dir.mkdir(parents=True)
     events = [{"event": "model_call", "model": "claude-sonnet-5-5",
                "usage": {"input_tokens": 100, "cache_read_input_tokens": 900, "output_tokens": 50}}] * calls
+    events.append({"event": "compaction", "usage": {"input_tokens": 10, "output_tokens": 5}})
+    events.append({"event": "tool_call", "tool": "make_figure", "is_error": True})
     events.append({"event": "task_finished", "status": "completed", "stop_reason": "done", "active_seconds": 120.0})
     (task_dir / "trace.jsonl").write_text("".join(json.dumps(e) + "\n" for e in events))
     return task_dir
@@ -43,15 +45,17 @@ def test_run_tuning_scores_an_unjudged_task_as_zero_and_keeps_every_row(tmp_path
     dirs = {"a": _task_dir(tmp_path, "t1", 2), "b": _task_dir(tmp_path, "t2", 3)}
     judgments = {"t1": ({"status": "scored", "score": 8}, ""), "t2": (None, "this task executed no plan")}
     out = tmp_path / "tuning" / "run"
-    rows = run_tuning(tasks, dirs.__getitem__, lambda d: judgments[d.name], out, {"run_id": "run"},
+    rows = run_tuning(tasks, dirs.__getitem__, lambda d: judgments[d.name], out,
+                      {"run_id": "run", "model": "claude-sonnet-5-5"},
                       write=lambda line: None)  # fmt: skip
     assert [(r["score"], r["scored"]) for r in rows] == [(8, True), (0, False)]
     assert rows[1]["score_note"] == "this task executed no plan"
-    assert rows[0]["model_calls"] == 2 and rows[0]["input_tokens"] == 2000 and rows[0]["output_tokens"] == 100
-    assert rows[0]["cost_usd"] > 0
+    assert rows[0]["model_calls"] == 3 and rows[0]["input_tokens"] == 2010 and rows[0]["output_tokens"] == 105
+    assert rows[0]["cost_usd"] > 0 and rows[0]["cost_unpriced"] == []
     assert len((out / "results.jsonl").read_text().splitlines()) == 2
     summary = (out / "summary.md").read_text()
-    assert "| **Mean** | | | **4.0** |" in summary and "0 (this task executed no plan)" in summary
+    assert rows[0]["tool_errors"] == 1
+    assert "| **Mean** | | | **4.0** | 4 | 1.0 |" in summary and "0 (this task executed no plan)" in summary
 
 
 def test_summary_of_no_rows_has_no_mean():

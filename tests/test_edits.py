@@ -12,7 +12,7 @@ from doubles.scripted_model import ScriptedModel, last_tool_result, run_last_pro
 from abc_harness.agent.loop import run_agent_task
 from abc_harness.execution.export import export_task
 from abc_harness.execution.limits import Budget
-from abc_harness.execution.runner import RunOutcome
+from abc_harness.execution.runner import RunnerError, RunOutcome
 from abc_harness.execution.trace import read_trace
 from abc_harness.planning.plan import PlanError, validate_plan
 
@@ -193,6 +193,17 @@ def test_sandbox_time_counts_toward_the_task_limit(tmp_path):
     assert result.status == "stopped_by_limit"
     assert "sandbox command 1" in result.stop_reason
     assert "partial output" in (result.artifact_dir / "sandbox" / "001.log").read_text()
+
+
+def test_a_sandbox_the_runner_loses_is_a_tool_error_the_agent_can_recover_from(tmp_path):
+    def lost(command, source, scratch):
+        raise RunnerError("the Modal sandbox stopped before the command finished (1300 MB uploaded)")
+
+    steps = [tool_turn("propose_plan", edit_plan()), tool_turn("run_command", {"command": "sh run.sh"}),
+             lambda m: text_turn(last_tool_result(m)["content"])]  # fmt: skip
+    result, _, model = run(steps, tmp_path, FakeRunner(sandbox_handler=lost))
+    assert "1300 MB uploaded" in said(model, 2) and "delete what you no longer need" in said(model, 2)
+    assert result.status != "failed"
 
 
 def test_read_file_lists_and_reads_the_original_source(tmp_path):

@@ -61,6 +61,9 @@ NOBODY = 65534
 # change their inputs run as `nobody`, with only their output folder theirs to write.
 PARALLEL_RUNS = 8  # simulation runs of one plan at once
 STDIN_CHUNK = 256 * 1024  # bytes per write to a sandbox's stdin, drained after each
+# Uploads and downloads count against a sandbox's lifetime, so it gets this many seconds per byte uploaded, once for the
+# upload and once for a download of about the same size. 1.3 GB of scratch went past a 300 s grace in a tuning run.
+TRANSFER_BYTES_PER_SECOND = 5 * 1024 * 1024
 
 
 def _as_nobody(command: str, writable: str) -> str:
@@ -188,15 +191,24 @@ class ModalRunner:
                  download: str) -> tuple[RunOutcome, bytes]:  # fmt: skip
         """Upload each folder's tar, run the command with stdout and stderr together, and download one folder."""
         started = time.monotonic()
-        with self._sandbox(image, task_id, cpu, memory_mb, timeout_seconds) as sandbox:
-            for folder, archive in uploads.items():
-                sandbox.exec(["mkdir", "-p", folder])
-                if archive:
-                    code, _ = sandbox.exec(["tar", "-x", "-C", folder], stdin=archive)
-                    if code != 0:
-                        raise RunnerError(f"could not upload {folder} to the sandbox")
-            code, output = sandbox.exec(["sh", "-c", _limited(command, timeout_seconds) + " 2>&1"], workdir=workdir)
-            _, data = sandbox.exec(["tar", "-c", "-C", download, "."])
+        size = sum(len(archive) for archive in uploads.values())
+        transfer = int(2 * size / TRANSFER_BYTES_PER_SECOND)
+        with self._sandbox(image, task_id, cpu, memory_mb, timeout_seconds + transfer) as sandbox:
+            try:
+                for folder, archive in uploads.items():
+                    sandbox.exec(["mkdir", "-p", folder])
+                    if archive:
+                        code, _ = sandbox.exec(["tar", "-x", "-C", folder], stdin=archive)
+                        if code != 0:
+                            raise RunnerError(f"could not upload {folder} to the sandbox")
+                code, output = sandbox.exec(["sh", "-c", _limited(command, timeout_seconds) + " 2>&1"],
+                                            workdir=workdir)  # fmt: skip
+                _, data = sandbox.exec(["tar", "-c", "-C", download, "."])
+            except RunnerError:
+                raise
+            except Exception as e:  # e.g. Modal ended the sandbox at the end of its lifetime
+                raise RunnerError(f"the Modal sandbox stopped before the command finished "
+                                  f"({size / 1e6:.0f} MB uploaded): {type(e).__name__}: {e}") from e
         text = output.decode(errors="replace")[-MAX_SANDBOX_OUTPUT:]
         timed_out = code == TIMEOUT_EXIT
         return RunOutcome(None if timed_out else code, timed_out, time.monotonic() - started, text), data

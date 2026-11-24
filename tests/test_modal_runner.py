@@ -10,7 +10,14 @@ from pathlib import Path
 import pytest
 from doubles.fake_modal import FakeModal
 
-from abc_harness.execution.modal_runner import MODAL_GRACE_SECONDS, TASK_TAG, TIMEOUT_EXIT, ModalRunner, ModalSdk
+from abc_harness.execution.modal_runner import (
+    MODAL_GRACE_SECONDS,
+    TASK_TAG,
+    TIMEOUT_EXIT,
+    TRANSFER_BYTES_PER_SECOND,
+    ModalRunner,
+    ModalSdk,
+)
 from abc_harness.execution.runner import RunnerError
 from abc_harness.execution.task import run_task
 from abc_harness.simulators import SIMULATORS
@@ -117,6 +124,22 @@ def test_sandbox_exec_runs_as_nobody_and_brings_back_scratch_only(tmp_path):
     command = next(c for c in api.sandboxes[0].commands if c[:2] == ["sh", "-c"])[2]
     assert "chown -R 65534:65534 /work/scratch" in command and "setpriv --reuid=65534" in command
     assert command.endswith(" 2>&1") and api.sandboxes[0].terminated
+
+
+def test_a_large_scratch_gets_time_to_travel_and_a_sandbox_ended_by_modal_is_a_runner_error(tmp_path):
+    def ended(command, workdir, image):
+        raise TimeoutError("SandboxTimeoutError")  # what Modal raises when a sandbox outlives its lifetime
+
+    api = FakeModal(on_command=ended)
+    source, scratch = tmp_path / "src", tmp_path / "scratch"
+    source.mkdir(), scratch.mkdir()
+    (scratch / "output.json").write_bytes(b"x" * TRANSFER_BYTES_PER_SECOND * 10)
+    (scratch / "keep.txt").write_text("kept")
+    with pytest.raises(RunnerError, match="stopped before the command finished.*SandboxTimeoutError"):
+        runner(api).sandbox(SIMBLOCK, "t", "sandbox-1", source, scratch, "java Main", 60)
+    (sandbox,) = api.sandboxes
+    assert sandbox.timeout_seconds >= 60 + MODAL_GRACE_SECONDS + 20 and sandbox.terminated
+    assert (scratch / "keep.txt").read_text() == "kept"
 
 
 def test_a_figure_script_gets_its_data_and_script_and_returns_out(tmp_path):

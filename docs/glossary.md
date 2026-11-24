@@ -76,6 +76,10 @@ _Avoid_: plotting container, matplotlib sandbox
 A model's score of whether a finished task's final answer is supported by its results, made only when the researcher asks (`abc-harness judge`, `/judge`) and recorded in `judge.jsonl`. It is advice labelled as model-assessed, never evidence, and never changes the task.
 _Avoid_: evaluation, grade, review (a review is the researcher's decision on a plan)
 
+**Results folder**:
+`results/` beside `runs/`: a copy of each executed task's answer, report, results, and figures in a folder named by date and plan title, with an index. For reading and sharing; it is not evidence, and a measurement's source is always the task's artifact directory.
+_Avoid_: output folder, artifacts (the artifact directory is `runs/<task_id>/`)
+
 **Grounded number**:
 A number in the agent's final answer that some number the task saw or produced rounds to: a tool result, the researcher's message, the plan, `results.json`, or a report table, never the agent's own words. `trace check` warns about each number that is not grounded; such a number is not a failure, since the agent may have derived it.
 _Avoid_: verified number, cited number

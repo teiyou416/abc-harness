@@ -24,6 +24,7 @@ from typing import Any
 from abc_harness import __version__
 from abc_harness.execution.limits import Budget, LimitReached
 from abc_harness.execution.report import write_json, write_report
+from abc_harness.execution.results import publish, results_root
 from abc_harness.execution.runner import Runner, RunnerError, RunOutcome
 from abc_harness.execution.trace import Trace
 from abc_harness.execution.trace_check import check_task
@@ -425,6 +426,10 @@ class Task:
         self.trace.close()
         if self.executed is not None:
             self._check_evidence()
+            try:
+                publish(self.artifact_dir, results_root(self.artifact_dir.parent))
+            except OSError as e:  # a convenience copy; the task and its evidence are complete without it
+                print(f"! could not copy the results to {results_root(self.artifact_dir.parent)}: {e}", file=sys.stderr)
         return TaskResult(self.task_id, self.artifact_dir, status, stop_reason, self.records, self.summary)
 
     def _check_evidence(self) -> None:

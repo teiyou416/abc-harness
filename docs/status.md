@@ -27,6 +27,9 @@ history.
   searches the source and task files; `chat` keeps a conversation of tasks
   with `/tasks`, `/model`, `/effort`, `/status`, `/clean`, and `/new`;
   `abc-harness clean` frees disk space without touching evidence. [M5.1]
+- Each task that executed a plan is copied, answer, report, results, and
+  figures, to `results/<date>-<plan title>-<id>/` with an index in
+  `results/README.md`; `abc-harness results` rebuilds it from `runs/`.
 - Fourteen models: four Claude models, two DeepSeek models, three Kimi models
   (China platform; all three pass the live tool-call test, and `kimi-k3.1-pro` ran a full BlockSim task on
   2026-11-23), three OpenAI models, and two Qwen models (Beijing region); the OpenAI and Qwen models pass the live tool-call
@@ -50,7 +53,7 @@ history.
   maintainer confirmed. 2026-11-23: claude-sonnet-5-5 agreed on 23 of 24
   scored cases ($0.24), deepseek-v4-pro on 23 of 24 ($0.13), though
   deepseek-v4-pro put four bad cases at exactly the boundary score 5. [M5.2]
-- `make check` runs ruff and 284 offline tests; `make test-docker` runs 11
+- `make check` runs ruff and 292 offline tests; `make test-docker` runs 11
   Docker tests and `make test-live` runs 18 tests against the model APIs and
   literature services.
 

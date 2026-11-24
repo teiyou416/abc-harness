@@ -1,8 +1,9 @@
 ---
 name: example
-description: An example of the skill format; use it only when the researcher asks to try the example skill
+description: A template to copy; the harness never loads this folder (see skills/README.md)
 ---
-This file shows how a skill is written. Copy the folder, rename it and the `name` above (lowercase letters,
+This file is a template: the harness never loads `skills/example/`, so it never reaches the agent or `/skills`.
+skills/README.md explains every part. Copy the folder, rename it and the `name` above (lowercase letters,
 digits, and hyphens, the same as the folder), and say in `description` when the skill applies: the agent
 reads an unpinned skill only when a request matches its description.
 
@@ -15,5 +16,3 @@ Write the instructions as you would brief a colleague. For example:
 
 Pin a skill to make the agent follow it in every following task: `/skills <name>` in chat, or
 `abc-harness ask --skill <name> "..."`. A skill cannot change approval, limits, or permitted edits.
-
-When the researcher asks to try the example skill, start the final answer with "Example skill applied."

@@ -115,10 +115,14 @@ def test_chat_completes_skill_names_and_off(tmp_path):
     assert completions("/skills off ", skills=skills) == [("sm-setup", "pinned", 0)]
 
 
-def test_the_example_skill_in_the_repository_loads():
+def test_the_example_skill_is_a_valid_template_that_is_never_loaded(tmp_path):
     from pathlib import Path
 
-    assert "example" in load_skills(Path("skills"))
+    assert parse_skill(Path("skills/example/SKILL.md")).name == "example"
+    assert "example" not in load_skills(Path("skills"))
+    write_skill(tmp_path, "example")
+    assert load_skills(tmp_path) == {}
+    assert _skills_command(SkillControl(dict, []), "").startswith("No skills yet")
 
 
 def test_a_pinned_skill_applies_to_the_next_request_only(tmp_path):

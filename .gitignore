@@ -19,6 +19,7 @@ results/
 
 /papers/
 
-# The researcher's own skills; only the example is in the repository
+# The researcher's own skills; only the guide and the template are in the repository
 /skills/*
+!/skills/README.md
 !/skills/example/

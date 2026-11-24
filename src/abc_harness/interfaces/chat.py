@@ -334,7 +334,7 @@ def _skills_command(skills: SkillControl | None, argument: str) -> str:
     words = argument.split()
     if not words:
         if not available:
-            return "No skills yet. Add one as skills/<name>/SKILL.md; skills/example/SKILL.md shows the form."
+            return "No skills yet. Add one as skills/<name>/SKILL.md; skills/README.md says how."
         listed = "\n".join(f"  {'*' if name in skills.pinned else ' '} {name}: {about}" for name, about in available.items())
         return (f"Skills (* pinned to your next request):\n{listed}\n"
                 "Pin one to your next request with /skills <name>; it applies to that request only. Unpin with "

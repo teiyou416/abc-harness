@@ -22,6 +22,7 @@ from typing import Any
 from abc_harness.tools.base import ToolContext, ToolError
 
 SKILL_FILE = "SKILL.md"
+TEMPLATE = "example"  # skills/example/ is a template to copy (skills/README.md); it is never loaded
 MAX_SKILL_CHARS = 20_000
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 
@@ -43,12 +44,14 @@ class SkillError(ValueError):
 
 
 def load_skills(skills_dir: Path | None) -> dict[str, Skill]:
-    """Every usable skill under `skills_dir`, by name. A file that cannot be used raises SkillError, so the
-    researcher hears about it instead of the agent silently missing it."""
+    """Every usable skill under `skills_dir`, by name, except the template `example`. A file that cannot be used
+    raises SkillError, so the researcher hears about it instead of the agent silently missing it."""
     if skills_dir is None or not skills_dir.is_dir():
         return {}
     skills = {}
     for path in sorted(skills_dir.glob(f"*/{SKILL_FILE}")):
+        if path.parent.name == TEMPLATE:
+            continue
         skill = parse_skill(path)
         if skill.name in skills:
             raise SkillError(f"{path}: the name {skill.name!r} is already used by {skills[skill.name].path}")

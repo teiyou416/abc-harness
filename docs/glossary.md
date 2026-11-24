@@ -14,6 +14,10 @@ _Avoid_: job, session, run (a run is a simulation run)
 One immutable revision of a plan, identified by its content hash. An approval applies to exactly one plan version.
 _Avoid_: plan draft, plan revision number
 
+**Tuning run**:
+One unattended pass over the fixed tuning tasks (`abc-harness tune`) to measure the harness before and after a change: the tuning script approves each first plan, a judge scores each answer, and the trace gives the efficiency numbers. Recorded in [tuning](test/tuning.md).
+_Avoid_: benchmark (a comparison of models, which this is not), eval
+
 **Simulation run**:
 One simulator invocation for one configuration and one seed. A task usually contains many simulation runs.
 _Avoid_: experiment, trial, job

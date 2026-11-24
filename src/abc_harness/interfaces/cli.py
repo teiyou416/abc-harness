@@ -128,6 +128,15 @@ def build_parser() -> argparse.ArgumentParser:
     agent_options(ask)
     chat = sub.add_parser("chat", help="a conversation with the agent; each request runs as its own task")
     agent_options(chat)
+    tune = sub.add_parser("tune", help="run the tuning tasks unattended, judge each answer, and sum up the metrics; "
+                                       "the script approves every first plan itself")  # fmt: skip
+    tune.add_argument("--tasks", type=Path, default=Path("examples/tuning/tasks.toml"))
+    tune.add_argument("--only", nargs="+", metavar="ID", help="run only these task IDs (a partial run)")
+    tune.add_argument("--judge-model", default="deepseek-v4-pro",
+                      help="the judge; keep it the same across runs (default: deepseek-v4-pro)")  # fmt: skip
+    tune.add_argument("--note", default="", help="the change under test, for the record")
+    agent_options(tune)
+    tune.set_defaults(model="claude-sonnet-5-5", effort="high", quiet=False)
 
     trace = sub.add_parser("trace", help="inspect task traces")
     trace_sub = trace.add_subparsers(dest="trace_command", required=True)
@@ -209,6 +218,60 @@ def _chat(
                     judge=judge)  # fmt: skip
 
 
+def _tune(
+    args: argparse.Namespace, model: Any, literature: Any, redact: Callable[[str], str], key: Callable[[str], Any]
+) -> int:
+    import subprocess
+
+    from abc_harness.agent.judge import JudgeRefused, default_model, judge, prepare
+    from abc_harness.agent.loop import run_agent_task
+    from abc_harness.interfaces.tuning import NO_RESEARCHER_REPLY, AutoApprove, load_tasks, new_run_id, run_tuning
+
+    tasks = load_tasks(args.tasks)
+    if args.only:
+        unknown = set(args.only) - {t["id"] for t in tasks}
+        if unknown:
+            print(f"error: no tuning task {', '.join(sorted(unknown))} in {args.tasks}", file=sys.stderr)
+            return 2
+        tasks = [t for t in tasks if t["id"] in args.only]
+    judge_name = args.judge_model or default_model(model.name, lambda name: key(name) is not None)
+    if judge_name is None:
+        print("error: no judge model: add a key for a model other than the agent's to .env", file=sys.stderr)
+        return 2
+    try:
+        judge_model = make_model(judge_name, JUDGE_EFFORT, key)
+    except ModelUnavailable as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, check=False).stdout.strip()
+    dirty = subprocess.run(["git", "status", "--porcelain", "src"], capture_output=True, text=True, check=False).stdout.strip()
+    run_id = new_run_id()
+    meta = {"run_id": run_id, "commit": commit + ("+uncommitted" if dirty else ""), "model": model.name,
+            "effort": model.effort, "judge_model": judge_name, "tasks_file": str(args.tasks),
+            "task_ids": [t["id"] for t in tasks], "note": args.note}  # fmt: skip
+    print(f"Tuning run {run_id}: {len(tasks)} tasks with {model.name} (effort {model.effort}), judged by "
+          f"{judge_name}. Every plan is approved by the script, and every question gets a fixed reply.")
+
+    def run_one(request: str) -> Path:
+        result = run_agent_task(
+            request, model, DockerRunner(), lambda question: NO_RESEARCHER_REPLY, AutoApprove(),
+            runs_root=args.runs_dir,
+            budget=Budget(time_limit_seconds=args.time_limit_seconds, llm_call_limit=args.llm_call_limit),
+            redact=redact, literature=literature, on_start=_announce, library_dir=args.library,
+            on_event=None if args.quiet else Console(),
+        )  # fmt: skip
+        return result.artifact_dir
+
+    def judge_one(task_dir: Path) -> tuple[dict[str, Any] | None, str]:
+        try:
+            return judge(prepare(task_dir, redact), judge_model), ""
+        except JudgeRefused as e:
+            return None, str(e)
+
+    run_tuning(tasks, run_one, judge_one, args.runs_dir / "tuning" / run_id, meta)
+    return 0
+
+
 def _key_lookup(secrets: Secrets) -> Callable[[str], str | None]:
     return lambda name: secrets.get(name) if secrets.has(name) else None
 
@@ -281,7 +344,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(summarize_trace(args.task_dir / "trace.jsonl"), indent=2, ensure_ascii=False))
         return 0
 
-    if args.command in ("ask", "chat"):
+    if args.command in ("ask", "chat", "tune"):
         from abc_harness.agent.loop import run_agent_task
         from abc_harness.literature import HttpFetcher, Literature
 
@@ -296,6 +359,8 @@ def main(argv: list[str] | None = None) -> int:
         literature = Literature(HttpFetcher(), secrets.get(S2_KEY) if secrets.has(S2_KEY) else None)
         if args.command == "chat":
             return _chat(args, model, literature, secrets.redact, key)
+        if args.command == "tune":
+            return _tune(args, model, literature, secrets.redact, key)
         result = run_agent_task(
             args.question,
             model,

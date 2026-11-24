@@ -55,6 +55,7 @@ Each supported simulator has a capability card in the repository. A card lists w
 - The researcher can approve, request changes with comments, or reject. A change request produces a new plan version that needs its own approval. A rejection ends the task without starting any simulator container.
 - The harness writes each decision to the artifact directory with the plan hash and version. The runner and sandbox exec refuse to start unless an approval for the current plan version exists.
 - A change to the simulator, parameters, metrics, permitted edits, validation check, or execution image requires a new plan version and fresh approval. Before the researcher sees a plan, the harness writes the execution image's ID into the plan's `execution_image` field, so the plan version covers the image. The agent cannot set this field. The runner starts only that image ID; if it no longer exists, the harness refuses to run and a new plan version is needed.
+- Each decision names who made it. The researcher makes every decision, except in a tuning run (`abc-harness tune`, [tuning](test/tuning.md)), where the tuning script approves each task's first plan and answers the agent's questions with a fixed reply so the harness can be measured unattended. The approval record and the report name the tuning script.
 - Retrying one simulation run once after a transient failure, with an unchanged configuration, would not require new approval, and the trace would record the retry. The harness does not retry yet: a failed run is reported as failed.
 
 ## Permitted edits

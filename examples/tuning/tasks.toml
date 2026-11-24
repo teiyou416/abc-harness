@@ -1,0 +1,40 @@
+# Tuning tasks (docs/test/tuning.md): the fixed requests a tuning run gives the agent, one task each.
+#
+# Change this file only together with a new baseline in docs/test/tuning.md: scores from different task
+# sets cannot be compared. `kind` is "parameter" (the simulator's own parameters suffice) or "code" (it
+# needs an edit to simulator source). `reference` is the expected answer for the reader; it is not scored.
+
+[[tasks]]
+id = "P1"
+kind = "parameter"
+title = "SimBlock: orphan rate at a 30 s versus a 600 s block interval"
+request = "In SimBlock, with 300 nodes and 100 blocks, is the orphan rate higher at a 30 s block interval than at 600 s?"
+reference = "Yes: the orphan rate is higher at 30 s, because more blocks are found before the previous one has propagated."
+
+[[tasks]]
+id = "P2"
+kind = "parameter"
+title = "Simulator choice: propagation delay versus stale rate and the largest miner's share"
+request = "Three miners hold 50%, 20% and 30% of the hash power. How do the stale rate and the largest miner's share of main-chain blocks change when the mean block propagation delay grows from 0.42 s to 60 s?"
+reference = "BlockSim fits, because SimBlock cannot give each miner a set hash power or take a propagation delay. The stale rate rises with the delay, and the largest miner's share of main-chain blocks rises above its 50% of the hash power."
+
+[[tasks]]
+id = "P3"
+kind = "parameter"
+title = "SimBlock: block size sweep with a figure and the spread across seeds"
+request = "In SimBlock, how do t90 and the orphan rate change as the block size grows from 0.5 MB to 8 MB? Use at least five sizes and draw a figure, and say which differences are larger than the spread across seeds."
+reference = "t90 rises with the block size. The answer should separate differences larger than the spread across seeds from those within it."
+
+[[tasks]]
+id = "C1"
+kind = "code"
+title = "BlockSim: selfish mining for node 0 at 40% hash power"
+request = "In BlockSim, implement Eyal and Sirer's selfish mining for node 0 with gamma = 0, and compare its share of main-chain blocks at 40% hash power with honest mining."
+reference = "Selfish mining at alpha = 0.4 and gamma = 0 gives node 0 about 0.484 of the main-chain blocks (Eyal and Sirer, 2014), against about 0.40 when it mines honestly on the original source."
+
+[[tasks]]
+id = "C2"
+kind = "code"
+title = "SimBlock: selfish mining for node 0 at 20%, 30% and 40% of the mining power"
+request = "In SimBlock, implement selfish mining for node 0 and measure its share of main-chain blocks at 20%, 30% and 40% of the total mining power, next to honest mining."
+reference = "SimBlock reports no per-node block share, so the plan needs a custom metric. With network delay, gamma lies between 0 and 1, so at 40% the share lies between 0.484 (gamma = 0) and 0.567 (gamma = 1); below about 33% selfish mining earns less than honest mining when gamma is near 0."

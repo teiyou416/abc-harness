@@ -44,6 +44,7 @@ from abc_harness.simulators.base import read_custom_metrics
 # A decision function shows the plan to the researcher and returns
 # ("approve" | "revise" | "reject", comment).
 DecideFn = Callable[[Plan], tuple[str, str]]
+# A DecideFn may carry `decided_by` to name who decided (default: the researcher); the record keeps it.
 
 # Task statuses (docs/project-spec.md "Run and task status").
 COMPLETED, PARTIAL, STOPPED, REJECTED, FAILED, NOT_EXECUTED = (
@@ -252,8 +253,10 @@ class Task:
         self.trace.event("human_wait_started", reason="plan_review", plan_version=plan.version)
         with self.budget.waiting_for_human():
             decision, comment = decide(plan)
-        record_decision(self.artifact_dir, plan.version, decision, comment)
-        self.trace.event("plan_decision", plan_version=plan.version, decision=decision, comment=comment)
+        decided_by = getattr(decide, "decided_by", "researcher")
+        record_decision(self.artifact_dir, plan.version, decision, comment, decided_by)
+        self.trace.event("plan_decision", plan_version=plan.version, decision=decision, comment=comment,
+                         decided_by=decided_by)  # fmt: skip
         return decision, comment
 
     def execute(self, plan: Plan) -> tuple[str, str]:

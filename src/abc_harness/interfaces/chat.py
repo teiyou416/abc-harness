@@ -38,7 +38,7 @@ HELP = """Type a research request and press Enter (Alt+Enter for a new line). Ea
   /tasks          list this conversation's tasks
   /model [name]   show the model, or switch the following tasks to another one
   /effort [level] show the effort, or set it for the following tasks
-  /skills [name]  list your skills, or pin one to every following task; /skills off [name] unpins
+  /skills [name]  list your skills, or pin one to your next request only; /skills off [name] unpins
   /status         show the model, effort, limits, tasks, estimated cost, and disk use
   /judge [n]      ask a model whether task n's answer (default: the latest with a plan) follows from its results
   /clean [days]   free disk space: list sandbox files (and with days, unrun tasks older than that), then ask
@@ -67,7 +67,8 @@ class ModelControl:
 @dataclass
 class SkillControl:
     """The researcher's skills in this chat: `available()` reads skills/ again (name to description, or raises
-    SkillError for a broken file), and `pinned` are the names every following task gets whole."""
+    SkillError for a broken file), and `pinned` are the names the next request gets whole. The chat clears
+    `pinned` after that request, so a skill the researcher wants again is pinned again."""
 
     available: Callable[[], dict[str, str]]
     pinned: list[str]
@@ -132,10 +133,14 @@ def run_chat(
         try:
             turn = run_turn(session, line)
         except KeyboardInterrupt:
+            if skills is not None:
+                skills.pinned.clear()  # a pinned skill applies to one request, stopped or not
             last = session.turns[-1] if session.turns else None
             where = f" Its report: {last.artifact_dir / 'report.md'}" if last else ""
             write(f"\n! Stopped the task; its containers were removed.{where}")
             continue
+        if skills is not None:
+            skills.pinned.clear()  # a pinned skill applies to one request; pin it again for the next
         if show_answers and turn.summary:
             write(f"\n{turn.summary.strip()}")
         for out in task_summary(turn.artifact_dir):
@@ -331,23 +336,24 @@ def _skills_command(skills: SkillControl | None, argument: str) -> str:
         if not available:
             return "No skills yet. Add one as skills/<name>/SKILL.md; skills/example/SKILL.md shows the form."
         listed = "\n".join(f"  {'*' if name in skills.pinned else ' '} {name}: {about}" for name, about in available.items())
-        return (f"Skills (* pinned to every following task):\n{listed}\n"
-                "Pin one with /skills <name>, unpin with /skills off <name> (or /skills off for all). "
-                "The agent reads unpinned skills when your request matches their description.")  # fmt: skip
+        return (f"Skills (* pinned to your next request):\n{listed}\n"
+                "Pin one to your next request with /skills <name>; it applies to that request only. Unpin with "
+                "/skills off <name> (or /skills off for all). The agent reads unpinned skills when your request "
+                "matches their description.")  # fmt: skip
     if words[0] == "off":
         names = [skill_name(w) for w in words[1:]] or list(skills.pinned)
         missing = [n for n in names if n not in skills.pinned]
         if missing:
             return f"! not pinned: {', '.join(missing)}"
         skills.pinned[:] = [n for n in skills.pinned if n not in names]
-        return f"Unpinned {', '.join(names) or 'nothing'}; the following tasks do not get {'it' if len(names) == 1 else 'them'} whole."
+        return f"Unpinned {', '.join(names) or 'nothing'}; your next request does not get {'it' if len(names) == 1 else 'them'} whole."
     names = [skill_name(w) for w in words]
     unknown = [n for n in names if n not in available]
     if unknown:
         return f"! no skill named {', '.join(unknown)}; /skills lists them"
     skills.pinned.extend(n for n in names if n not in skills.pinned)
-    return (f"Pinned {', '.join(names)}: every following task gets {'it' if len(names) == 1 else 'them'} whole "
-            "until /skills off or the end of this chat. Earlier tasks keep the skills they ran with.")  # fmt: skip
+    return (f"Pinned {', '.join(names)} to your next request: that task gets {'it' if len(names) == 1 else 'them'} "
+            "whole. It applies to that request only; pin it again for the one after.")  # fmt: skip
 
 
 def completions(

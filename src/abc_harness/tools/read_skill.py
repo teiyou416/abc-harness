@@ -2,8 +2,9 @@
 
 A skill is a Markdown file with `name` and `description` in its front matter. The system prompt lists every
 skill by name and description; the agent reads one with `read_skill` when the request calls for it. A skill
-the researcher pins (`/skills <name>` in chat, `--skill` for `ask`) goes into the system prompt whole, so the
-agent follows it without having to choose it, and it survives context compaction. The manifest records each
+the researcher pins to one request (`/skills <name>` in chat, before that request; `--skill` for `ask`) goes into
+that task's system prompt whole, so the agent follows it without having to choose it, and it survives context
+compaction. The manifest records each
 skill a task used, pinned or read, with the SHA-256 of its text.
 
 A skill only instructs the agent. Approval, limits, and permitted edits are enforced in code and a skill

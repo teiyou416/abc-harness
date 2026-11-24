@@ -183,7 +183,7 @@ def _chat(
 
     def status() -> str:
         m = current["model"]
-        pinned = f" · skills: {', '.join(skills.pinned)}" if skills.pinned else ""
+        pinned = f" · skills (next task): {', '.join(skills.pinned)}" if skills.pinned else ""
         return f"{m.name} · effort {m.effort}{pinned} · /help for commands · Alt+Enter for a new line"
 
     runner = DockerRunner()

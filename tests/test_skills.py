@@ -119,3 +119,26 @@ def test_the_example_skill_in_the_repository_loads():
     from pathlib import Path
 
     assert "example" in load_skills(Path("skills"))
+
+
+def test_a_pinned_skill_applies_to_the_next_request_only(tmp_path):
+    from test_chat import Inputs
+
+    from abc_harness.agent.session import ChatSession
+    from abc_harness.interfaces.chat import run_chat
+
+    skills = control(tmp_path / "skills")
+    model = ScriptedModel([text_turn("First."), text_turn("Second.")])
+    seen = []
+
+    def turn(session, text):
+        seen.append(list(skills.pinned))
+        return session.run_turn(text, model, FakeRunner(), lambda q: "", lambda p: ("approve", ""),
+                                skills_dir=tmp_path / "skills", pinned_skills=list(skills.pinned))  # fmt: skip
+
+    out = []
+    run_chat(lambda: ChatSession(tmp_path / "runs"), turn,
+             Inputs("/skills formal-tone", "first request", "second request", "/quit"), out.append,
+             skills=skills)  # fmt: skip
+    assert seen == [["formal-tone"], []]
+    assert "Write formally." in model.requests[0]["system"] and "Write formally." not in model.requests[1]["system"]

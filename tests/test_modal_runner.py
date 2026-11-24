@@ -221,3 +221,31 @@ def test_a_runner_choice_that_cannot_work_says_what_to_fix(tmp_path, monkeypatch
         _runner_for(tmp_path, "", ["run", "p.toml"], monkeypatch)
     with pytest.raises(ValueError, match="unknown runner 'k8s'"):
         _runner_for(tmp_path, "ABC_HARNESS_RUNNER=k8s\n", ["run", "p.toml"], monkeypatch)
+
+
+def test_a_large_upload_is_written_in_drained_chunks():
+    from abc_harness.execution.modal_runner import STDIN_CHUNK, _SdkSandbox
+
+    class Stdin:
+        def __init__(self):
+            self.pending, self.received, self.eof = 0, b"", False
+
+        def write(self, data):
+            if self.pending + len(data) > STDIN_CHUNK:
+                raise BufferError("Buffer size exceed limit. Call drain to flush the buffer.")
+            self.pending += len(data)
+            self.received += data
+
+        def drain(self):
+            self.pending = 0
+
+        def write_eof(self):
+            self.eof = True
+
+    stdin = Stdin()
+    process = types.SimpleNamespace(stdin=stdin, stdout=types.SimpleNamespace(read=lambda: b""), wait=lambda: 0,
+                                    returncode=0)  # fmt: skip
+    sandbox = _SdkSandbox(types.SimpleNamespace(exec=lambda *args, **kwargs: process))
+    data = bytes(range(256)) * (5 * STDIN_CHUNK // 256 + 7)
+    assert sandbox.exec(["tar", "-x"], stdin=data) == (0, b"")
+    assert stdin.received == data and stdin.eof

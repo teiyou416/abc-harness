@@ -60,6 +60,7 @@ NOBODY = 65534
 # Docker mounts inputs read-only. A sandbox has no such mount, and root ignores file modes, so commands that must not
 # change their inputs run as `nobody`, with only their output folder theirs to write.
 PARALLEL_RUNS = 8  # simulation runs of one plan at once
+STDIN_CHUNK = 256 * 1024  # bytes per write to a sandbox's stdin, drained after each
 
 
 def _as_nobody(command: str, writable: str) -> str:
@@ -303,7 +304,10 @@ class _SdkSandbox:
     def exec(self, args: list[str], stdin: bytes | None = None, workdir: str | None = None) -> tuple[int, bytes]:
         process = self._sandbox.exec(*args, text=False, workdir=workdir)
         if stdin is not None:
-            process.stdin.write(stdin)
+            # Modal's stdin buffer is bounded: one large write raises BufferError, so write in chunks and drain each.
+            for start in range(0, len(stdin), STDIN_CHUNK):
+                process.stdin.write(stdin[start:start + STDIN_CHUNK])
+                process.stdin.drain()
             process.stdin.write_eof()
             process.stdin.drain()
         out = process.stdout.read()

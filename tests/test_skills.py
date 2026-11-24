@@ -99,11 +99,14 @@ def control(tmp_path):
 def test_chat_pins_lists_and_unpins_skills(tmp_path):
     skills = control(tmp_path)
     assert "formal-tone" in _skills_command(skills, "") and "*" not in _skills_command(skills, "").split("\n")[1]
-    assert _skills_command(skills, "formal-tone.md").startswith("Pinned formal-tone")
+    assert _skills_command(skills, "formal-tone.md") == ("formal-tone will be used for your next request. After that "
+                                                         "request it turns off; type /skills formal-tone again to "
+                                                         "use it again.")  # fmt: skip
     assert skills.pinned == ["formal-tone"] and "* formal-tone" in _skills_command(skills, "")
     assert _skills_command(skills, "nope").startswith("! no skill named nope")
     assert _skills_command(skills, "off sm-setup") == "! not pinned: sm-setup"
-    assert _skills_command(skills, "off").startswith("Unpinned formal-tone") and skills.pinned == []
+    assert _skills_command(skills, "off") == "formal-tone will not be used for your next request."
+    assert skills.pinned == []
 
 
 def test_chat_completes_skill_names_and_off(tmp_path):

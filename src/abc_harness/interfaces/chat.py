@@ -336,24 +336,24 @@ def _skills_command(skills: SkillControl | None, argument: str) -> str:
         if not available:
             return "No skills yet. Add one as skills/<name>/SKILL.md; skills/README.md says how."
         listed = "\n".join(f"  {'*' if name in skills.pinned else ' '} {name}: {about}" for name, about in available.items())
-        return (f"Skills (* pinned to your next request):\n{listed}\n"
-                "Pin one to your next request with /skills <name>; it applies to that request only. Unpin with "
-                "/skills off <name> (or /skills off for all). The agent reads unpinned skills when your request "
-                "matches their description.")  # fmt: skip
+        return (f"Skills (* = will be used for your next request):\n{listed}\n"
+                "Type /skills <name> to use one for your next request; /skills off cancels that before you send. "
+                "Without it, the agent reads a skill by itself when your request matches its description.")  # fmt: skip
     if words[0] == "off":
         names = [skill_name(w) for w in words[1:]] or list(skills.pinned)
         missing = [n for n in names if n not in skills.pinned]
         if missing:
             return f"! not pinned: {', '.join(missing)}"
         skills.pinned[:] = [n for n in skills.pinned if n not in names]
-        return f"Unpinned {', '.join(names) or 'nothing'}; your next request does not get {'it' if len(names) == 1 else 'them'} whole."
+        return f"{', '.join(names) or 'Nothing'} will not be used for your next request."
     names = [skill_name(w) for w in words]
     unknown = [n for n in names if n not in available]
     if unknown:
         return f"! no skill named {', '.join(unknown)}; /skills lists them"
     skills.pinned.extend(n for n in names if n not in skills.pinned)
-    return (f"Pinned {', '.join(names)} to your next request: that task gets {'it' if len(names) == 1 else 'them'} "
-            "whole. It applies to that request only; pin it again for the one after.")  # fmt: skip
+    again = " ".join(f"/skills {n}" for n in names)
+    return (f"{', '.join(names)} will be used for your next request. After that request it turns off; "
+            f"type {again} again to use it again.")  # fmt: skip
 
 
 def completions(

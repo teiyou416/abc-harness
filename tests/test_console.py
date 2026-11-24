@@ -190,8 +190,11 @@ def test_splash_fills_one_screen_and_centres_the_coin():
     assert middle.startswith(" " * ((80 - COIN_DIAMETER) // 2))
 
 
-def test_splash_in_a_small_terminal_has_no_coin():
-    from abc_harness.interfaces.console import splash
+def test_splash_shrinks_the_coin_to_fit_and_keeps_the_credit_when_none_fits():
+    from abc_harness.interfaces.console import SPLASH_CREDIT, splash
 
-    assert splash(30, 40) == "\n" * 39
-    assert splash(80, 15) == "\n" * 14
+    for columns, lines in ((80, 24), (80, 15), (30, 40), (20, 10)):
+        assert splash(columns, lines, color=False).count("\n") == lines - 1
+    assert "█" in splash(80, 24, color=False)  # a default terminal shows the coin
+    assert "█" not in splash(80, 15) and SPLASH_CREDIT in splash(80, 15)
+    assert splash(20, 10) == "\n" * 9  # too narrow even for the credit

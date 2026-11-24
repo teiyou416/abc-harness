@@ -99,3 +99,46 @@ its runs had completed on Modal. The scores measure the bug, not the agent.
 Fixed in `fix/modal-upload-chunks` (chunked writes, a 20 MB round-trip test).
 Unrelated to Modal and also seen before: a `.` in a configuration name, `time`
 used in `sh`, and edit paths given with the `task/workspace/edited/` prefix.
+
+### tune-20261125-001238
+
+- Commit: `43db4c5`; agent: claude-sonnet-5-5, effort high; judge: deepseek-v4-pro
+- Change under test: Modal runner (M5.4, chunked uploads) + make_figure abcplot API docs + read_skill hidden without skills
+
+| Task | Kind | Status | Score | Calls | Tool errors | Active | Input tokens | Output tokens | Cost | Task directory |
+|---|---|---|---|---|---|---|---|---|---|---|
+| P1 | parameter | completed | 10 | 7 | 0 | 1.5 min | 121,099 | 2,591 | $0.09 | `20261125-001238-b13953` |
+| P2 | parameter | completed | 10 | 7 | 1 | 3.0 min | 113,530 | 4,126 | $0.08 | `20261125-001442-359bff` |
+| P3 | parameter | completed | 9 | 8 | 0 | 12.3 min | 148,492 | 4,320 | $0.15 | `20261125-001756-6a74f1` |
+| C1 | code | completed | 9 | 25 | 2 | 15.4 min | 1,553,547 | 38,554 | $0.96 | `20261125-003105-ec1374` |
+| C2 | code | failed | 0 (this task executed no plan, so there are no results to judge its answer against) | 22 | 2 | 24.9 min | 1,467,040 | 37,733 | $0.97 | `20261125-004801-dce625` |
+| **Mean** | | | **7.6** | 14 | 1.0 | 11.4 min | 680,742 | 17,465 | $0.45 | |
+
+The second run on Modal, after the upload fix. P1, P2, P3, and C1 passed with
+fewer tool errors than the Docker baseline (0.75 against 3.2 per task) at about
+the same cost. C2 failed on a runner limit, not the agent: it kept seven
+SimBlock `output.json` files (1.3 GB) in scratch/, and on Modal scratch/ is
+uploaded and downloaded on every command, so the next command outlived its
+timeout plus the 5-minute grace and Modal ended the sandbox, which failed the
+task. Fixed in `fix/modal-scratch-transfer`: the sandbox lifetime adds time per
+byte uploaded, a lost sandbox is a tool error, and `run_command` asks the agent
+to delete large outputs. C2 was rerun alone below.
+
+### tune-20261125-011454
+
+- Commit: `9084af2`; agent: claude-sonnet-5-5, effort high; judge: deepseek-v4-pro
+- Change under test: Modal: scratch transfer time in sandbox lifetime; lost sandbox is a tool error
+
+| Task | Kind | Status | Score | Calls | Tool errors | Active | Input tokens | Output tokens | Cost | Task directory |
+|---|---|---|---|---|---|---|---|---|---|---|
+| C2 | code | completed | 10 | 40 | 8 | 15.9 min | 2,356,384 | 55,754 | $1.28 | `20261125-011454-62001e` |
+| **Mean** | | | **10.0** | 40 | 8.0 | 15.9 min | 2,356,384 | 55,754 | $1.28 | |
+
+C2 alone after the fix: score 10, and the agent kept scratch/ at 468 KB. None of
+its 8 tool errors involve the runner: four plans named a SimBlock metric that
+does not exist, one left a custom metric out of `metrics`, two edits used the
+`task/workspace/edited/` prefix, and one read `task/plan.json`, which does not
+exist. Across the two Modal runs (C2 from the rerun) the mean score is 9.6,
+the same as the Docker baseline, at $0.51 per task against $0.49; the code
+tasks take longer on Modal (C1 15.4 min, C2 15.9 min) because each sandbox
+command starts a sandbox and moves scratch/.

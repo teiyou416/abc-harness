@@ -5,7 +5,7 @@ append to it. Demonstration numbers and acceptance runs belong to their
 milestone in [development-plan.md](development-plan.md), and git records the
 history.
 
-**Last updated:** 2026-11-21
+**Last updated:** 2026-11-25
 
 ## What works
 
@@ -78,14 +78,15 @@ history.
   line and the timestamps inside BlockSim's Excel file), and no sandbox was
   left running. Each sandbox costs fixed time: on those tiny plans a run took
   7 s (SimBlock) and 15 s (BlockSim) on Modal against under 1 s on Docker, and
-  a whole task 16 s and 36 s against about 1 s. `make test-modal` (11 tests)
+  a whole task 16 s and 36 s against about 1 s. `make test-modal` (12 tests)
   checks isolation, read-only inputs, timeouts, cleanup, a PDF parse, a
-  figure, and parallel runs. [M5.4 steps 2 and 4]
+  figure, a 20 MB upload, and parallel runs. The five tuning tasks on Modal
+  scored a mean 9.6, as on Docker, at $0.51 per task. [M5.4, done]
 - On the Modal runner each task has a third limit, estimated cloud spend ($2
   by default, `--cloud-limit-usd`); the report, run statistics, and `/status`
   (this month) show the estimate. [M5.4 step 3]
-- `make check` runs ruff and 350 offline tests; `make test-docker` runs 11
-  Docker tests, `make test-modal` runs 11 tests in real Modal Sandboxes, and
+- `make check` runs ruff and 352 offline tests; `make test-docker` runs 11
+  Docker tests, `make test-modal` runs 12 tests in real Modal Sandboxes, and
   `make test-live` runs 18 tests against the model APIs and literature
   services.
 

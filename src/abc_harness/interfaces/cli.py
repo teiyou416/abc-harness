@@ -138,6 +138,10 @@ def build_parser() -> argparse.ArgumentParser:
     agent_options(tune)
     tune.set_defaults(model="claude-sonnet-5-5", effort="high", quiet=False)
 
+    results = sub.add_parser("results", help="rebuild results/: a readable copy of each executed task's answer, "
+                                             "report, results, and figures")  # fmt: skip
+    results.add_argument("--runs-dir", type=Path, default=Path("runs"))
+
     trace = sub.add_parser("trace", help="inspect task traces")
     trace_sub = trace.add_subparsers(dest="trace_command", required=True)
     judge = sub.add_parser("judge", help="ask a model whether a finished task's answer follows from its results")
@@ -321,6 +325,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "clean":
         return clean_runs(args.runs_dir, args.older_than, confirm=lambda: args.yes,
                           dry_run_hint="Run again with --yes to remove them.")  # fmt: skip
+
+    if args.command == "results":
+        from abc_harness.execution.results import publish_all, results_root
+
+        folders = publish_all(args.runs_dir)
+        print(f"Copied {len(folders)} executed tasks to {results_root(args.runs_dir)}/ (index: README.md).")
+        return 0
 
     if args.command == "export":
         task_dir = Path(args.task) if Path(args.task).is_dir() else args.runs_dir / args.task

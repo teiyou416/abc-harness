@@ -92,7 +92,7 @@ checks that every module appears in this table.
 | Layer (high to low) | File | What it does |
 |---|---|---|
 | Entry | `interfaces/__init__.py` | Names the entry points of the package. |
-| Entry | `interfaces/cli.py` | Commands `image build`, `run`, `ask`, `chat`, `tune`, `trace summary`, `trace check`, `export`, `clean`; shows plans and questions in the terminal. Holds no task logic. |
+| Entry | `interfaces/cli.py` | Commands `image build`, `run`, `ask`, `chat`, `tune`, `results`, `trace summary`, `trace check`, `export`, `clean`; shows plans and questions in the terminal. Holds no task logic. |
 | Entry | `interfaces/chat.py` | The `chat` loop: reads a line in an input box (prompt_toolkit, with history, a status line with the model and effort, and the sent line kept highlighted in the scrollback), runs slash commands, sends anything else to the chat session, and turns Ctrl-C during a task into stopping that task. |
 | Entry | `interfaces/tuning.py` | `abc-harness tune`: runs the tuning tasks in `examples/tuning/tasks.toml` unattended (`AutoApprove` approves each plan as the tuning script), judges each answer, and writes `results.jsonl` and `summary.md` under `runs/tuning/<run_id>/`. |
 | Entry | `interfaces/console.py` | Shows a status line redrawn in place for the current action, with each tool call, milestones, errors, and the final answer above it (`Console`) and the run statistics at the end of a task (`task_summary`). |
@@ -134,6 +134,7 @@ checks that every module appears in this table.
 | Execution | `execution/grounding.py` | Grounded numbers: finds each number of the agent's final answer in what the task saw or produced (tool results, the researcher's messages, plan, results, report tables), never in the agent's own words; `trace check` reports one without a source as a warning. |
 | Execution | `execution/trace_check.py` | Audits approval and validation order and checks saved result tables offline; `execution/task.py` also runs it when a task that executed a plan ends and keeps the verdict in `trace_check.json`. |
 | Execution | `execution/recompute.py` | Independent standard-library metric calculations, also available as the standalone recomputation script. |
+| Execution | `execution/results.py` | Copies each task that executed a plan (answer, report, results, validation, figures) to `results/<date>-<plan title>-<id>/` beside `runs/` when it ends, keeps the index `results/README.md`, and rebuilds the folder for `abc-harness results`. A convenience copy; the evidence stays in `runs/`. |
 | Execution | `execution/report.py` | Writes `report.md`, `answer.md` (the final answer alone), `results.json`, and `manifest.json`. |
 | Planning | `planning/plan.py` | Plan format, validation, version hash, and the text the researcher reviews. |
 | Planning | `planning/approval.py` | Records decisions in `approvals.jsonl` and refuses unapproved versions. |

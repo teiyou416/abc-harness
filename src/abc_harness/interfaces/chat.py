@@ -20,6 +20,7 @@ from typing import Any
 from abc_harness.agent.model import EFFORTS, MODELS
 from abc_harness.agent.session import ChatSession, Turn
 from abc_harness.execution.cleanup import LARGE_RUNS_BYTES, apply_cleanup, describe, dir_size, human_size, plan_cleanup
+from abc_harness.execution.results import results_root, write_index
 from abc_harness.interfaces.console import (
     CURRENCY_SIGNS,
     Write,
@@ -224,6 +225,8 @@ def judge_task(
         write("Not judged.")
         return 0
     record = judge(prepared, model)
+    if (root := results_root(task_dir.parent)).is_dir():
+        write_index(root)  # the index shows the new score
     for line in judgment_lines(record):
         write(line)
     return 0 if record["status"] == "scored" else 1

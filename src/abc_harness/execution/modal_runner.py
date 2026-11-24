@@ -32,6 +32,10 @@ TASK_TAG = "abc-harness-task"
 APP_NAME = "abc-harness"
 MODAL_GRACE_SECONDS = 300  # Modal ends a sandbox this long after its command's timeout, whatever the harness does
 TIMEOUT_EXIT = 124  # what `timeout` returns when it stops a command
+# The sandbox's first process. Process 1 ignores a signal it has no handler for, so an image's own default command
+# (python in the BlockSim image) ignored terminate and Modal waited out its 30-second grace period. A shell that
+# traps TERM stops within a second.
+IDLE_ENTRYPOINT = ("sh", "-c", "trap 'exit 0' TERM; while :; do sleep 1; done")
 
 
 class Sandbox(Protocol):
@@ -177,7 +181,7 @@ class ModalSdk:
     def create_sandbox(self, image_id: str, cpu: float, memory_mb: int, timeout_seconds: int,
                        tags: Mapping[str, str]) -> Sandbox:
         sandbox = self._modal.Sandbox.create(
-            app=self._app, image=self._modal.Image.from_id(image_id, client=self._client), cpu=cpu,
+            *IDLE_ENTRYPOINT, app=self._app, image=self._modal.Image.from_id(image_id, client=self._client), cpu=cpu,
             memory=memory_mb, timeout=timeout_seconds, block_network=True, client=self._client,
         )  # fmt: skip
         sandbox.set_tags(dict(tags))

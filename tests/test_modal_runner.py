@@ -119,8 +119,8 @@ def test_the_sdk_adapter_blocks_the_network_and_passes_no_secret(monkeypatch):
 
     class FakeSandboxSdk:
         @staticmethod
-        def create(**kwargs):
-            created.update(kwargs)
+        def create(*args, **kwargs):
+            created.update(kwargs, entrypoint=args)
             return types.SimpleNamespace(set_tags=lambda tags: created.setdefault("tags", tags))
 
     fake = types.SimpleNamespace(
@@ -136,6 +136,7 @@ def test_the_sdk_adapter_blocks_the_network_and_passes_no_secret(monkeypatch):
     assert "secrets" not in created and "env" not in created
     assert "as-secret" not in repr(created)
     assert created["tags"] == {TASK_TAG: "t"}
+    assert "trap 'exit 0' TERM" in created["entrypoint"][-1]  # terminate must not wait out a grace period
 
 
 def test_the_image_contexts_exist():

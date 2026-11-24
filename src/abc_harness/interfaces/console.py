@@ -41,6 +41,7 @@ COIN_GLYPH = (
     ".....###.###......",
 )
 COIN_DIAMETER, COIN_GLYPH_SHARE = 34, 0.56
+SPLASH_CREDIT = "From Shudo Lab@KyotoU"  # centred under the coin
 SPLASH_BELOW = 6  # rows kept under the coin: the greeting lines and the input box with its status line
 # The tool argument that best says what a call is about, in this order.
 TARGET_KEYS = ("path", "pattern", "query", "command", "name", "simulator", "paper", "figure")
@@ -230,9 +231,10 @@ def coin(diameter: int = COIN_DIAMETER, samples: int = 4) -> list[str]:
 
 
 def splash(columns: int, lines: int, color: bool = True) -> str:
-    """One screen for the chat to open on: the coin centred, then blank lines down to the last row. A terminal
-    too small for the coin gets only the blank lines."""
+    """One screen for the chat to open on: the coin centred with the credit under it, then blank lines down to
+    the last row. A terminal too small for the coin gets only the blank lines."""
     art = coin()
+    art += ["", " " * ((COIN_DIAMETER - len(SPLASH_CREDIT)) // 2) + SPLASH_CREDIT]
     if columns < COIN_DIAMETER + 4 or lines < len(art) + SPLASH_BELOW + 2:
         return "\n" * (lines - 1)
     top = (lines - len(art) - SPLASH_BELOW) // 2

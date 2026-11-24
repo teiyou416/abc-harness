@@ -111,7 +111,7 @@ checks that every module appears in this table.
 | Tools | `tools/search_papers.py` | Searches the first-round venues, or everything when broadened. |
 | Tools | `tools/save_paper.py` | Keeps a paper the agent read in the local library, optionally in a folder, after checking the library index for the same file, arXiv id, DOI, or title. |
 | Tools | `tools/read_paper.py` | Opens a paper's full text (arXiv HTML, or a PDF parsed by MinerU) in `papers/` and returns its source, outline, and figure and table list. |
-| Tools | `tools/read_skill.py` | The researcher's skills (`skills/<name>/SKILL.md`): loads and checks them, writes the system prompt's skills section (pinned skills whole, the others by name and description), and `read_skill` reads one on demand. Records each used skill with its SHA-256 in the manifest. |
+| Tools | `tools/read_skill.py` | The researcher's skills (`skills/<name>/SKILL.md`): loads and checks them, writes the system prompt's skills section (pinned skills whole, the others by name and description), and `read_skill` reads one on demand; the agent is offered `read_skill` only when the researcher has skills. Records each used skill with its SHA-256 in the manifest. |
 | Tools | `tools/view_figure.py` | Shows the model one figure (or, for a PDF, a table) as an image and records that it was viewed. |
 | Tools | `tools/read_file.py` | Reads lines of a file, or lists a folder, under the roots in `tools/paths.py`, nothing else. |
 | Tools | `tools/search_files.py` | Searches the same paths: matching lines as `path:line: text` for a regular expression, or file names for a glob. |

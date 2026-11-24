@@ -67,6 +67,12 @@ class Agent:
         self.question = ""
         self.skills_text = ""  # the researcher's skills, after the rules in the system prompt
 
+    @property
+    def tool_specs(self) -> list[dict[str, Any]]:
+        """The tools sent to the model. read_skill only when the researcher has skills: offered with none, a
+        model called it with the example name from its description."""
+        return [t for t in TOOLS if t["name"] != "read_skill" or self.tools.skills]
+
     # ----- the loop -----
 
     def run(self, question: str, preface: str = "") -> tuple[str, str]:
@@ -84,7 +90,7 @@ class Agent:
                 next_input = self._estimate(system, messages)
             if next_input > self.limits.max_input_tokens:
                 raise LimitReached("context", f"about {next_input} input tokens exceed {self.limits.max_input_tokens}")
-            turn = self._call_model(system, messages, TOOLS, self.limits.max_output_tokens)
+            turn = self._call_model(system, messages, self.tool_specs, self.limits.max_output_tokens)
             actual_input = sum(turn.usage.get(k, 0) for k in ("input_tokens", "cache_read_input_tokens",
                                                                "cache_creation_input_tokens"))  # fmt: skip
             self.task.trace.event(
@@ -151,7 +157,7 @@ class Agent:
             raise LimitReached("time", f"{e} (call {budget.llm_calls})") from e
 
     def _estimate(self, system: str, messages: list[dict[str, Any]]) -> int:
-        return estimate_tokens(system) + estimate_tokens(TOOLS) + estimate_tokens(messages)
+        return estimate_tokens(system) + estimate_tokens(self.tool_specs) + estimate_tokens(messages)
 
     def _call_tool(self, tool_use: dict[str, Any]) -> dict[str, Any]:
         name, args = tool_use["name"], tool_use.get("input") or {}

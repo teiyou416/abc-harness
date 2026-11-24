@@ -84,7 +84,7 @@ history.
 - On the Modal runner each task has a third limit, estimated cloud spend ($2
   by default, `--cloud-limit-usd`); the report, run statistics, and `/status`
   (this month) show the estimate. [M5.4 step 3]
-- `make check` runs ruff and 348 offline tests; `make test-docker` runs 11
+- `make check` runs ruff and 350 offline tests; `make test-docker` runs 11
   Docker tests, `make test-modal` runs 11 tests in real Modal Sandboxes, and
   `make test-live` runs 18 tests against the model APIs and literature
   services.

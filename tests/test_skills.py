@@ -149,3 +149,11 @@ def test_a_pinned_skill_applies_to_the_next_request_only(tmp_path):
              skills=skills)  # fmt: skip
     assert seen == [["formal-tone"], []]
     assert "Write formally." in model.requests[0]["system"] and "Write formally." not in model.requests[1]["system"]
+
+
+def test_without_skills_the_model_is_not_offered_read_skill(tmp_path):
+    _, model = run(tmp_path, [text_turn("Done.")])
+    assert "read_skill" not in model.requests[0]["tools"]
+    write_skill(tmp_path / "skills", "sm-setup")
+    _, model = run(tmp_path, [text_turn("Done.")])
+    assert "read_skill" in model.requests[0]["tools"]

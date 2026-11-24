@@ -1,7 +1,7 @@
 # One target per command in AGENTS.md. Each target is the command you would
 # otherwise type.
 
-.PHONY: check lint fmt test test-docker test-live eval-judge image example example-blocksim
+.PHONY: check lint fmt test test-docker test-live tune eval-judge image example example-blocksim
 
 check: lint test          ## run before every commit
 
@@ -20,6 +20,9 @@ test-docker:              ## tests that need a Docker daemon
 
 test-live:                ## tests that call a real model or API
 	uv run pytest -m live
+
+tune:                     ## unattended tuning run over examples/tuning/tasks.toml; NOTE="<change under test>"
+	uv run abc-harness tune --note "$(NOTE)"
 
 eval-judge:               ## judge the gold cases and compare with their labels; MODEL=<name> picks the judge
 	JUDGE_EVAL_MODEL=$(MODEL) uv run pytest -m judge_eval -s

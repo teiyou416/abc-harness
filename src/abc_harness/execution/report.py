@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 
 from abc_harness.execution.figures import load_index
 from abc_harness.literature.library import Library
+from abc_harness.planning.approval import read_decisions
 from abc_harness.planning.plan import Plan
 
 ANSWER_FILE = "answer.md"  # the agent's final answer, also shown in report.md under "## Agent summary"
@@ -57,6 +58,7 @@ def write_report(
         ),
     ]
     lines += _pdf_parse_line(manifest)
+    lines += _approver_line(artifact_dir, plan.version)
     if manifest.get("test_double"):
         lines.append("- **These results come from a test double, not from a real simulator.**")
     if manifest.get("cleanup_error"):
@@ -150,6 +152,14 @@ def metric_rows(records: list[RunRecord], metrics: list[str]) -> list[tuple[str,
                 cells.append(f"{format_value(statistics.fmean(values))} ± {format_value(statistics.stdev(values))} (n={len(values)})")
         rows.append((name, cells))
     return rows
+
+
+def _approver_line(artifact_dir: Path, plan_version: str) -> list[str]:
+    """Say so when someone other than the researcher approved the plan, as a tuning run's script does."""
+    approvals = [d for d in read_decisions(artifact_dir) if d.plan_version == plan_version and d.decision == "approve"]
+    if approvals and approvals[-1].decided_by != "researcher":
+        return [f"- **Approved by {approvals[-1].decided_by}, not by the researcher.**"]
+    return []
 
 
 def _write_planless_report(artifact_dir: Path, manifest: dict[str, Any], summary: str | None) -> None:

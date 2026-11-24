@@ -43,6 +43,8 @@ as defined there, and add a term there before using a new one.
    a simulation, the harness records approval for the specific plan version. A
    change to the simulator, parameters, metrics, permitted edits, validation
    check, or execution image requires a new plan version and fresh approval.
+   Only `abc-harness tune` approves without the researcher, and its records
+   and reports say so ([tuning](docs/test/tuning.md)).
 4. **Enforce limits in code.** Write only inside the task workspace. There,
    change simulator source only in the files the approved plan permits, and
    put builds and tests in `scratch/`. The harness itself may save a paper the
@@ -89,4 +91,4 @@ model client.
 
 `make check` (lint + offline tests) · `make test` · `make test-docker` · `make test-live` · `make eval-judge` · `make lint` · `make fmt`
 `make image` (build every image) · `make example` / `make example-blocksim` (review and run an example plan)
-`uv run abc-harness ask "<question>"` (agent drafts a plan) · `uv run abc-harness chat` (conversation, one task per request) · `uv run abc-harness trace summary runs/<task_id>` · `uv run abc-harness export runs/<task_id>` · `uv run abc-harness clean` (list removable sandbox files; `--yes` removes) · `uv run abc-harness judge runs/<task_id>`
+`uv run abc-harness ask "<question>"` (agent drafts a plan) · `uv run abc-harness chat` (conversation, one task per request) · `uv run abc-harness trace summary runs/<task_id>` · `uv run abc-harness export runs/<task_id>` · `uv run abc-harness tune --note "<change>"` (unattended tuning run) · `uv run abc-harness clean` (list removable sandbox files; `--yes` removes) · `uv run abc-harness judge runs/<task_id>`

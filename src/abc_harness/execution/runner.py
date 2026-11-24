@@ -94,6 +94,8 @@ def _docker(*args: str, check: bool = True, timeout: float | None = None) -> sub
 
 
 class DockerRunner:
+    name = "docker"
+
     def __init__(self, cpus: str = "2", memory: str = "4g", pdf_cpus: str = "6", pdf_memory: str = "6g") -> None:
         self.cpus = cpus
         self.memory = memory

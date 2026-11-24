@@ -84,12 +84,12 @@ fails on:
 | a failing test that needs neither Docker nor an API key | `pytest` |
 | this file over 100 lines, a broken relative link or heading anchor, an unindexed doc, a gotcha without `Retire when:`, an import from a higher layer, a module missing from the module map | `tests/test_rulebook.py` |
 
-Tests marked `docker` or `live` are skipped by `make check`. Run them with
-`make test-docker` and `make test-live` when a change touches the runner or the
-model client.
+Tests marked `docker`, `modal`, or `live` are skipped by `make check`. Run them
+with `make test-docker`, `make test-modal`, and `make test-live` when a change
+touches the runner or the model client.
 
 ## Commands
 
-`make check` (lint + offline tests) · `make test` · `make test-docker` · `make test-live` · `make eval-judge` · `make lint` · `make fmt`
+`make check` (lint + offline tests) · `make test` · `make test-docker` · `make test-modal` · `make test-live` · `make eval-judge` · `make lint` · `make fmt`
 `make image` (build every image) · `uv run abc-harness image versions` (refresh docs/image-versions.md) · `make example` / `make example-blocksim` (review and run an example plan)
 `uv run abc-harness ask "<question>"` (agent drafts a plan; `--skill <name>` pins a skill) · `uv run abc-harness chat` (conversation, one task per request) · `uv run abc-harness trace summary runs/<task_id>` · `uv run abc-harness export runs/<task_id>` · `uv run abc-harness tune --note "<change>"` (unattended tuning run) · `uv run abc-harness results` (rebuild `results/`) · `uv run abc-harness clean` (list removable sandbox files; `--yes` removes) · `uv run abc-harness judge runs/<task_id>`

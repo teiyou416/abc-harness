@@ -68,9 +68,17 @@ history.
   ran and their versions files (`images/`), the BlockSim and plot images pin
   every Python package, and `abc-harness image versions` writes
   [image-versions.md](image-versions.md). [M5.4 step 1]
-- `make check` runs ruff and 324 offline tests; `make test-docker` runs 11
-  Docker tests and `make test-live` runs 18 tests against the model APIs and
-  literature services.
+- `--runner modal` (or `ABC_HARNESS_RUNNER=modal` with a Modal token in `.env`)
+  runs simulations in Modal Sandboxes, built from the same Dockerfiles, with no
+  network. 2026-11-25: a tiny SimBlock and a tiny BlockSim plan gave the same
+  raw output and metrics on Modal and Docker (apart from SimBlock's wall-clock
+  line and the timestamps inside BlockSim's Excel file), and no sandbox was
+  left running. Sandbox commands, figures, and PDF parses still need Docker;
+  Docker stays the default until they run on Modal. [M5.4 step 2]
+- `make check` runs ruff and 338 offline tests; `make test-docker` runs 11
+  Docker tests, `make test-modal` runs 5 tests in real Modal Sandboxes, and
+  `make test-live` runs 18 tests against the model APIs and literature
+  services.
 
 ## Broken or not verified
 

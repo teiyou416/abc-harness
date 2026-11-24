@@ -125,6 +125,7 @@ checks that every module appears in this table.
 | Tools | `tools/run_command.py` | Sandbox exec: runs a build or test command in the execution image. |
 | Tools | `tools/edits.py` | The rule the three code tools share: only for an approved plan with permitted edits, and only until it runs. |
 | Execution | `execution/task.py` | One task end to end: artifact directory, plan versions, image pinning, PDF parsing with its cache, sandbox exec, the validation check, simulation runs, final artifacts. |
+| Execution | `execution/modal_runner.py` | The Modal runner: the `Runner` protocol on Modal Sandboxes, each built from its Dockerfile in the researcher's account, with no network, the Docker runner's CPU and memory, a task tag, and a Modal-side timeout; inputs and outputs travel as tar streams. Simulation runs and `export` today; sandbox commands, figures, and PDF parses still need Docker. |
 | Execution | `execution/runner.py` | Docker: one container per simulation run, sandbox command, or PDF parse, no network, label-based cleanup. |
 | Execution | `execution/workspace.py` | The original, edited, and scratch trees; which paths a write may touch; the diff of the edits. |
 | Execution | `execution/figures.py` | Runs one figure script in the plot image with the results read-only, checks its PNG, and keeps script, PNG, SVG, and log in `figures/` with `figures/index.json`. |
@@ -341,7 +342,7 @@ applies them.
   manifest's `images`; a simulator's image is read only once it runs.
   [image-versions.md](image-versions.md) is the maintainer's verified build.
 
-### Cloud runner (planned, M5.4)
+### Cloud runner (M5.4, in progress)
 
 `execution/modal_runner.py` will implement the same `Runner` protocol as the
 Docker runner with Modal Sandboxes, so the task, the tools, and the agent do

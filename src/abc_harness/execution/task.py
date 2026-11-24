@@ -124,6 +124,7 @@ class Task:
             "python": sys.version.split()[0],
             "host": f"{platform.system()} {platform.machine()}",
             "test_double": getattr(runner, "is_test_double", False),
+            "runner": getattr(runner, "name", "docker"),
             **manifest_fields,
         }
         self.trace.event("task_started", task_id=self.task_id, **manifest_fields)

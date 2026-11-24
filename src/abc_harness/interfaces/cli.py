@@ -27,11 +27,12 @@ from abc_harness.execution.limits import DEFAULT_LLM_CALL_LIMIT, DEFAULT_TIME_LI
 from abc_harness.execution.runner import DockerRunner, build_image
 from abc_harness.execution.task import TaskResult, run_task
 from abc_harness.execution.trace import summarize_trace
-from abc_harness.interfaces.chat import ModelControl, clean_runs, judge_task, run_chat, terminal_reader
+from abc_harness.interfaces.chat import ModelControl, SkillControl, clean_runs, judge_task, run_chat, terminal_reader
 from abc_harness.interfaces.console import Console, task_summary
 from abc_harness.literature.pdf import PARSER_IMAGE
 from abc_harness.planning.plan import Plan, PlanError, load_plan
 from abc_harness.simulators import SIMULATORS, SimulatorError, get_simulator
+from abc_harness.tools.read_skill import SkillError, load_skills, skill_name
 
 Read = Callable[[str], str]
 Write = Callable[[str], None]
@@ -46,7 +47,8 @@ TOOL_IMAGES = {
     PLOT: (Path(__file__).resolve().parents[3] / "docker" / "plot", PLOT_IMAGE),
 }
 
-DEFAULT_LIBRARY_DIR = Path("papers")  # the researcher's local papers, read on demand
+DEFAULT_LIBRARY_DIR = Path("papers")
+DEFAULT_SKILLS_DIR = Path("skills")  # the researcher's skills, one <name>/SKILL.md each  # the researcher's local papers, read on demand
 
 
 def prompt_decision(
@@ -119,12 +121,16 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--effort", default=DEFAULT_EFFORT, choices=EFFORTS)
         p.add_argument("--llm-call-limit", type=int, default=DEFAULT_LLM_CALL_LIMIT, help="per task")
         p.add_argument("--env-file", type=Path, default=DEFAULT_ENV_FILE, help="file holding API keys")
+        p.add_argument("--skills-dir", type=Path, default=DEFAULT_SKILLS_DIR, metavar="DIR",
+                       help="your skills, one skills/<name>/SKILL.md each (default: skills)")  # fmt: skip
         p.add_argument("--library", type=Path, default=DEFAULT_LIBRARY_DIR, metavar="DIR",
                        help="the local library: PDFs the agent may open; name a paper in your request to have it read (default: papers)")  # fmt: skip
         task_options(p)
 
     ask = sub.add_parser("ask", help="describe an experiment; the agent drafts a plan for your approval")
     ask.add_argument("question", help="the research question, in any language")
+    ask.add_argument("--skill", action="append", default=[], metavar="NAME",
+                     help="give the agent this skill whole (repeatable); others it reads when they match")  # fmt: skip
     agent_options(ask)
     chat = sub.add_parser("chat", help="a conversation with the agent; each request runs as its own task")
     agent_options(chat)
@@ -173,9 +179,12 @@ def _chat(
 
     current = {"model": model}
 
+    skills = SkillControl(lambda: {n: s.description for n, s in load_skills(args.skills_dir).items()}, [])
+
     def status() -> str:
         m = current["model"]
-        return f"{m.name} · effort {m.effort} · /help for commands · Alt+Enter for a new line"
+        pinned = f" · skills (next task): {', '.join(skills.pinned)}" if skills.pinned else ""
+        return f"{m.name} · effort {m.effort}{pinned} · /help for commands · Alt+Enter for a new line"
 
     runner = DockerRunner()
     console = None if args.quiet else Console()
@@ -206,6 +215,7 @@ def _chat(
             lambda plan: prompt_decision(plan, read=read, allow_revise=True),
             budget=lambda: Budget(time_limit_seconds=args.time_limit_seconds, llm_call_limit=args.llm_call_limit),
             literature=literature, redact=redact, on_event=console, on_start=_announce, library_dir=args.library,
+            skills_dir=args.skills_dir, pinned_skills=list(skills.pinned),
         )  # fmt: skip
 
     def judge(task_dir: Path) -> None:
@@ -215,11 +225,11 @@ def _chat(
     models = ModelControl(lambda: current["model"].name, switch, available,
                           effort=lambda: current["model"].effort,
                           set_effort=lambda level: switch(current["model"].name, level))
-    read = terminal_reader(args.runs_dir / ".chat_history", status, models)  # draws the opening screen
+    read = terminal_reader(args.runs_dir / ".chat_history", status, models, skills)  # draws the opening screen
     print(f"ABC Harness chat with {model.name}.")
     return run_chat(lambda: ChatSession(args.runs_dir), turn, read, show_answers=args.quiet,
                     models=models, limits=lambda: (args.time_limit_seconds, args.llm_call_limit),
-                    judge=judge)  # fmt: skip
+                    judge=judge, skills=skills)  # fmt: skip
 
 
 def _tune(
@@ -376,6 +386,16 @@ def main(argv: list[str] | None = None) -> int:
             return _chat(args, model, literature, secrets.redact, key)
         if args.command == "tune":
             return _tune(args, model, literature, secrets.redact, key)
+        try:
+            available = load_skills(args.skills_dir)
+        except SkillError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 2
+        pinned = [skill_name(name) for name in args.skill]
+        unknown = [name for name in pinned if name not in available]
+        if unknown:
+            print(f"error: no skill named {', '.join(unknown)} in {args.skills_dir}/", file=sys.stderr)
+            return 2
         result = run_agent_task(
             args.question,
             model,
@@ -388,6 +408,8 @@ def main(argv: list[str] | None = None) -> int:
             literature=literature,
             on_start=_announce,
             library_dir=args.library,
+            skills_dir=args.skills_dir,
+            pinned_skills=pinned,
             on_event=None if args.quiet else Console(),
         )
         summary = (result.artifact_dir / "report.md").read_text(encoding="utf-8")

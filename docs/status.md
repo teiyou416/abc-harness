@@ -27,6 +27,11 @@ history.
   searches the source and task files; `chat` keeps a conversation of tasks
   with `/tasks`, `/model`, `/effort`, `/status`, `/clean`, and `/new`;
   `abc-harness clean` frees disk space without touching evidence. [M5.1]
+- The researcher's skills (`skills/<name>/SKILL.md`) are listed in each
+  task's system prompt for the agent to read with `read_skill`, or pinned
+  whole for the next request with `/skills <name>` in chat, or with
+  `ask --skill`; the manifest and
+  report name each skill used with its SHA-256.
 - Each task that executed a plan is copied, answer, report, results, and
   figures, to `results/<date>-<plan title>-<id>/` with an index in
   `results/README.md`; `abc-harness results` rebuilds it from `runs/`.
@@ -58,7 +63,7 @@ history.
   up score, calls, tool errors, runtime, tokens, and cost for
   [docs/test/tuning.md](test/tuning.md). Baseline 2026-11-24: mean score
   9.6, 3.2 tool errors and $0.49 per task.
-- `make check` runs ruff and 303 offline tests; `make test-docker` runs 11
+- `make check` runs ruff and 318 offline tests; `make test-docker` runs 11
   Docker tests and `make test-live` runs 18 tests against the model APIs and
   literature services.
 

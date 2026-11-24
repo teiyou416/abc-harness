@@ -30,6 +30,7 @@ from abc_harness.interfaces.console import (
     splash,
     task_summary,
 )
+from abc_harness.tools.read_skill import SkillError, skill_name
 
 Read = Callable[[str], str]
 PROMPT = "› "
@@ -37,6 +38,7 @@ HELP = """Type a research request and press Enter (Alt+Enter for a new line). Ea
   /tasks          list this conversation's tasks
   /model [name]   show the model, or switch the following tasks to another one
   /effort [level] show the effort, or set it for the following tasks
+  /skills [name]  list your skills, or pin one to your next request only; /skills off [name] unpins
   /status         show the model, effort, limits, tasks, estimated cost, and disk use
   /judge [n]      ask a model whether task n's answer (default: the latest with a plan) follows from its results
   /clean [days]   free disk space: list sandbox files (and with days, unrun tasks older than that), then ask
@@ -62,6 +64,16 @@ class ModelControl:
     set_effort: Callable[[str], str | None] | None = None
 
 
+@dataclass
+class SkillControl:
+    """The researcher's skills in this chat: `available()` reads skills/ again (name to description, or raises
+    SkillError for a broken file), and `pinned` are the names the next request gets whole. The chat clears
+    `pinned` after that request, so a skill the researcher wants again is pinned again."""
+
+    available: Callable[[], dict[str, str]]
+    pinned: list[str]
+
+
 def run_chat(
     new_session: Callable[[], ChatSession],
     run_turn: Callable[[ChatSession, str], Turn],
@@ -71,6 +83,7 @@ def run_chat(
     models: ModelControl | None = None,
     limits: Callable[[], tuple[float, int]] | None = None,
     judge: Callable[[Path], None] | None = None,
+    skills: SkillControl | None = None,
 ) -> int:
     """Run the conversation until the researcher leaves. Returns the exit status.
 
@@ -112,16 +125,22 @@ def run_chat(
                 write(_model_command(models, argument.strip()))
             elif command == "/effort":
                 write(_effort_command(models, argument.strip().lower()))
+            elif command == "/skills":
+                write(_skills_command(skills, argument.strip()))
             else:
                 write(f"! unknown command {command}; /help lists the commands")
             continue
         try:
             turn = run_turn(session, line)
         except KeyboardInterrupt:
+            if skills is not None:
+                skills.pinned.clear()  # a pinned skill applies to one request, stopped or not
             last = session.turns[-1] if session.turns else None
             where = f" Its report: {last.artifact_dir / 'report.md'}" if last else ""
             write(f"\n! Stopped the task; its containers were removed.{where}")
             continue
+        if skills is not None:
+            skills.pinned.clear()  # a pinned skill applies to one request; pin it again for the next
         if show_answers and turn.summary:
             write(f"\n{turn.summary.strip()}")
         for out in task_summary(turn.artifact_dir):
@@ -305,16 +324,62 @@ def _effort_command(models: ModelControl | None, level: str) -> str:
     return f"The following tasks use effort {level}. Earlier tasks keep the effort they ran with."
 
 
-def completions(text: str, models: ModelControl | None = None) -> list[tuple[str, str, int]]:
+def _skills_command(skills: SkillControl | None, argument: str) -> str:
+    if skills is None:
+        return "! this chat has no skills"
+    try:
+        available = skills.available()
+    except SkillError as e:
+        return f"! {e}"
+    words = argument.split()
+    if not words:
+        if not available:
+            return "No skills yet. Add one as skills/<name>/SKILL.md; skills/README.md says how."
+        listed = "\n".join(f"  {'*' if name in skills.pinned else ' '} {name}: {about}" for name, about in available.items())
+        return (f"Skills (* = will be used for your next request):\n{listed}\n"
+                "Type /skills <name> to use one for your next request; /skills off cancels that before you send. "
+                "Without it, the agent reads a skill by itself when your request matches its description.")  # fmt: skip
+    if words[0] == "off":
+        names = [skill_name(w) for w in words[1:]] or list(skills.pinned)
+        missing = [n for n in names if n not in skills.pinned]
+        if missing:
+            return f"! not pinned: {', '.join(missing)}"
+        skills.pinned[:] = [n for n in skills.pinned if n not in names]
+        return f"{', '.join(names) or 'Nothing'} will not be used for your next request."
+    names = [skill_name(w) for w in words]
+    unknown = [n for n in names if n not in available]
+    if unknown:
+        return f"! no skill named {', '.join(unknown)}; /skills lists them"
+    skills.pinned.extend(n for n in names if n not in skills.pinned)
+    again = " ".join(f"/skills {n}" for n in names)
+    return (f"{', '.join(names)} will be used for your next request. After that request it turns off; "
+            f"type {again} again to use it again.")  # fmt: skip
+
+
+def completions(
+    text: str, models: ModelControl | None = None, skills: SkillControl | None = None
+) -> list[tuple[str, str, int]]:
     """What the input box offers for `text`, the line typed so far: (completion, description, how many
     characters before the cursor it replaces). Only a line starting with "/" gets any, so answers to plan
-    reviews and the agent's questions never pop a menu. Commands come with their /help line; /model and
-    /effort also complete their argument."""
+    reviews and the agent's questions never pop a menu. Commands come with their /help line; /model,
+    /effort, and /skills also complete their argument."""
     if not text.startswith("/"):
         return []
     command, space, argument = text.partition(" ")
     if not space:
         return [(name, about, len(command)) for name, about in COMMANDS if name.startswith(command)]
+    if command == "/skills" and skills is not None:
+        word = argument.rpartition(" ")[2]
+        if argument.startswith("off "):
+            options = [(name, "pinned") for name in skills.pinned]
+        else:
+            try:
+                available = skills.available()
+            except SkillError:
+                return []
+            options = [(name, ("pinned · " if name in skills.pinned else "") + about) for name, about in available.items()]
+            options += [("off", "unpin a skill, or all of them")] if " " not in argument else []
+        return [(name, about, len(word)) for name, about in options if name.startswith(word)]
     if models is None or " " in argument:
         return []
     if command == "/model":
@@ -329,7 +394,10 @@ def completions(text: str, models: ModelControl | None = None) -> list[tuple[str
 
 
 def terminal_reader(
-    history_file: Path, status: Callable[[], str] | None = None, models: ModelControl | None = None
+    history_file: Path,
+    status: Callable[[], str] | None = None,
+    models: ModelControl | None = None,
+    skills: SkillControl | None = None,
 ) -> Read:
     """A prompt_toolkit line reader drawn as an input box: a rule above the prompt and below it a rule and a
     status line (`status`, for example the model). History with the arrow keys, Enter sends, Alt+Enter (Esc
@@ -371,7 +439,7 @@ def terminal_reader(
         print(splash(size.columns, size.lines, color="NO_COLOR" not in os.environ), end="", flush=True)
     class SlashCompleter(Completer):
         def get_completions(self, document, complete_event):  # type: ignore[no-untyped-def]
-            for text, about, back in completions(document.text_before_cursor, models):
+            for text, about, back in completions(document.text_before_cursor, models, skills):
                 yield Completion(text, start_position=-back, display_meta=about)
 
     def menu_rows() -> int:

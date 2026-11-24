@@ -41,6 +41,7 @@ class ToolContext:
     library: Library | None = None  # the papers this task has found; None when literature search is off
     previous_tasks: dict[str, Path] = field(default_factory=dict)  # earlier tasks of the chat session, read-only
     sees_images: bool = True  # False for a model whose API drops images, such as deepseek-v4-pro
+    skills: dict[str, Any] = field(default_factory=dict)  # the researcher's skills by name (tools/read_skill.Skill)
 
 
 @dataclass

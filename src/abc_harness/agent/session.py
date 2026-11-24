@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import json
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -76,6 +76,8 @@ class ChatSession:
         on_event: Callable[[dict[str, Any]], None] | None = None,
         on_start: Callable[[Path], None] | None = None,
         library_dir: Path | None = None,
+        skills_dir: Path | None = None,
+        pinned_skills: Sequence[str] = (),
     ) -> Turn:
         """Run one request as a new task. A KeyboardInterrupt is recorded as an interrupted turn and re-raised."""
         started: list[Path] = []
@@ -91,7 +93,8 @@ class ChatSession:
                 question, model, runner, ask, review, runs_root=self.runs_root, budget=budget(), redact=redact,
                 literature=literature, on_start=start, on_event=on_event,
                 preface=self.preface(), previous_tasks={t.task_id: t.artifact_dir for t in self.turns},
-                session_id=self.session_id, library_dir=library_dir,
+                session_id=self.session_id, library_dir=library_dir, skills_dir=skills_dir,
+                pinned_skills=pinned_skills,
             )  # fmt: skip
             turn = Turn(question, result.task_id, self._file(result.artifact_dir), result.status, result.stop_reason,
                         result.summary, model.name, effort)  # fmt: skip

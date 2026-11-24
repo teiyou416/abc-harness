@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import math
 import os
 import shutil
 import sys
@@ -23,7 +22,7 @@ Write = Callable[[str], None]
 PREVIEW_CHARS = 200
 SPINNER = "₿|"  # a coin turning: its face, then its edge
 SPINNER_COLOR = "\033[38;5;214m"  # bitcoin gold
-# The ₿ cut out of the coin in the chat's opening screen, before it is tilted and scaled.
+# The ₿ cut out of the coin in the chat's opening screen, before it is scaled.
 COIN_GLYPH = (
     ".....###.###......",
     ".....###.###......",
@@ -41,7 +40,7 @@ COIN_GLYPH = (
     ".....###.###......",
     ".....###.###......",
 )
-COIN_DIAMETER, COIN_TILT_DEGREES, COIN_GLYPH_SHARE = 34, 14, 0.56
+COIN_DIAMETER, COIN_GLYPH_SHARE = 34, 0.56
 SPLASH_BELOW = 6  # rows kept under the coin: the greeting lines and the input box with its status line
 # The tool argument that best says what a call is about, in this order.
 TARGET_KEYS = ("path", "pattern", "query", "command", "name", "simulator", "paper", "figure")
@@ -207,19 +206,18 @@ class Console:
         return None, []
 
 
-def coin(diameter: int = COIN_DIAMETER, tilt: float = COIN_TILT_DEGREES, samples: int = 4) -> list[str]:
-    """A gold coin with a ₿ tilted right cut out of it, as text. Each character cell holds two square pixels
+def coin(diameter: int = COIN_DIAMETER, samples: int = 4) -> list[str]:
+    """A gold coin with a ₿ cut out of it, as text. Each character cell holds two square pixels
     (half blocks), and each pixel is gold when most of its samples are, which smooths the edges."""
     glyph_h, glyph_w = len(COIN_GLYPH), len(COIN_GLYPH[0])
     scale = diameter * COIN_GLYPH_SHARE / glyph_h
-    cos, sin, r = math.cos(math.radians(tilt)), math.sin(math.radians(tilt)), diameter / 2
+    r = diameter / 2
 
     def gold(x: float, y: float) -> bool:
         cx, cy = x - r, y - r
         if cx * cx + cy * cy > r * r:
             return False
-        gx = (cx * cos + cy * sin) / scale + glyph_w / 2  # undo the tilt, then look the point up in the glyph
-        gy = (cy * cos - cx * sin) / scale + glyph_h / 2
+        gx, gy = cx / scale + glyph_w / 2, cy / scale + glyph_h / 2
         return not (0 <= gx < glyph_w and 0 <= gy < glyph_h and COIN_GLYPH[int(gy)][int(gx)] == "#")
 
     def pixel(x: int, y: int) -> bool:

@@ -48,7 +48,9 @@ TOOL_IMAGES = {
 }
 
 DEFAULT_LIBRARY_DIR = Path("papers")
-DEFAULT_SKILLS_DIR = Path("skills")  # the researcher's skills, one <name>/SKILL.md each  # the researcher's local papers, read on demand
+DEFAULT_SKILLS_DIR = Path("skills")
+# The researcher's defaults in .env, read but never written by the harness; --model and --effort override them.
+MODEL_SETTING, EFFORT_SETTING = "ABC_HARNESS_MODEL", "ABC_HARNESS_EFFORT"  # the researcher's skills, one <name>/SKILL.md each  # the researcher's local papers, read on demand
 
 
 def prompt_decision(
@@ -117,8 +119,8 @@ def build_parser() -> argparse.ArgumentParser:
     task_options(run)
 
     def agent_options(p: argparse.ArgumentParser) -> None:
-        p.add_argument("--model", default=DEFAULT_MODEL)
-        p.add_argument("--effort", default=DEFAULT_EFFORT, choices=EFFORTS)
+        p.add_argument("--model", help=f"default: {MODEL_SETTING} in .env, else {DEFAULT_MODEL}")
+        p.add_argument("--effort", choices=EFFORTS, help=f"default: {EFFORT_SETTING} in .env, else {DEFAULT_EFFORT}")
         p.add_argument("--llm-call-limit", type=int, default=DEFAULT_LLM_CALL_LIMIT, help="per task")
         p.add_argument("--env-file", type=Path, default=DEFAULT_ENV_FILE, help="file holding API keys")
         p.add_argument("--skills-dir", type=Path, default=DEFAULT_SKILLS_DIR, metavar="DIR",
@@ -290,6 +292,21 @@ def _tune(
     return 0
 
 
+def default_model(args: argparse.Namespace, secrets: Secrets) -> tuple[str, str]:
+    """The model and effort a command uses: --model and --effort if given, else the researcher's defaults in
+    .env (MODEL_SETTING, EFFORT_SETTING), else the harness's. Nothing writes these settings; /model in chat
+    changes the model for that chat only."""
+    name = args.model or (secrets.get(MODEL_SETTING) if secrets.has(MODEL_SETTING) else DEFAULT_MODEL)
+    effort = args.effort or (secrets.get(EFFORT_SETTING).lower() if secrets.has(EFFORT_SETTING) else DEFAULT_EFFORT)
+    if name not in MODELS:
+        where = "--model" if args.model else f"{MODEL_SETTING} in {args.env_file}"
+        raise ValueError(f"unknown model {name!r} ({where}); choose one of: {', '.join(MODELS)}")
+    if effort not in EFFORTS:
+        raise ValueError(f"unknown effort {effort!r} ({EFFORT_SETTING} in {args.env_file}); "
+                         f"choose one of: {', '.join(EFFORTS)}")  # fmt: skip
+    return name, effort
+
+
 def _key_lookup(secrets: Secrets) -> Callable[[str], str | None]:
     return lambda name: secrets.get(name) if secrets.has(name) else None
 
@@ -373,12 +390,13 @@ def main(argv: list[str] | None = None) -> int:
         from abc_harness.agent.loop import run_agent_task
         from abc_harness.literature import HttpFetcher, Literature
 
-        secrets = Secrets.load(args.env_file, names=(*API_KEY_NAMES, S2_KEY))
+        secrets = Secrets.load(args.env_file, names=(*API_KEY_NAMES, S2_KEY, MODEL_SETTING, EFFORT_SETTING))
 
         key = _key_lookup(secrets)
         try:
-            model = make_model(args.model, args.effort, key)
-        except ModelUnavailable as e:
+            name, effort = default_model(args, secrets)
+            model = make_model(name, effort, key)
+        except (ModelUnavailable, ValueError) as e:
             print(f"error: {e}", file=sys.stderr)
             return 2
         literature = Literature(HttpFetcher(), secrets.get(S2_KEY) if secrets.has(S2_KEY) else None)

@@ -339,20 +339,20 @@ Docker runner with Modal Sandboxes, so the task, the tools, and the agent do
 not change. Modal is the researchers' runner; Docker stays for the maintainer's
 local work and tests. Each researcher uses their own Modal account.
 
-- **Images are built from their recipe.** Modal builds each image from
-  `docker/<name>/Dockerfile` in the researcher's own account and caches it
-  there; nothing is published to a registry. What a plan pins in
-  `execution_image` is the recipe: the SHA-256 of the image's build context
-  (its Dockerfile and every file beside it), the same on every account and on
-  both runners. The Docker runner labels the images it builds with that hash
-  and refuses an image whose label differs. The manifest records the recipe
-  hash, the runner, and the image ID the runner actually used (a Modal image ID
-  or a Docker image ID), which is only meaningful on that account or machine.
-- **Pinned recipes, recorded results.** The simulator and plot recipes pin the
+- **Images are built from their Dockerfiles, not pinned.** Modal builds each
+  image from `docker/<name>/Dockerfile` in the researcher's own account when a
+  task first needs it and caches it there; nothing is published to a registry.
+  Plans no longer pin an execution image on either runner: a plan names its
+  simulator, and the runner uses the image built from that simulator's current
+  Dockerfile. The approval does not cover the environment; the record does.
+  The manifest records the runner, the image ID the runner used (a Modal image
+  ID or a Docker image ID, meaningful only on that account or machine), and
+  the image's versions file.
+- **Pinned dependencies, recorded versions.** The simulator and plot Dockerfiles pin the
   base image by digest, the simulator source by commit and SHA-256, and every
   Python package by version, transitive ones included, so a rebuild gives the
   same environment (the spike's SimBlock output was byte-identical across
-  machines). The PDF parser's recipe pins MinerU's release only: its other
+  machines). The PDF parser's Dockerfile pins MinerU's release only: its other
   packages, system libraries, and model weights are whatever the build
   resolves, because it reads papers and never touches results. Every image
   writes what it holds (`pip freeze`, the system packages, the simulator
@@ -363,9 +363,7 @@ local work and tests. Each researcher uses their own Modal account.
   registry (GHCR, pinned by digest) stays possible later for byte-identical
   images and long-term archiving; nothing here rules it out.
 - **Choosing.** `--runner docker|modal`, default from `ABC_HARNESS_RUNNER` in
-  `.env`, else `modal`. The manifest and report record the runner. The runner
-  is not part of the plan version: the recipe hash is what fixes the
-  environment.
+  `.env`, else `modal`. The manifest and report record the runner.
 - **One sandbox per container today.** Every simulation run, sandbox command,
   figure script, and PDF parse gets a new sandbox with `block_network=True`,
   the same CPU and memory as its Docker container, and a Modal-side timeout of

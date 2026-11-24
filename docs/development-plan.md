@@ -229,13 +229,13 @@ Tools and controls added while preparing M6, after real tasks showed they were n
 
 ## M5.4: Cloud runner (planned)
 
-**What the researcher can do.** Run every task without Docker: put their own Modal token in `.env`, and the same pinned recipes run in Modal Sandboxes, several simulation runs at once, under a cloud spend limit.
+**What the researcher can do.** Run every task without Docker: put their own Modal token in `.env`, and the same Dockerfiles run in Modal Sandboxes, several simulation runs at once, under a cloud spend limit.
 
-**Scope:** as described in [Cloud runner](architecture.md#cloud-runner-planned-m54) and [Execution environment](project-spec.md#execution-environment): plans pinned by recipe hash for both runners, every Python package of the simulator and plot recipes pinned, a versions file in every image and in the manifest, [image-versions.md](image-versions.md) with `abc-harness image versions`, `execution/modal_runner.py`, runner choice (Modal by default), parallel runs on Modal, tag-based cleanup, the cloud spend limit, and the month's estimate in `/status`.
+**Scope:** as described in [Cloud runner](architecture.md#cloud-runner-planned-m54) and [Execution environment](project-spec.md#execution-environment): plans no longer pinning an execution image on either runner, every Python package of the simulator and plot Dockerfiles pinned, a versions file in every image and in the manifest, [image-versions.md](image-versions.md) with `abc-harness image versions`, `execution/modal_runner.py`, runner choice (Modal by default), parallel runs on Modal, tag-based cleanup, the cloud spend limit, and the month's estimate in `/status`.
 
 **Order of work**
 
-1. Recipes: the recipe hash in plans and image labels, the remaining BlockSim packages pinned, `versions.txt` in every image and the manifest, and image-versions.md. Docker only, no Modal yet.
+1. Stop pinning images: drop `execution_image` from plans and the pinning before review, relax hard rule 3 in AGENTS.md so the approval no longer covers the execution image, delete the matching text in [Approval lifecycle](project-spec.md#approval-lifecycle) and its tests, and pin the remaining BlockSim packages, `versions.txt` in every image and the manifest, and image-versions.md. Docker only, no Modal yet.
 2. The Modal runner for simulation runs, with cleanup and the spend limit, sequential.
 3. Sandbox exec, figure scripts, and PDF parses on Modal.
 4. Parallel runs on Modal.
@@ -246,7 +246,7 @@ Tools and controls added while preparing M6, after real tasks showed they were n
 **Acceptance (planned)**
 
 - Offline tests: every container kind runs through the fake client with `block_network=True`, the planned CPU and memory, and the task tag; every exit path terminates the task's sandboxes; the spend limit stops a task and keeps partial results; parallel runs keep plan order; no key reaches a sandbox.
-- Offline: a plan names a recipe hash, a changed Dockerfile changes it, and the Docker runner refuses an image built from another recipe.
+- Offline: a plan has no `execution_image`, an old plan.json that has one still loads, and the manifest names the image used and its versions.
 - Live: the SimBlock and BlockSim examples give the same raw output on both runners, apart from SimBlock's wall-clock line.
 - The tuning tasks run on Modal, and their scores, runtime, and cost go into [tuning](test/tuning.md) next to the Docker baseline.
 

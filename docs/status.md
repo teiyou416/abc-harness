@@ -40,7 +40,8 @@ history.
   2026-11-23), three OpenAI models, and two Qwen models (Beijing region); the OpenAI and Qwen models pass the live tool-call
   test (2026-11-23) but have not yet run a full task, and `qwen3.8-flash` sometimes calls another tool instead of
   answering after the tool result, so it fails that test intermittently; `deepseek-flash`
-  is the default. [M5.1]
+  is the default, and `ABC_HARNESS_MODEL` and `ABC_HARNESS_EFFORT` in `.env`
+  set the researcher's own default for `ask` and `chat`. [M5.1]
 - The terminal shows a status line for the current action, each tool call,
   milestones, and errors above it, and ends with run statistics, including
   an estimated cost. [M5.1]
@@ -63,7 +64,7 @@ history.
   up score, calls, tool errors, runtime, tokens, and cost for
   [docs/test/tuning.md](test/tuning.md). Baseline 2026-11-24: mean score
   9.6, 3.2 tool errors and $0.49 per task.
-- `make check` runs ruff and 318 offline tests; `make test-docker` runs 11
+- `make check` runs ruff and 321 offline tests; `make test-docker` runs 11
   Docker tests and `make test-live` runs 18 tests against the model APIs and
   literature services.
 

@@ -102,7 +102,9 @@ class FakeRunner:
 
     def export(self, image: str, image_path: str, dest: Path) -> None:
         self.exports.append(image_path)
-        if image_path.endswith("REVISION"):
+        if image_path.endswith("versions.txt"):
+            dest.write_text(f"## python\nfake==1.0\n## source\n{self._tag(image)}\n", encoding="utf-8")
+        elif image_path.endswith("REVISION"):
             shutil.copyfile(_fixtures(self._tag(image)) / "REVISION", dest)
         else:
             shutil.copytree(_fixtures(self._tag(image)) / "source", dest)

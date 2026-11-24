@@ -64,7 +64,11 @@ history.
   up score, calls, tool errors, runtime, tokens, and cost for
   [docs/test/tuning.md](test/tuning.md). Baseline 2026-11-24: mean score
   9.6, 3.2 tool errors and $0.49 per task.
-- `make check` runs ruff and 321 offline tests; `make test-docker` runs 11
+- Plans no longer pin an execution image; each task records the image IDs it
+  ran and their versions files (`images/`), the BlockSim and plot images pin
+  every Python package, and `abc-harness image versions` writes
+  [image-versions.md](image-versions.md). [M5.4 step 1]
+- `make check` runs ruff and 324 offline tests; `make test-docker` runs 11
   Docker tests and `make test-live` runs 18 tests against the model APIs and
   literature services.
 

@@ -332,6 +332,14 @@ applies them.
   limits, the task label, and its own timeout.
 - Nothing is installed at runtime. A new dependency means a new image, which
   the next task uses and records in its manifest.
+- The BlockSim and plot images install every Python package, transitive ones
+  included, from `requirements.txt` beside their Dockerfile with `--no-deps`.
+  Every image writes what it holds (its Python and system packages and its
+  simulator commit, `abcplot` hash, or MinerU release and model snapshot) to
+  `/opt/abc-harness/versions.txt`. A task copies that file for each image it
+  runs to `images/<name>.txt` and records the image ID beside it in the
+  manifest's `images`; a simulator's image is read only once it runs.
+  [image-versions.md](image-versions.md) is the maintainer's verified build.
 
 ### Cloud runner (planned, M5.4)
 

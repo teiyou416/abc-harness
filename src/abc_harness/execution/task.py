@@ -47,6 +47,9 @@ from abc_harness.simulators.base import read_custom_metrics
 DecideFn = Callable[[Plan], tuple[str, str]]
 # A DecideFn may carry `decided_by` to name who decided (default: the researcher); the record keeps it.
 
+# Every image writes what it holds here at build time (docker/*/Dockerfile); tasks keep a copy (Task.record_image).
+VERSIONS_FILE = "/opt/abc-harness/versions.txt"
+
 # Task statuses (docs/project-spec.md "Run and task status").
 COMPLETED, PARTIAL, STOPPED, REJECTED, FAILED, NOT_EXECUTED = (
     "completed", "partial", "stopped_by_limit", "rejected", "failed", "not_executed",
@@ -133,6 +136,25 @@ class Task:
             self.images[simulator_name] = self.runner.image_info(get_simulator(simulator_name).image_tag)["image_id"]
         return self.images[simulator_name]
 
+    def record_image(self, name: str, image_id: str) -> None:
+        """Keep, once per task, the ID and the versions file of an image the task ran: a simulator (at its first
+        sandbox command or run, so never before approval), `plot`, or `pdf-parser` (at their first use). The versions file lists what the image holds (its Python and system packages and the
+        simulator commit or model snapshot), so a result can be traced to its environment without pinning
+        it. An image built before versions files existed gets no file, and the manifest says so."""
+        images = self.manifest.setdefault("images", {})
+        if name in images:
+            return
+        dest = self.artifact_dir / "images" / f"{name}.txt"
+        dest.parent.mkdir(exist_ok=True)
+        try:
+            self.runner.export(image_id, VERSIONS_FILE, dest)
+            versions = str(dest.relative_to(self.artifact_dir))
+        except Exception:  # noqa: BLE001 - a missing record must not stop the task
+            dest.unlink(missing_ok=True)
+            versions = None
+        images[name] = {"image_id": image_id, "versions": versions}
+        write_json(self.artifact_dir / "manifest.json", self.manifest)
+
     def approved_plan(self) -> Plan | None:
         """The plan version the researcher's latest decision approved, if that decision was an approval."""
         decisions = read_decisions(self.artifact_dir)
@@ -151,6 +173,7 @@ class Task:
         require_approval(self.artifact_dir, plan.version)
         assert plan.permitted_paths
         image = self.simulator_image(plan.simulator)
+        self.record_image(plan.simulator, image)
         edited = self.workspace.edited(plan.simulator, image)
         self.sandbox_calls += 1
         name = f"sandbox-{self.sandbox_calls}"
@@ -190,6 +213,7 @@ class Task:
             image_id = self.runner.image_info(PARSER_IMAGE)["image_id"]
         except RunnerError as e:
             raise PdfError(f"the PDF parser image {PARSER_IMAGE} is missing; run `abc-harness image build`") from e
+        self.record_image("pdf-parser", image_id)
         digest = hashlib.sha256(pdf.read_bytes()).hexdigest()
         cache = self.pdf_cache / image_id.removeprefix("sha256:")[:16] / digest
         rel_pdf = _relative(pdf, self.artifact_dir)
@@ -266,6 +290,7 @@ class Task:
         simulator = get_simulator(plan.simulator)
         image = self.simulator_image(plan.simulator)
         self.started_containers = True
+        self.record_image(plan.simulator, image)
         original = self.workspace.original(plan.simulator, image)
         edited = None
         if plan.permitted_paths:

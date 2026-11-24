@@ -227,6 +227,29 @@ Tools and controls added while preparing M6, after real tasks showed they were n
 - Judge evaluation (`make eval-judge`, `tests/test_judge_eval.py`, 2026-11-23): 26 gold cases in `tests/fixtures/judge/cases.json`, labelled good, bad, or grey; drafted by the agent, reviewed blind by a second agent (21 of 22 agreed; its one change, M1 to grey, was taken), and confirmed by the maintainer. A good case agrees at 6 or more and a bad one at 5 or less, the rubric's own bands; the first threshold, 7 and 4, was set before the rubric was compared and was changed after the first run, then checked with a second judge model. Agreement on the 24 scored cases: claude-sonnet-5-5 23 (the miss was a fixture that carried the original answer's evidence check, since fixed), deepseek-v4-pro 23 (it scored H3 6 while its reason named the fault). deepseek-v4-pro gave no verdict on the longest case: its thinking filled the 4,096-token output cap twice, so the cap is now 16,384 and a cut reply says so; it then scored that case in one call with 9,700 output tokens.
 - A real task (`20261121-233655-dc17ae`, judged on a copy): 6/10, faulting a comparison with a paper value the judge cannot see and a break-even claim made with five seeds, for about $0.018. The reason came back in English for a Chinese answer, against the rubric; not fixed yet.
 
+## M5.4: Cloud runner (planned)
+
+**What the researcher can do.** Run every task without Docker: put their own Modal token in `.env`, and the same Dockerfiles run in Modal Sandboxes, several simulation runs at once, under a cloud spend limit.
+
+**Scope:** as described in [Cloud runner](architecture.md#cloud-runner-planned-m54) and [Execution environment](project-spec.md#execution-environment): plans no longer pinning an execution image on either runner, every Python package of the simulator and plot Dockerfiles pinned, a versions file in every image and in the manifest, [image-versions.md](image-versions.md) with `abc-harness image versions`, `execution/modal_runner.py`, runner choice (Modal by default), parallel runs on Modal, tag-based cleanup, the cloud spend limit, and the month's estimate in `/status`.
+
+**Order of work**
+
+1. Stop pinning images: drop `execution_image` from plans and the pinning before review, relax hard rule 3 in AGENTS.md so the approval no longer covers the execution image, delete the matching text in [Approval lifecycle](project-spec.md#approval-lifecycle) and its tests, and pin the remaining BlockSim packages, `versions.txt` in every image and the manifest, and image-versions.md. Docker only, no Modal yet.
+2. The Modal runner for simulation runs, with cleanup and the spend limit, sequential.
+3. Sandbox exec, figure scripts, and PDF parses on Modal.
+4. Parallel runs on Modal.
+5. Rerun the tuning tasks on Modal and compare with the Docker baseline.
+
+**Real components:** Modal, GHCR, the simulators. **Test doubles:** a fake Modal client that records sandboxes, inputs, tags, and terminations, and can fail or hang.
+
+**Acceptance (planned)**
+
+- Offline tests: every container kind runs through the fake client with `block_network=True`, the planned CPU and memory, and the task tag; every exit path terminates the task's sandboxes; the spend limit stops a task and keeps partial results; parallel runs keep plan order; no key reaches a sandbox.
+- Offline: a plan has no `execution_image`, an old plan.json that has one still loads, and the manifest names the image used and its versions.
+- Live: the SimBlock and BlockSim examples give the same raw output on both runners, apart from SimBlock's wall-clock line.
+- The tuning tasks run on Modal, and their scores, runtime, and cost go into [tuning](test/tuning.md) next to the Docker baseline.
+
 ## M6: MVP demonstration
 
 **What the researcher can do.** Compare honest mining and selfish mining across mining-power shares and inspect the measured reward share.

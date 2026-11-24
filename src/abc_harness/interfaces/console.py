@@ -43,6 +43,7 @@ COIN_GLYPH = (
 COIN_DIAMETER, COIN_GLYPH_SHARE = 34, 0.56
 COIN_SIZES = (34, 32, 30, 28, 26, 24)  # diameters to try, largest first; smaller ones no longer read as ₿
 SPLASH_CREDIT = "From Shudo Lab@KyotoU"  # centred under the coin
+SPLASH_GAP = 1  # blank rows between the credit and the greeting
 SPLASH_BELOW = 6  # rows kept under the coin: the greeting lines and the input box with its status line
 # The tool argument that best says what a call is about, in this order.
 TARGET_KEYS = ("path", "pattern", "query", "command", "name", "simulator", "paper", "figure")
@@ -232,14 +233,14 @@ def coin(diameter: int = COIN_DIAMETER, samples: int = 4) -> list[str]:
 
 
 def splash(columns: int, lines: int, color: bool = True) -> str:
-    """One screen for the chat to open on: the largest coin that fits, with the credit under it, centred, then
-    blank lines down to the last row. A terminal too small for the smallest coin gets the credit alone."""
-    size = next((d for d in COIN_SIZES if columns >= d + 4 and lines >= d // 2 + 2 + SPLASH_BELOW), 0)
+    """One screen for the chat to open on: the largest coin that fits, with the credit under it, centred across
+    and placed just above the greeting and the input box, then blank lines down to the last row. A terminal too small for the smallest coin gets the credit alone."""
+    size = next((d for d in COIN_SIZES if columns >= d + 4 and lines >= d // 2 + 2 + SPLASH_BELOW + SPLASH_GAP), 0)
     credit = " " * ((columns - len(SPLASH_CREDIT)) // 2) + SPLASH_CREDIT
     art = [" " * ((columns - size) // 2) + row if row else "" for row in coin(size)] + ["", credit] if size else [credit]
-    if columns < len(SPLASH_CREDIT) or lines < len(art) + SPLASH_BELOW:
+    if columns < len(SPLASH_CREDIT) or lines < len(art) + SPLASH_BELOW + SPLASH_GAP:
         return "\n" * (lines - 1)
-    top = (lines - len(art) - SPLASH_BELOW) // 2
+    top = lines - len(art) - SPLASH_BELOW - SPLASH_GAP  # just above the greeting and the input box
     body = [f"{SPINNER_COLOR}{row}\033[0m" if color and row else row for row in art]
     return "\n" * top + "\n".join(body) + "\n" * (lines - top - len(art))
 

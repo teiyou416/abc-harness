@@ -3,7 +3,7 @@
 Each sandbox is a temporary folder standing in for the sandbox's filesystem. It understands the commands the
 runner sends: `mkdir -p`, `tar -x -C <dir>` with the archive on stdin, `tar -c -C <dir> <names>`, and
 `sh -c <command>`. The last one does not run the command: `on_command(command, workdir, image)` decides what
-happens and returns an exit code. By default it writes the fixture output a FakeRunner run would, so a whole
+happens and returns an exit code, or an exit code and the output. By default it writes the fixture output a FakeRunner run would, so a whole
 task can run through ModalRunner. Every sandbox records how it was created and whether it was terminated.
 """
 
@@ -58,7 +58,8 @@ class FakeSandbox:
                     tar.add(base / name, arcname=name)
             return 0, buffer.getvalue()
         if args[:2] == ["sh", "-c"]:
-            return self.on_command(args[2], self._path(workdir or "/"), self.image), b""
+            result = self.on_command(args[2], self._path(workdir or "/"), self.image)
+            return result if isinstance(result, tuple) else (result, b"")
         raise AssertionError(f"unexpected command {args}")
 
     def terminate(self) -> None:

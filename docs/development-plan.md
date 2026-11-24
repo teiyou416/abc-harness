@@ -231,7 +231,7 @@ Tools and controls added while preparing M6, after real tasks showed they were n
 
 **What the researcher can do.** Run every task without Docker: put their own Modal token in `.env`, and the same Dockerfiles run in Modal Sandboxes, several simulation runs at once, under a cloud spend limit.
 
-**Scope:** as described in [Cloud runner](architecture.md#cloud-runner-m54-in-progress) and [Execution environment](project-spec.md#execution-environment): plans no longer pinning an execution image on either runner, every Python package of the simulator and plot Dockerfiles pinned, a versions file in every image and in the manifest, [image-versions.md](image-versions.md) with `abc-harness image versions`, `execution/modal_runner.py`, runner choice (Modal by default), parallel runs on Modal, tag-based cleanup, the cloud spend limit, and the month's estimate in `/status`.
+**Scope:** as described in [Cloud runner](architecture.md#cloud-runner-m54) and [Execution environment](project-spec.md#execution-environment): plans no longer pinning an execution image on either runner, every Python package of the simulator and plot Dockerfiles pinned, a versions file in every image and in the manifest, [image-versions.md](image-versions.md) with `abc-harness image versions`, `execution/modal_runner.py`, runner choice (Modal by default), parallel runs on Modal, tag-based cleanup, the cloud spend limit, and the month's estimate in `/status`.
 
 **Order of work**
 

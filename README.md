@@ -2,7 +2,7 @@
 
 ABC Harness is a local CLI that turns a researcher's question into a
 reproducible blockchain simulation. The researcher reviews an experiment plan
-and approves it. The harness then runs the simulator in a Docker container and
+and approves it. The harness then runs the simulator in a sandbox (Modal, or local Docker) and
 writes a report linked to the raw output.
 
 An agent drafts the plan from a research question, reads papers to justify
@@ -14,9 +14,15 @@ hand-written plan runs too.
 
 - macOS on Apple silicon (other platforms are untested)
 - [uv](https://docs.astral.sh/uv/)
-- Docker Desktop or another Docker-compatible runtime, running, with enough
-  memory to parse a PDF beside a simulation run (see [Limits](docs/project-spec.md#limits))
-- Network access for the first `uv sync` and the image build
+- A [Modal](https://modal.com) account of your own, with a token in `.env`
+  (`MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET`; Modal, Settings, API Tokens). Every
+  simulation, sandbox command, figure, and PDF parse runs in Modal Sandboxes,
+  built from this repository's Dockerfiles in your account; each task's
+  estimated cloud spend is capped ([Limits](docs/project-spec.md#limits)).
+- Or, to run locally with `ABC_HARNESS_RUNNER=docker`: Docker Desktop or
+  another Docker-compatible runtime, with enough memory to parse a PDF beside a
+  simulation run, and the images built with `abc-harness image build`.
+- Network access for the first `uv sync`
 
 ## Run the SimBlock example
 

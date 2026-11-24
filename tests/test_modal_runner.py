@@ -97,9 +97,57 @@ def test_an_unreachable_modal_is_a_runner_error(tmp_path):
         runner(FakeModal(fail_create=True)).run(SIMBLOCK, "t", "r", tmp_path / "run", "x", 5)
 
 
-def test_the_parts_not_on_modal_yet_say_so():
-    with pytest.raises(RunnerError, match="ABC_HARNESS_RUNNER=docker"):
-        runner().sandbox()
+def test_sandbox_exec_runs_as_nobody_and_brings_back_scratch_only(tmp_path):
+    def build(command, workdir, image):
+        root = workdir.parents[1]
+        (workdir / "built.class").write_text("ok")
+        (workdir / "old.txt").unlink()
+        (root / "work" / "src" / "code.py").write_text("changed")  # dropped: the source never comes back
+        return 0, b"compiled\n"
+
+    api = FakeModal(on_command=build)
+    source, scratch = tmp_path / "src", tmp_path / "scratch"
+    source.mkdir(), scratch.mkdir()
+    (source / "code.py").write_text("original")
+    (scratch / "old.txt").write_text("stale")
+    outcome = runner(api).sandbox(SIMBLOCK, "t", "sandbox-1", source, scratch, "javac x", 60)
+    assert (outcome.exit_code, outcome.output) == (0, "compiled\n")
+    assert sorted(p.name for p in scratch.iterdir()) == ["built.class"]
+    assert (source / "code.py").read_text() == "original"
+    command = next(c for c in api.sandboxes[0].commands if c[:2] == ["sh", "-c"])[2]
+    assert "chown -R 65534:65534 /work/scratch" in command and "setpriv --reuid=65534" in command
+    assert command.endswith(" 2>&1") and api.sandboxes[0].terminated
+
+
+def test_a_figure_script_gets_its_data_and_script_and_returns_out(tmp_path):
+    def draw(command, workdir, image):
+        root = workdir.parents[0]
+        assert (root / "data" / "results.json").exists() and (root / "work" / "figure.py").exists()
+        (workdir / "figure.png").write_bytes(b"png")
+        return 0
+
+    api = FakeModal(on_command=draw)
+    (tmp_path / "results.json").write_text("[]")
+    (tmp_path / "s.py").write_text("print(1)")
+    out = tmp_path / "out"
+    runner(api).plot(SIMBLOCK, "t", "fig-1", [tmp_path / "results.json"], tmp_path / "s.py", out, 120)
+    assert (out / "figure.png").read_bytes() == b"png"
+    command = next(c for c in api.sandboxes[0].commands if c[:2] == ["sh", "-c"])[2]
+    assert "python /work/figure.py" in command and "setpriv" in command
+
+
+def test_a_pdf_parse_gets_more_cpu_and_returns_its_output(tmp_path):
+    def parse(command, workdir, image):
+        root = workdir
+        assert (root / "in" / "paper.pdf").read_bytes() == b"%PDF"
+        (root / "out" / "structured_content.json").write_text("{}")
+        return 0, b"mineru 4.2.3\n"
+
+    api = FakeModal(on_command=parse)
+    (tmp_path / "p.pdf").write_bytes(b"%PDF")
+    outcome = runner(api).convert_pdf(SIMBLOCK, "t", "pdf-1", tmp_path / "p.pdf", tmp_path / "out", 900)
+    assert outcome.output == "mineru 4.2.3\n" and (tmp_path / "out" / "structured_content.json").exists()
+    assert (api.sandboxes[0].cpu, api.sandboxes[0].memory_mb) == (6.0, 6144)
 
 
 def test_a_whole_task_runs_through_the_modal_runner(write_plan, tmp_path):
@@ -154,11 +202,12 @@ def _runner_for(tmp_path, env, argv, monkeypatch):
     return cli.make_runner(args)
 
 
-def test_the_runner_comes_from_the_flag_then_env_then_docker(tmp_path, monkeypatch):
+def test_the_runner_comes_from_the_flag_then_env_then_modal(tmp_path, monkeypatch):
     from abc_harness.execution.runner import DockerRunner
 
     tokens = "MODAL_TOKEN_ID=ak-1\nMODAL_TOKEN_SECRET=as-2\n"
-    assert isinstance(_runner_for(tmp_path, "", ["run", "p.toml"], monkeypatch), DockerRunner)
+    assert isinstance(_runner_for(tmp_path, tokens, ["run", "p.toml"], monkeypatch), ModalRunner)
+    assert isinstance(_runner_for(tmp_path, "ABC_HARNESS_RUNNER=docker\n", ["run", "p.toml"], monkeypatch), DockerRunner)
     modal = _runner_for(tmp_path, "ABC_HARNESS_RUNNER=Modal\n" + tokens, ["run", "p.toml"], monkeypatch)
     assert isinstance(modal, ModalRunner) and SIMBLOCK in modal.images
     assert any("plot" in tag for tag in modal.images) and any("pdf" in tag for tag in modal.images)
@@ -169,6 +218,6 @@ def test_the_runner_comes_from_the_flag_then_env_then_docker(tmp_path, monkeypat
 
 def test_a_runner_choice_that_cannot_work_says_what_to_fix(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="needs MODAL_TOKEN_ID and MODAL_TOKEN_SECRET"):
-        _runner_for(tmp_path, "ABC_HARNESS_RUNNER=modal\n", ["run", "p.toml"], monkeypatch)
+        _runner_for(tmp_path, "", ["run", "p.toml"], monkeypatch)
     with pytest.raises(ValueError, match="unknown runner 'k8s'"):
         _runner_for(tmp_path, "ABC_HARNESS_RUNNER=k8s\n", ["run", "p.toml"], monkeypatch)

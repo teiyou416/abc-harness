@@ -91,3 +91,45 @@ def test_the_month_sums_only_this_months_tasks(tmp_path):
     reply.mkdir(parents=True)
     (reply / "manifest.json").write_text(json.dumps({"created_at": "2026-11-21T10:00:00+09:00", "cloud_usd": 0.1}))
     assert cloud_usd_this_month(tmp_path, datetime(2026, 11, 25)) == pytest.approx(0.85)
+
+
+class ParallelRunner(SpendingRunner):
+    """Runs take a moment, so several overlap; records the most that ran at once."""
+
+    def __init__(self, workers: int, **kwargs) -> None:
+        super().__init__(**kwargs)
+        self.parallel_runs = workers
+        self.active = 0
+        self.most = 0
+        self._count = __import__("threading").Lock()
+
+    def run(self, *args, **kwargs):
+        import time
+
+        with self._count:
+            self.active += 1
+            self.most = max(self.most, self.active)
+        try:
+            time.sleep(0.05)
+            return super().run(*args, **kwargs)
+        finally:
+            with self._count:
+                self.active -= 1
+
+
+def test_parallel_runs_overlap_and_keep_the_plans_order(write_plan, tmp_path):
+    runner = ParallelRunner(workers=4, usd_per_run=0.0)
+    result = run_task(write_plan(), runner, approve, runs_root=tmp_path / "runs")
+    assert result.status == "completed"
+    assert runner.most > 1
+    assert [r.run_id for r in result.runs] == ["base__seed-1", "base__seed-2", "fast__seed-1", "fast__seed-2"]
+    results = json.loads((result.artifact_dir / "results.json").read_text())
+    assert [r["run_id"] for r in results] == [r.run_id for r in result.runs]
+
+
+def test_a_limit_during_parallel_runs_stops_the_rest_and_ends_the_sandboxes(write_plan, tmp_path):
+    runner = ParallelRunner(workers=2, usd_per_run=0.3)
+    result = run_task(write_plan(), runner, approve, runs_root=tmp_path / "runs", budget=Budget(cloud_limit_usd=0.5))
+    assert result.status == "stopped_by_limit" and "cloud_spend" in result.stop_reason
+    assert len(runner.runs) < 4
+    assert result.task_id in runner.cleanups

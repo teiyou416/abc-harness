@@ -27,7 +27,20 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
-from abc_harness.execution.runner import CONTAINER_WORKDIR, RunnerError, RunOutcome
+from abc_harness.execution.runner import (
+    CONTAINER_WORKDIR,
+    MAX_SANDBOX_OUTPUT,
+    PDF_COMMAND,
+    PDF_INPUT,
+    PDF_OUTPUT,
+    PLOT_DATA,
+    PLOT_OUTPUT,
+    PLOT_SCRIPT,
+    SANDBOX_SCRATCH,
+    SANDBOX_SOURCE,
+    RunnerError,
+    RunOutcome,
+)
 
 TASK_TAG = "abc-harness-task"
 APP_NAME = "abc-harness"
@@ -41,6 +54,17 @@ IDLE_ENTRYPOINT = ("sh", "-c", "trap 'exit 0' TERM; while :; do sleep 1; done")
 # Taken from third-party summaries on 2026-11-24; Modal's usage page is the bill. Used only to estimate spend.
 USD_PER_CORE_SECOND = 0.0000394
 USD_PER_GIB_SECOND = 0.0000067
+
+
+NOBODY = 65534
+# Docker mounts inputs read-only. A sandbox has no such mount, and root ignores file modes, so commands that must not
+# change their inputs run as `nobody`, with only their output folder theirs to write.
+PARALLEL_RUNS = 8  # simulation runs of one plan at once
+
+
+def _as_nobody(command: str, writable: str) -> str:
+    return (f"chown -R {NOBODY}:{NOBODY} {writable} && "
+            f"setpriv --reuid={NOBODY} --regid={NOBODY} --clear-groups env HOME=/tmp sh -c {shlex.quote(command)}")
 
 
 def estimated_usd(seconds: float, cpu: float, memory_mb: int) -> float:
@@ -77,6 +101,7 @@ class ModalRunner:
     pdf_cpus: float = 6.0
     pdf_memory_mb: int = 6144
     name: str = "modal"
+    parallel_runs: int = PARALLEL_RUNS
 
     def __post_init__(self) -> None:
         self._built: dict[str, str] = {}
@@ -123,14 +148,57 @@ class ModalRunner:
         timed_out = code == TIMEOUT_EXIT
         return RunOutcome(None if timed_out else code, timed_out, time.monotonic() - started)
 
-    def sandbox(self, *args: Any, **kwargs: Any) -> RunOutcome:
-        raise RunnerError("sandbox commands do not run on Modal yet; set ABC_HARNESS_RUNNER=docker")
+    def sandbox(
+        self, image: str, task_id: str, name: str, source_dir: Path, scratch_dir: Path, command: str,
+        timeout_seconds: float,
+    ) -> RunOutcome:
+        """Sandbox exec: the edited source at /work/src that the command cannot change, scratch writable."""
+        uploads = {SANDBOX_SOURCE: _tar(source_dir), SANDBOX_SCRATCH: _tar(scratch_dir)}
+        outcome, data = self._capture(image, task_id, self.cpus, self.memory_mb, timeout_seconds, uploads,
+                                      _as_nobody(command, SANDBOX_SCRATCH), SANDBOX_SCRATCH, SANDBOX_SCRATCH)  # fmt: skip
+        _replace_with(scratch_dir, data)
+        return outcome
 
-    def convert_pdf(self, *args: Any, **kwargs: Any) -> RunOutcome:
-        raise RunnerError("PDF parsing does not run on Modal yet; set ABC_HARNESS_RUNNER=docker")
+    def convert_pdf(self, image: str, task_id: str, name: str, pdf: Path, out_dir: Path,
+                    timeout_seconds: float) -> RunOutcome:  # fmt: skip
+        """Parse one PDF with the parser image; its output folder comes back to `out_dir`."""
+        parent = PDF_INPUT.rsplit("/", 1)[0]
+        uploads = {parent: _tar_files({PDF_INPUT.rsplit("/", 1)[1]: pdf}), PDF_OUTPUT: b""}
+        outcome, data = self._capture(image, task_id, self.pdf_cpus, self.pdf_memory_mb, timeout_seconds, uploads,
+                                      PDF_COMMAND, None, PDF_OUTPUT)  # fmt: skip
+        out_dir.mkdir(parents=True, exist_ok=True)
+        _untar(data, out_dir)
+        return outcome
 
-    def plot(self, *args: Any, **kwargs: Any) -> RunOutcome:
-        raise RunnerError("figure scripts do not run on Modal yet; set ABC_HARNESS_RUNNER=docker")
+    def plot(self, image: str, task_id: str, name: str, data: list[Path], script: Path, out_dir: Path,
+             timeout_seconds: float) -> RunOutcome:  # fmt: skip
+        """Run one figure script as `nobody`: the data and the script readable, only /out writable."""
+        parent, script_name = PLOT_SCRIPT.rsplit("/", 1)
+        uploads = {PLOT_DATA: _tar_files({p.name: p for p in data}), parent: _tar_files({script_name: script}),
+                   PLOT_OUTPUT: b""}  # fmt: skip
+        outcome, out = self._capture(image, task_id, self.cpus, self.memory_mb, timeout_seconds, uploads,
+                                     _as_nobody(f"python {PLOT_SCRIPT}", PLOT_OUTPUT), PLOT_OUTPUT, PLOT_OUTPUT)  # fmt: skip
+        out_dir.mkdir(parents=True, exist_ok=True)
+        _untar(out, out_dir)
+        return outcome
+
+    def _capture(self, image: str, task_id: str, cpu: float, memory_mb: int, timeout_seconds: float,
+                 uploads: Mapping[str, bytes], command: str, workdir: str | None,
+                 download: str) -> tuple[RunOutcome, bytes]:  # fmt: skip
+        """Upload each folder's tar, run the command with stdout and stderr together, and download one folder."""
+        started = time.monotonic()
+        with self._sandbox(image, task_id, cpu, memory_mb, timeout_seconds) as sandbox:
+            for folder, archive in uploads.items():
+                sandbox.exec(["mkdir", "-p", folder])
+                if archive:
+                    code, _ = sandbox.exec(["tar", "-x", "-C", folder], stdin=archive)
+                    if code != 0:
+                        raise RunnerError(f"could not upload {folder} to the sandbox")
+            code, output = sandbox.exec(["sh", "-c", _limited(command, timeout_seconds) + " 2>&1"], workdir=workdir)
+            _, data = sandbox.exec(["tar", "-c", "-C", download, "."])
+        text = output.decode(errors="replace")[-MAX_SANDBOX_OUTPUT:]
+        timed_out = code == TIMEOUT_EXIT
+        return RunOutcome(None if timed_out else code, timed_out, time.monotonic() - started, text), data
 
     def cleanup(self, task_id: str) -> None:
         """End every sandbox of the task. Raises RunnerError if that cannot be confirmed."""
@@ -175,6 +243,22 @@ def _tar(folder: Path) -> bytes:
         for path in sorted(folder.iterdir()):
             tar.add(path, arcname=path.name)
     return buffer.getvalue()
+
+
+def _tar_files(files: Mapping[str, Path]) -> bytes:
+    """A tar of the given files or folders, each under its name."""
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w") as tar:
+        for name, path in files.items():
+            tar.add(path, arcname=name)
+    return buffer.getvalue()
+
+
+def _replace_with(folder: Path, data: bytes) -> None:
+    """Make `folder` hold exactly the tar's contents, as a writable mount would after the command."""
+    for child in folder.iterdir():
+        shutil.rmtree(child) if child.is_dir() and not child.is_symlink() else child.unlink()
+    _untar(data, folder)
 
 
 def _untar(data: bytes, dest: Path) -> None:

@@ -78,7 +78,10 @@ history.
   a whole task 16 s and 36 s against about 1 s. Sandbox commands, figures, and
   PDF parses still need Docker; Docker stays the default until they run on
   Modal. [M5.4 step 2]
-- `make check` runs ruff and 338 offline tests; `make test-docker` runs 11
+- On the Modal runner each task has a third limit, estimated cloud spend ($2
+  by default, `--cloud-limit-usd`); the report, run statistics, and `/status`
+  (this month) show the estimate. [M5.4 step 3]
+- `make check` runs ruff and 344 offline tests; `make test-docker` runs 11
   Docker tests, `make test-modal` runs 5 tests in real Modal Sandboxes, and
   `make test-live` runs 18 tests against the model APIs and literature
   services.

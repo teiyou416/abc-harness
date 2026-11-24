@@ -66,6 +66,7 @@ def draw(task: Task, name: str, script: str, caption: str) -> DrawnFigure:
     except RunnerError as e:
         raise FigureError(f"the plot image {PLOT_IMAGE} is missing; run `abc-harness image build`") from e
     task.record_image("plot", image_id)
+    task.check_cloud()
     task.write_results()
     root = task.artifact_dir
     folder = root / FIGURES_DIR

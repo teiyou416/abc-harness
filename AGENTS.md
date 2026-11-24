@@ -51,11 +51,12 @@ as defined there, and add a term there before using a new one.
    put builds and tests in `scratch/`. The harness itself may save a paper the
    agent read to the local library through `save_paper`; the agent never
    writes there.
-   Enforce two limits per task, with the values in
+   Enforce three limits per task, with the values in
    [Limits](docs/project-spec.md#limits): active runtime, excluding time
    spent waiting for the researcher or parsing PDFs (the PDF parser has its
-   own timeout), and LLM calls. At either limit, stop active work, remove the
-   task's containers, and preserve partial results.
+   own timeout); LLM calls; and, on the Modal runner, estimated cloud spend.
+   At any limit, stop active work, remove the task's containers or sandboxes,
+   and preserve partial results.
 5. **Keep credentials private.** Every API key lives in `.env` (gitignored;
    `.env.example` lists the names). Pass each key only to the client that needs
    it, never through `os.environ`. Keep keys out of containers, traces,

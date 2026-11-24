@@ -98,6 +98,8 @@ class Task:
     ) -> None:
         self.runner = runner
         self.images: dict[str, str] = {}  # simulator name -> the image ID this task uses (simulator_image)
+        # A runner shared by the tasks of a chat counts its spend from its start; this task pays from here on.
+        self._cloud_seen = getattr(runner, "spent_usd", 0.0)
         # Parsed PDFs, keyed by parser image and PDF content, shared by all tasks under runs_root.
         self.pdf_cache = pdf_cache or runs_root / ".cache" / "pdf"
         self.pdf_parses: list[dict[str, Any]] = []
@@ -136,6 +138,23 @@ class Task:
         if simulator_name not in self.images:
             self.images[simulator_name] = self.runner.image_info(get_simulator(simulator_name).image_tag)["image_id"]
         return self.images[simulator_name]
+
+    def check_cloud(self) -> None:
+        """Charge what the runner spent on sandboxes since the last check, then stop at the cloud spend limit.
+        Only a cloud runner spends; with Docker this does nothing."""
+        if self._charge_cloud():
+            self.budget.check_cloud()
+
+    def _charge_cloud(self) -> bool:
+        """Add the runner's spend since the last charge to the budget. False for a runner that never spends."""
+        spent = getattr(self.runner, "spent_usd", None)
+        if spent is None:
+            return False
+        delta, self._cloud_seen = spent - self._cloud_seen, spent
+        if delta > 0:
+            self.budget.cloud_usd += delta
+            self.trace.event("cloud_cost", usd=round(delta, 6), total_usd=round(self.budget.cloud_usd, 6))
+        return True
 
     def record_image(self, name: str, image_id: str) -> None:
         """Keep, once per task, the ID and the versions file of an image the task ran: a simulator (at its first
@@ -178,6 +197,7 @@ class Task:
         edited = self.workspace.edited(plan.simulator, image)
         self.sandbox_calls += 1
         name = f"sandbox-{self.sandbox_calls}"
+        self.check_cloud()
         timeout = min(timeout_seconds, self.budget.remaining_seconds)
         self.started_containers = True
         self.trace.event("sandbox_started", call=self.sandbox_calls, command=command, timeout_seconds=timeout)
@@ -193,6 +213,7 @@ class Task:
                          log=str(log), output_tail=outcome.output[-2000:])  # fmt: skip
         if outcome.timed_out and timeout < timeout_seconds:
             raise LimitReached("time", f"active runtime ran out during sandbox command {self.sandbox_calls}")
+        self.check_cloud()
         return outcome, str(log)
 
     def cached_pdf_output(self, pdf: Path) -> Path | None:
@@ -237,8 +258,10 @@ class Task:
         self.started_containers = True
         self.trace.event("pdf_parse_started", pdf=rel_pdf, sha256=digest, image_id=image_id,
                          timeout_seconds=PARSE_TIMEOUT_SECONDS)  # fmt: skip
+        self.check_cloud()
         with self.budget.parsing_pdf():
             outcome = self.runner.convert_pdf(image_id, self.task_id, name, pdf, out_dir, PARSE_TIMEOUT_SECONDS)
+        self.check_cloud()
         (out_dir / "parser.log").write_text(outcome.output, encoding="utf-8")
         log = _relative(out_dir / "parser.log", self.artifact_dir)
         error = None
@@ -321,6 +344,7 @@ class Task:
                     return FAILED, failure
             for spec, record in zip(plan.runs(), self.records, strict=True):
                 self.budget.check_time()
+                self.check_cloud()
                 require_approval(self.artifact_dir, plan.version)
                 base = edited if spec.edited and edited is not None else original
                 self._run_one(spec, record, plan, simulator, base)
@@ -408,6 +432,7 @@ class Task:
 
         if outcome.timed_out and limited_by_budget:
             raise LimitReached("time", f"active runtime ran out during {spec.run_id}")
+        self.check_cloud()
 
     def _cleanup(self) -> None:
         """Remove the task's containers. A failure is recorded, never raised, so the results still get written."""
@@ -425,6 +450,7 @@ class Task:
     def close(self, status: str, stop_reason: str) -> TaskResult:
         if self.started_containers:
             self._cleanup()
+        self._charge_cloud()  # the last sandboxes, so the manifest's estimate is complete
         self.manifest.update(
             status=status,
             stop_reason=stop_reason,
@@ -432,7 +458,9 @@ class Task:
             waiting_seconds=round(self.budget.waiting_seconds, 3),
             pdf_parse_seconds=round(self.budget.parsing_seconds, 3),
             pdf_parses=self.pdf_parses,
-            limits={"time_limit_seconds": self.budget.time_limit_seconds, "llm_call_limit": self.budget.llm_call_limit},
+            limits={"time_limit_seconds": self.budget.time_limit_seconds, "llm_call_limit": self.budget.llm_call_limit,
+                    "cloud_limit_usd": self.budget.cloud_limit_usd},
+            cloud_usd=round(self.budget.cloud_usd, 4),
             llm_calls=self.budget.llm_calls,
             plan_versions=list(self.plans),
         )

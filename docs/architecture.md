@@ -387,10 +387,12 @@ local work and tests. Each researcher uses their own Modal account.
   lists the tagged sandboxes and terminates them, on every path that removes
   Docker containers today: the end of a task, a limit, an error, and Ctrl-C.
   The Modal-side timeout ends a sandbox even if the harness itself dies.
-- **Cloud spend.** The harness estimates each sandbox's cost from its lifetime,
-  CPU, and memory at list prices, records it in the trace, and stops the task
-  like any other limit when the task's estimate reaches the
-  [cloud spend limit](project-spec.md#limits). `/status` shows the month's
-  estimate. Modal's own workspace budget is the researcher's backstop.
+- **Cloud spend.** The Modal runner adds each sandbox's lifetime times its CPU
+  and memory at list prices to `spent_usd`. Before and after every sandbox the
+  task charges the new spend to its budget (`Task.check_cloud`, a
+  `cloud_cost` trace event) and stops like any other limit when the estimate
+  reaches the [cloud spend limit](project-spec.md#limits). The manifest keeps
+  `cloud_usd`; the report and run statistics show it, and `/status` sums this
+  month's tasks. Modal's own workspace budget is the researcher's backstop.
 - **Credentials.** `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET` live in `.env` and
   go only to the Modal client. No key enters a sandbox.

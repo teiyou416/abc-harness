@@ -24,6 +24,7 @@ from abc_harness.execution.results import results_root, write_index
 from abc_harness.interfaces.console import (
     CURRENCY_SIGNS,
     Write,
+    cloud_usd_this_month,
     cost_line,
     estimated_cost,
     judgment_lines,
@@ -167,6 +168,10 @@ def _status(
         seconds, calls = limits()
         lines.append(f"Limits per task: {seconds:g} s of active runtime, {calls} LLM calls")
     lines.append(f"Disk: {session.runs_root} uses {human_size(dir_size(session.runs_root))}; /clean frees space")
+    month = cloud_usd_this_month(session.runs_root)
+    if month:
+        lines.append(f"Cloud this month: an estimated ${month:.2f} on Modal sandboxes at list prices, all tasks "
+                     "under this runs folder (Modal's usage page is the bill)")  # fmt: skip
     if not session.turns:
         lines.append("Tasks: none yet")
         return "\n".join(lines)

@@ -372,10 +372,10 @@ def terminal_reader(
     def menu_rows() -> int:
         """Blank rows opened between the top rule and the prompt while the menu is open: prompt_toolkit draws
         the menu only inside the rows it owns, and it opens upward there because the box sits at the bottom."""
-        buffer = session.default_buffer
-        if buffer.complete_state is None:
-            return 0
-        return min(MENU_ROWS, len(completions(buffer.document.text_before_cursor, models)))
+        state = session.default_buffer.complete_state
+        # The menu's own list, not one recomputed from the text: picking an entry puts it in the text, and the
+        # menu keeps showing every entry while you move through them.
+        return min(MENU_ROWS, len(state.completions)) if state else 0
 
     history_file.parent.mkdir(parents=True, exist_ok=True)
     session: PromptSession[str] = PromptSession(history=FileHistory(str(history_file)), key_bindings=bindings,

@@ -77,3 +77,25 @@ Observations:
   2 (before the plan was approved, C1).
 - The code tasks C1 and C2 take 85% of the cost; cache reads are already 85%
   to 95% of their input tokens.
+
+### tune-20261124-233100
+
+- Commit: `5138dfc`; agent: claude-sonnet-5-5, effort high; judge: deepseek-v4-pro
+- Change under test: Modal runner (M5.4) + make_figure abcplot API docs; first run on Modal
+
+| Task | Kind | Status | Score | Calls | Tool errors | Active | Input tokens | Output tokens | Cost | Task directory |
+|---|---|---|---|---|---|---|---|---|---|---|
+| P1 | parameter | completed | 10 | 6 | 0 | 1.5 min | 99,311 | 2,423 | $0.08 | `20261124-233100-c32cf8` |
+| P2 | parameter | completed | 8 | 7 | 1 | 2.8 min | 120,483 | 4,304 | $0.08 | `20261124-233313-a8e99c` |
+| P3 | parameter | completed | 0 (this task has no final answer from the agent to judge) | 7 | 1 | 9.9 min | 126,947 | 4,680 | $0.15 | `20261124-233645-a760d4` |
+| C1 | code | failed | 0 (this task executed no plan, so there are no results to judge its answer against) | 18 | 2 | 6.8 min | 1,054,328 | 31,326 | $0.63 | `20261124-234638-a6c629` |
+| C2 | code | failed | 0 (this task executed no plan, so there are no results to judge its answer against) | 34 | 7 | 9.2 min | 1,846,752 | 65,586 | $1.32 | `20261124-235324-e5a20e` |
+| **Mean** | | | **3.6** | 14 | 2.2 | 6.0 min | 649,564 | 21,664 | $0.45 | |
+
+**Not a valid measurement.** The first run on the Modal runner hit a runner bug:
+one large write to a sandbox's stdin raised `BufferError`, so C1 and C2 failed
+at their first sandbox command and P3 failed at its figure, after all 50 of
+its runs had completed on Modal. The scores measure the bug, not the agent.
+Fixed in `fix/modal-upload-chunks` (chunked writes, a 20 MB round-trip test).
+Unrelated to Modal and also seen before: a `.` in a configuration name, `time`
+used in `sh`, and edit paths given with the `task/workspace/edited/` prefix.

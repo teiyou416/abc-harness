@@ -257,3 +257,17 @@ def test_parallel_runs_on_modal_finish_in_plan_order(runner, sdk, tmp_path):
     starts = [e for e in read_trace(result.artifact_dir / "trace.jsonl") if e["event"] in ("run_started", "run_finished")]
     assert [e["event"] for e in starts][:2] == ["run_started", "run_started"]  # the second began before the first ended
     assert _left(sdk, result.task_id) == []
+
+
+def test_a_large_directory_goes_up_and_comes_back_whole(runner, sdk, tmp_path):
+    import hashlib
+    import os
+
+    (tmp_path / "big.bin").write_bytes(os.urandom(20 * 1024 * 1024))  # well past Modal's stdin buffer
+    before = hashlib.sha256((tmp_path / "big.bin").read_bytes()).hexdigest()
+    task_id = new_task_id()
+    outcome = runner.run(IMAGE, task_id, "big", tmp_path, "sha256sum big.bin > sum.txt", timeout_seconds=120)
+    assert outcome.exit_code == 0
+    assert (tmp_path / "sum.txt").read_text().split()[0] == before
+    assert hashlib.sha256((tmp_path / "big.bin").read_bytes()).hexdigest() == before
+    assert _left(sdk, task_id) == []

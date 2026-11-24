@@ -15,7 +15,9 @@ import secrets
 import shutil
 import statistics
 import sys
+import threading
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -98,6 +100,7 @@ class Task:
     ) -> None:
         self.runner = runner
         self.images: dict[str, str] = {}  # simulator name -> the image ID this task uses (simulator_image)
+        self._lock = threading.RLock()  # parallel runs share the budget
         # A runner shared by the tasks of a chat counts its spend from its start; this task pays from here on.
         self._cloud_seen = getattr(runner, "spent_usd", 0.0)
         # Parsed PDFs, keyed by parser image and PDF content, shared by all tasks under runs_root.
@@ -151,7 +154,7 @@ class Task:
         if spent is None:
             return False
         delta, self._cloud_seen = spent - self._cloud_seen, spent
-        if delta > 0:
+        if delta > 0:  # under self._lock when runs are parallel
             self.budget.cloud_usd += delta
             self.trace.event("cloud_cost", usd=round(delta, 6), total_usd=round(self.budget.cloud_usd, 6))
         return True
@@ -342,12 +345,17 @@ class Task:
                 failure = self._validate(plan, simulator, edited)
                 if failure:
                     return FAILED, failure
-            for spec, record in zip(plan.runs(), self.records, strict=True):
-                self.budget.check_time()
-                self.check_cloud()
-                require_approval(self.artifact_dir, plan.version)
-                base = edited if spec.edited and edited is not None else original
-                self._run_one(spec, record, plan, simulator, base)
+            jobs = [(spec, record, edited if spec.edited and edited is not None else original)
+                    for spec, record in zip(plan.runs(), self.records, strict=True)]  # fmt: skip
+            workers = getattr(self.runner, "parallel_runs", 1)
+            if workers > 1:
+                self._run_parallel(jobs, plan, simulator, workers)
+            else:
+                for spec, record, base in jobs:
+                    self.budget.check_time()
+                    self.check_cloud()
+                    require_approval(self.artifact_dir, plan.version)
+                    self._run_one(spec, record, plan, simulator, base)
         except LimitReached as e:
             self.trace.event("limit_reached", limit=e.limit, detail=str(e))
             self._cleanup()
@@ -388,6 +396,34 @@ class Task:
                     "no configuration was run")  # fmt: skip
         return (f"validation check failed: mean {check['metric']} {mean:.6g} is outside "
                 f"{check['expected']} ± {check['tolerance']}; no configuration was run")  # fmt: skip
+
+    def _run_parallel(self, jobs: list[tuple[SimulationRunSpec, RunRecord, Path]], plan: Plan, simulator: Any,
+                      workers: int) -> None:  # fmt: skip
+        """Run up to `workers` simulation runs at once, for a runner that can (Modal). Records keep the plan's
+        order. The first limit stops new runs and ends the running ones (their sandboxes are removed), and is
+        raised; so is a Ctrl-C, without waiting for the runs in flight."""
+        stop = threading.Event()
+
+        def guarded(spec: SimulationRunSpec, record: RunRecord, base: Path) -> None:
+            if stop.is_set():
+                return
+            with self._lock:
+                self.budget.check_time()
+                self.check_cloud()
+            require_approval(self.artifact_dir, plan.version)
+            self._run_one(spec, record, plan, simulator, base)
+
+        pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix=f"run-{self.task_id}")
+        futures = [pool.submit(guarded, *job) for job in jobs]
+        try:
+            for future in futures:
+                future.result()
+        except BaseException:
+            stop.set()
+            pool.shutdown(wait=False, cancel_futures=True)
+            self._cleanup()  # ends the runs still in flight
+            raise
+        pool.shutdown(wait=True)
 
     def _run_one(self, spec: SimulationRunSpec, record: RunRecord, plan: Plan, simulator: Any, base: Path) -> None:
         run_dir = self.artifact_dir / "workspace" / "runs" / spec.run_id
@@ -432,7 +468,8 @@ class Task:
 
         if outcome.timed_out and limited_by_budget:
             raise LimitReached("time", f"active runtime ran out during {spec.run_id}")
-        self.check_cloud()
+        with self._lock:
+            self.check_cloud()
 
     def _cleanup(self) -> None:
         """Remove the task's containers. A failure is recorded, never raised, so the results still get written."""

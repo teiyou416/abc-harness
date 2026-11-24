@@ -125,7 +125,7 @@ checks that every module appears in this table.
 | Tools | `tools/run_command.py` | Sandbox exec: runs a build or test command in the execution image. |
 | Tools | `tools/edits.py` | The rule the three code tools share: only for an approved plan with permitted edits, and only until it runs. |
 | Execution | `execution/task.py` | One task end to end: artifact directory, plan versions, image pinning, PDF parsing with its cache, sandbox exec, the validation check, simulation runs, final artifacts. |
-| Execution | `execution/modal_runner.py` | The Modal runner: the `Runner` protocol on Modal Sandboxes, each built from its Dockerfile in the researcher's account, with no network, the Docker runner's CPU and memory, a task tag, and a Modal-side timeout; inputs and outputs travel as tar streams. Simulation runs and `export` today; sandbox commands, figures, and PDF parses still need Docker. |
+| Execution | `execution/modal_runner.py` | The Modal runner: the `Runner` protocol on Modal Sandboxes, each built from its Dockerfile in the researcher's account, with no network, the Docker runner's CPU and memory, a task tag, and a Modal-side timeout; inputs and outputs travel as tar streams. Simulation runs, sandbox commands, figures, PDF parses, and `export`; commands that must not change their inputs run as `nobody`. Up to 8 runs of a plan at once. |
 | Execution | `execution/runner.py` | Docker: one container per simulation run, sandbox command, or PDF parse, no network, label-based cleanup. |
 | Execution | `execution/workspace.py` | The original, edited, and scratch trees; which paths a write may touch; the diff of the edits. |
 | Execution | `execution/figures.py` | Runs one figure script in the plot image with the results read-only, checks its PNG, and keeps script, PNG, SVG, and log in `figures/` with `figures/index.json`. |
@@ -342,9 +342,9 @@ applies them.
   manifest's `images`; a simulator's image is read only once it runs.
   [image-versions.md](image-versions.md) is the maintainer's verified build.
 
-### Cloud runner (M5.4, in progress)
+### Cloud runner (M5.4)
 
-`execution/modal_runner.py` will implement the same `Runner` protocol as the
+`execution/modal_runner.py` implements the same `Runner` protocol as the
 Docker runner with Modal Sandboxes, so the task, the tools, and the agent do
 not change. Modal is the researchers' runner; Docker stays for the maintainer's
 local work and tests. Each researcher uses their own Modal account.
@@ -377,9 +377,12 @@ local work and tests. Each researcher uses their own Modal account.
 - **One sandbox per container today.** Every simulation run, sandbox command,
   figure script, and PDF parse gets a new sandbox with `block_network=True`,
   the same CPU and memory as its Docker container, and a Modal-side timeout of
-  its own timeout plus 5 minutes. Inputs go in as a tar stream on stdin and the
-  declared outputs come back the same way; nothing else is read back, which is
-  how the read-only source of sandbox exec is kept on Modal.
+  its own timeout plus 5 minutes. Each sandbox starts with a shell that traps
+  TERM, so terminating it takes under a second. Inputs go in as a tar stream on
+  stdin and the output folder comes back the same way. A sandbox has no
+  read-only mount, and root ignores file modes, so sandbox commands and figure
+  scripts run as `nobody` with only their output folder writable: the edited
+  source and the results cannot be changed, as with Docker's `:ro` mounts.
 - **Parallel runs.** With the Modal runner, a plan's runs execute up to 8 at a
   time. Records, raw output, and the report keep the plan's order. The Docker
   runner stays sequential.

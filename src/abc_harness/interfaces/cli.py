@@ -58,7 +58,7 @@ DEFAULT_SKILLS_DIR = Path("skills")
 IMAGE_VERSIONS_DOC = Path("docs/image-versions.md")
 # The researcher's defaults in .env, read but never written by the harness; --model and --effort override them.
 MODEL_SETTING, EFFORT_SETTING = "ABC_HARNESS_MODEL", "ABC_HARNESS_EFFORT"
-RUNNER_SETTING, RUNNERS, DEFAULT_RUNNER = "ABC_HARNESS_RUNNER", ("docker", "modal"), "docker"
+RUNNER_SETTING, RUNNERS, DEFAULT_RUNNER = "ABC_HARNESS_RUNNER", ("docker", "modal"), "modal"
 MODAL_TOKEN_NAMES = ("MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET")  # the researcher's skills, one <name>/SKILL.md each  # the researcher's local papers, read on demand
 
 
@@ -344,7 +344,7 @@ def write_image_versions(out: Path, runner: Any = None) -> int:
 
 
 def make_runner(args: argparse.Namespace) -> Any:
-    """The runner a command uses: --runner if given, else ABC_HARNESS_RUNNER in .env, else Docker. The Modal
+    """The runner a command uses: --runner if given, else ABC_HARNESS_RUNNER in .env, else Modal. The Modal
     runner gets the Modal token from .env and nothing else. Raises ValueError for a choice it cannot make."""
     secrets = Secrets.load(args.env_file, names=(RUNNER_SETTING, *MODAL_TOKEN_NAMES))
     name = args.runner or (secrets.get(RUNNER_SETTING).lower() if secrets.has(RUNNER_SETTING) else DEFAULT_RUNNER)

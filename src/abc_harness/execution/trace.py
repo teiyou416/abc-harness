@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import threading
 from collections import Counter
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -28,16 +29,19 @@ class Trace:
         self.path = path
         self._redact = redact or (lambda text: text)
         self._listener = listener
+        self._lock = threading.Lock()
         self._file = path.open("a", encoding="utf-8")
 
     def event(self, kind: str, **fields: Any) -> None:
+        """Append one event. Safe to call from several threads, as parallel simulation runs do."""
         record = {"ts": datetime.now(UTC).isoformat(timespec="milliseconds"), "event": kind, **fields}
         line = self._redact(json.dumps(record, ensure_ascii=False, default=str))
-        self._file.write(line + "\n")
-        self._file.flush()
-        if self._listener:
-            # The listener sees the event exactly as written, after redaction.
-            self._listener(json.loads(line))
+        with self._lock:
+            self._file.write(line + "\n")
+            self._file.flush()
+            if self._listener:
+                # The listener sees the event exactly as written, after redaction.
+                self._listener(json.loads(line))
 
     def close(self) -> None:
         self._file.close()

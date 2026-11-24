@@ -229,6 +229,7 @@ def _tune(
 
     from abc_harness.agent.judge import JudgeRefused, default_model, judge, prepare
     from abc_harness.agent.loop import run_agent_task
+    from abc_harness.execution.results import results_root, write_index
     from abc_harness.interfaces.tuning import NO_RESEARCHER_REPLY, AutoApprove, load_tasks, new_run_id, run_tuning
 
     tasks = load_tasks(args.tasks)
@@ -268,9 +269,12 @@ def _tune(
 
     def judge_one(task_dir: Path) -> tuple[dict[str, Any] | None, str]:
         try:
-            return judge(prepare(task_dir, redact), judge_model), ""
+            record = judge(prepare(task_dir, redact), judge_model)
         except JudgeRefused as e:
             return None, str(e)
+        if (root := results_root(task_dir.parent)).is_dir():
+            write_index(root)  # results/README.md shows the new score
+        return record, ""
 
     run_tuning(tasks, run_one, judge_one, args.runs_dir / "tuning" / run_id, meta)
     return 0

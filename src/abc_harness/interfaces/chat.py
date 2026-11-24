@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from abc_harness.agent.model import EFFORTS, MODELS
+from abc_harness.agent.model import EFFORTS, MODELS, efforts_of
 from abc_harness.agent.session import ChatSession, Turn
 from abc_harness.execution.cleanup import LARGE_RUNS_BYTES, apply_cleanup, describe, dir_size, human_size, plan_cleanup
 from abc_harness.interfaces.console import (
@@ -43,6 +43,10 @@ HELP = """Type a research request and press Enter (Alt+Enter for a new line). Ea
   /help           show this help
   /quit           leave (or Ctrl-D)
 Ctrl-C while a task runs stops that task and returns here."""
+# (command, description) for the input box's menu, read from HELP so the two never disagree. HELP's
+# descriptions start at a fixed column.
+HELP_COLUMN = 18
+COMMANDS = [(line.split()[0], line[HELP_COLUMN:].strip()) for line in HELP.splitlines() if line.startswith("  /")]
 
 
 @dataclass
@@ -298,7 +302,32 @@ def _effort_command(models: ModelControl | None, level: str) -> str:
     return f"The following tasks use effort {level}. Earlier tasks keep the effort they ran with."
 
 
-def terminal_reader(history_file: Path, status: Callable[[], str] | None = None) -> Read:
+def completions(text: str, models: ModelControl | None = None) -> list[tuple[str, str, int]]:
+    """What the input box offers for `text`, the line typed so far: (completion, description, how many
+    characters before the cursor it replaces). Only a line starting with "/" gets any, so answers to plan
+    reviews and the agent's questions never pop a menu. Commands come with their /help line; /model and
+    /effort also complete their argument."""
+    if not text.startswith("/"):
+        return []
+    command, space, argument = text.partition(" ")
+    if not space:
+        return [(name, about, len(command)) for name, about in COMMANDS if name.startswith(command)]
+    if models is None or " " in argument:
+        return []
+    if command == "/model":
+        options = [(name.split(" (")[0], name.partition(" (")[2].rstrip(")")) for name in models.available()]
+    elif command == "/effort":
+        spec = MODELS.get(models.current())
+        options = [(level, "current" if models.effort and level == models.effort() else "")
+                   for level in (efforts_of(spec) if spec else EFFORTS)]  # fmt: skip
+    else:
+        return []
+    return [(name, about, len(argument)) for name, about in options if name.startswith(argument)]
+
+
+def terminal_reader(
+    history_file: Path, status: Callable[[], str] | None = None, models: ModelControl | None = None
+) -> Read:
     """A prompt_toolkit line reader drawn as an input box: a rule above the prompt and below it a rule and a
     status line (`status`, for example the model). History with the arrow keys, Enter sends, Alt+Enter (Esc
     Enter) adds a line. On a terminal it starts by pushing the cursor to the last row, so the box sits at
@@ -309,6 +338,7 @@ def terminal_reader(history_file: Path, status: Callable[[], str] | None = None)
 
     from prompt_toolkit import PromptSession
     from prompt_toolkit.application import get_app
+    from prompt_toolkit.completion import Completer, Completion
     from prompt_toolkit.history import FileHistory
     from prompt_toolkit.key_binding import KeyBindings
     from prompt_toolkit.styles import Style
@@ -334,9 +364,15 @@ def terminal_reader(history_file: Path, status: Callable[[], str] | None = None)
         # bottom and the history scrolls up above it.
         size = shutil.get_terminal_size()
         print(splash(size.columns, size.lines, color="NO_COLOR" not in os.environ), end="", flush=True)
+    class SlashCompleter(Completer):
+        def get_completions(self, document, complete_event):  # type: ignore[no-untyped-def]
+            for text, about, back in completions(document.text_before_cursor, models):
+                yield Completion(text, start_position=-back, display_meta=about)
+
     history_file.parent.mkdir(parents=True, exist_ok=True)
     session: PromptSession[str] = PromptSession(history=FileHistory(str(history_file)), key_bindings=bindings,
-                                                style=style, erase_when_done=True)  # fmt: skip
+                                                style=style, erase_when_done=True, completer=SlashCompleter(),
+                                                complete_while_typing=True)  # fmt: skip
 
     def read(message: str) -> str:
         head, _, prompt = message.rpartition("\n")

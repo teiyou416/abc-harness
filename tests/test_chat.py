@@ -289,3 +289,38 @@ def test_echo_leaves_the_line_plain_without_a_terminal(monkeypatch):
     monkeypatch.setattr("sys.stdout.isatty", lambda: False)
     assert _echo("› hi", 10) == "› hi"
 
+
+
+def _models():
+    return ModelControl(lambda: "claude-sonnet-5-5", lambda name: None,
+                        lambda: ["claude-sonnet-5-5", "gpt-6.2-sol (needs OPENAI_API_KEY in .env)"],
+                        effort=lambda: "high", set_effort=lambda level: None)  # fmt: skip
+
+
+def test_slash_opens_the_menu_of_every_command_with_its_help_line():
+    from abc_harness.interfaces.chat import COMMANDS, completions
+
+    names = [c[0] for c in completions("/")]
+    assert names == [c[0] for c in COMMANDS] and "/quit" in names
+    assert completions("/mo") == [("/model", "show the model, or switch the following tasks to another one", 3)]
+    for line in HELP.splitlines():
+        if line.startswith("  /"):
+            assert line.split()[0] in names
+
+
+def test_model_and_effort_complete_their_argument():
+    from abc_harness.interfaces.chat import completions
+
+    assert completions("/model g", _models()) == [("gpt-6.2-sol", "needs OPENAI_API_KEY in .env", 1)]
+    efforts = completions("/effort ", _models())
+    assert ("high", "current", 0) in efforts and efforts[0][0] == "low"
+    assert completions("/model claude-sonnet-5-5 x", _models()) == []
+
+
+def test_answers_and_unknown_commands_get_no_menu():
+    from abc_harness.interfaces.chat import completions
+
+    assert completions("approve", _models()) == []
+    assert completions("", _models()) == []
+    assert completions("/tasks x", _models()) == []
+    assert completions("/zzz") == []

@@ -10,6 +10,7 @@ benchmark: the agent model, its effort, the judge, and the tasks stay fixed.
 runs each task in [examples/tuning/tasks.toml](../../examples/tuning/tasks.toml)
 once, unattended:
 
+- No skills are loaded, so a researcher's skills never change the numbers.
 - The tuning script approves each task's first plan and answers every question
   from the agent with a fixed reply telling it to decide and state its
   assumption. `approvals.jsonl` and `report.md` name the tuning script as the

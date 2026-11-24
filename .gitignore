@@ -18,3 +18,7 @@ results/
 .env
 
 /papers/
+
+# The researcher's own skills; only the example is in the repository
+/skills/*
+!/skills/example/

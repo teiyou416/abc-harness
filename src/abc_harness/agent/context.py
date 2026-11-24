@@ -185,6 +185,11 @@ def task_state(task: Task, clarifications: list[tuple[str, str]], library: Libra
             lines.append(f"- `{paper.id}`: {paper.title} ({paper.year}){text}")
             for label, saved in library.viewed.get(paper.id, {}).items():
                 lines.append(f"  - viewed {label} (task/{saved[0]}); view it again to read new values")
+    skills = getattr(task, "manifest", {}).get("skills") or []
+    if skills:
+        lines += ["", ("The researcher's skills this task uses (pinned ones are in the system prompt; read the "
+                       "others again with read_skill before relying on them):")]  # fmt: skip
+        lines += [f"- `{s['name']}` ({s['how']})" for s in skills]
     if task.executed is not None:
         from abc_harness.tools.run_plan import run_summary
 

@@ -93,7 +93,7 @@ checks that every module appears in this table.
 |---|---|---|
 | Entry | `interfaces/__init__.py` | Names the entry points of the package. |
 | Entry | `interfaces/cli.py` | Commands `image build`, `run`, `ask`, `chat`, `tune`, `results`, `trace summary`, `trace check`, `export`, `clean`; shows plans and questions in the terminal. Holds no task logic. |
-| Entry | `interfaces/chat.py` | The `chat` loop: opens on a screen with the coin and reads a line in an input box at the bottom (prompt_toolkit, with history, a status line with the model and effort, a menu completing slash commands and the arguments of `/model` and `/effort`, and the sent line kept highlighted in the scrollback), runs slash commands, sends anything else to the chat session, and turns Ctrl-C during a task into stopping that task. |
+| Entry | `interfaces/chat.py` | The `chat` loop: opens on a screen with the coin and reads a line in an input box at the bottom (prompt_toolkit, with history, a status line with the model and effort, a menu completing slash commands and the arguments of `/model`, `/effort`, and `/skills`, and the sent line kept highlighted in the scrollback), runs slash commands (`/skills` pins the researcher's skills to the following tasks), sends anything else to the chat session, and turns Ctrl-C during a task into stopping that task. |
 | Entry | `interfaces/tuning.py` | `abc-harness tune`: runs the tuning tasks in `examples/tuning/tasks.toml` unattended (`AutoApprove` approves each plan as the tuning script), judges each answer, and writes `results.jsonl` and `summary.md` under `runs/tuning/<run_id>/`. |
 | Entry | `interfaces/console.py` | Draws the chat's opening screen (a gold coin with a ₿ and the lab credit under it, centred; `splash`). Shows a status line redrawn in place for the current action, with each tool call, milestones, errors, and the final answer above it (`Console`) and the run statistics at the end of a task (`task_summary`). |
 | Entry | `__init__.py` | Version number and the `abc-harness` entry point. |
@@ -111,6 +111,7 @@ checks that every module appears in this table.
 | Tools | `tools/search_papers.py` | Searches the first-round venues, or everything when broadened. |
 | Tools | `tools/save_paper.py` | Keeps a paper the agent read in the local library, optionally in a folder, after checking the library index for the same file, arXiv id, DOI, or title. |
 | Tools | `tools/read_paper.py` | Opens a paper's full text (arXiv HTML, or a PDF parsed by MinerU) in `papers/` and returns its source, outline, and figure and table list. |
+| Tools | `tools/read_skill.py` | The researcher's skills (`skills/<name>/SKILL.md`): loads and checks them, writes the system prompt's skills section (pinned skills whole, the others by name and description), and `read_skill` reads one on demand. Records each used skill with its SHA-256 in the manifest. |
 | Tools | `tools/view_figure.py` | Shows the model one figure (or, for a PDF, a table) as an image and records that it was viewed. |
 | Tools | `tools/read_file.py` | Reads lines of a file, or lists a folder, under the roots in `tools/paths.py`, nothing else. |
 | Tools | `tools/search_files.py` | Searches the same paths: matching lines as `path:line: text` for a regular expression, or file names for a glob. |

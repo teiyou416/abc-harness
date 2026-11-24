@@ -21,7 +21,7 @@ Terms such as task, plan version, simulation run, and citation are defined in th
 - Use the Human Interaction tool for clarification and plan approval. Bind approval to the displayed plan version.
 - Limit writes to the task workspace and the files explicitly permitted in the approved plan.
 - Keep the first release focused on literature-assisted experiment planning and execution. Full paper reproduction, additional simulators (such as BlockEmulator), custom tools, a web interface, sub-agents, and LLM Ops beyond the trace, the run statistics, `trace check`, and the on-demand [judge](#judge) (diagnosis of failed tasks, release gates, and judged offline evaluation suites) are future work.
-- Deliberately not built: DBLP and IEEE Xplore search, BlockSim's Ethereum model, automatic retry of a failed simulation run (the report shows it as failed), and memory across conversations (a `MEMORY.md` or `USER.md`) or `SKILL.md` files.
+- Deliberately not built: DBLP and IEEE Xplore search, BlockSim's Ethereum model, automatic retry of a failed simulation run (the report shows it as failed), and memory across conversations (a `MEMORY.md` or `USER.md`). The researcher's own [skills](#skills) are supported; skills that ship with the harness are not.
 
 ## Limits
 
@@ -110,6 +110,13 @@ A chat session (`abc-harness chat`) is a conversation of several tasks: each res
 After a plan runs, the agent may draw static figures of the task's results. It writes a matplotlib script, which the harness runs in the plot image with the results read-only and no network. The script, PNG, and SVG are kept together, and the report shows each figure with its caption and a link to its script, so every plotted value can be traced to the results. Include enough information to rerun the experiment.
 
 Append events to `trace.jsonl` as work happens. Show brief progress, retries, and errors in the terminal. Record model calls with the model's summarized thinking, tool calls, active and waiting time, errors, and the final stop reason. At the end, print the run statistics: time, model calls and tokens, tool calls, and completed simulation runs. Record token usage when the provider supplies it and label cost estimates as estimates.
+
+## Skills
+
+- A skill is the researcher's own instruction file, `skills/<name>/SKILL.md`, with a `name` (the folder's name) and a `description` saying when it applies. Use one for a preferred way of running an experiment, a tone for answers, or the settings and method of an experiment that must stay fixed. `skills/` is the researcher's, like `papers/`; only `skills/example/` is in the repository.
+- Every task lists the skills in its system prompt by name and description, and the agent reads one with `read_skill` when the request matches. The researcher can pin a skill so the agent gets it whole in the system prompt, where it survives context compaction: `/skills <name>` in chat pins it to every following task until `/skills off` or the end of the chat, and `ask --skill <name>` pins it to that task.
+- A skill instructs the agent only. Approval, limits, permitted edits, and the validation check are enforced in code, and a skill cannot change them. A pinned skill is not enforced either: the researcher checks the plan against it at review.
+- The manifest records each skill a task used, pinned or read, with its SHA-256, and the report lists them. Tuning runs load no skills, so their results stay comparable.
 
 ## Judge
 

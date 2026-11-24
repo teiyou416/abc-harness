@@ -59,6 +59,7 @@ def write_report(
     ]
     lines += _pdf_parse_line(manifest)
     lines += _approver_line(artifact_dir, plan.version)
+    lines += _skills_line(manifest)
     if manifest.get("test_double"):
         lines.append("- **These results come from a test double, not from a real simulator.**")
     if manifest.get("cleanup_error"):
@@ -154,6 +155,15 @@ def metric_rows(records: list[RunRecord], metrics: list[str]) -> list[tuple[str,
     return rows
 
 
+def _skills_line(manifest: dict[str, Any]) -> list[str]:
+    """The researcher's skills the agent followed: pinned ones were in its prompt, read ones it chose."""
+    skills = manifest.get("skills") or []
+    if not skills:
+        return []
+    named = ", ".join(f"`{s['name']}` ({s['how']}, sha256 `{s['sha256'][:12]}`)" for s in skills)
+    return [f"- Skills: {named}"]
+
+
 def _approver_line(artifact_dir: Path, plan_version: str) -> list[str]:
     """Say so when someone other than the researcher approved the plan, as a tuning run's script does."""
     approvals = [d for d in read_decisions(artifact_dir) if d.plan_version == plan_version and d.decision == "approve"]
@@ -172,6 +182,7 @@ def _write_planless_report(artifact_dir: Path, manifest: dict[str, Any], summary
         f"- Plan versions proposed: {len(manifest.get('plan_versions', []))} (see `plans/` and `approvals.jsonl`)",
         "- No simulation run was started.",
     ]
+    lines += _skills_line(manifest)
     lines += _pdf_parse_line(manifest)
     if (artifact_dir / "sandbox").exists():
         lines.append("- The agent ran sandbox commands (`sandbox/`) and edited source (`workspace/edited/`); "

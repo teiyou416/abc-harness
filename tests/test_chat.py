@@ -324,3 +324,10 @@ def test_answers_and_unknown_commands_get_no_menu():
     assert completions("", _models()) == []
     assert completions("/tasks x", _models()) == []
     assert completions("/zzz") == []
+
+
+def test_scroll_back_returns_the_screen_and_puts_the_cursor_at_the_top_of_a_bottom_box():
+    from abc_harness.interfaces.chat import BOX_ROWS, _scroll_back
+
+    assert _scroll_back(9, 30) == "\033[1;1H" + "\033M" * 9 + f"\033[{30 - BOX_ROWS + 1};1H"
+    assert _scroll_back(40, 10).count("\033M") == 10 - BOX_ROWS  # never more than the screen could scroll

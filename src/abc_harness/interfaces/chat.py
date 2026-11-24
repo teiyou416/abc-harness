@@ -412,6 +412,8 @@ def terminal_reader(
                     ("class:prompt", prompt)]
 
         answer = session.prompt(box, bottom_toolbar=toolbar)
+        if opened["most"] and isinstance(output, FittedOutput):
+            print(_scroll_back(opened["most"], shutil.get_terminal_size().lines), end="", flush=True)
         print()
         print(_echo(prompt + answer, shutil.get_terminal_size().columns))
         return answer
@@ -419,6 +421,16 @@ def terminal_reader(
     return read
 
 
+def _scroll_back(rows: int, lines: int) -> str:
+    """Undo the scroll the completion menu caused. Opening it grew the box at the bottom of the screen by
+    `rows`, which scrolled the screen up; sending the line erased the box, leaving those rows blank under the
+    cursor. Scrolling the screen back down (reverse index at the top row) returns the history to where it was
+    and the cursor to the top of a box of BOX_ROWS at the bottom, so the next box sits at the bottom again."""
+    rows = min(rows, max(0, lines - BOX_ROWS))
+    return f"\033[1;1H{'\033M' * rows}\033[{lines - BOX_ROWS + 1};1H"
+
+
+BOX_ROWS = 4  # the input box: top rule, prompt line, bottom rule, status line
 MENU_ROWS = 16  # the most completions prompt_toolkit's menu shows at once; it scrolls for more
 ECHO_COLOR = "\033[48;5;237m"  # the researcher's lines in the scrollback: a dark grey band
 

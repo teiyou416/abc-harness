@@ -175,9 +175,9 @@ def test_a_broken_script_fails_runs_and_a_fixed_one_measures_again_without_rerun
     steps += [run_last_proposed, text_turn("Done.")]
     result, runner, model = run(steps, tmp_path, runner=FakeRunner(stdout_extra=prints_share))
     first = json.loads(model.calls[-3][-1]["content"][0]["content"])
-    assert first["status"] == "failed" and "lacks pool_share" in first["status_reason"]
+    assert first["task_status"] == "failed" and "lacks pool_share" in first["task_status_reason"]
     assert result.status == "completed", result.stop_reason
-    assert runner.runs.count("validation__seed-7") == 1 and len(runner.runs) == 5  # nothing ran twice
+    assert len(runner.runs) == len(set(runner.runs)) == 5  # nothing ran twice
     rows = json.loads((result.artifact_dir / "results.json").read_text())
     assert len({r["metric_script"] for r in rows}) == 1
     assert len(list((result.artifact_dir / "analysis").glob("metrics-*.py"))) == 2  # both versions are kept
@@ -199,5 +199,6 @@ def test_run_summary_tolerates_records_without_a_metric():
 
     plan = validate_plan(pool_plan())
     done = RunRecord("honest__seed-1", "honest", 1, {}, status="completed", metrics={"stale_rate": 0.1})
-    summary = run_summary(SimpleNamespace(executed=plan, records=[done], validation=None, manifest={}), "ok", "")
+    execution = SimpleNamespace(plan=plan, records=[done], validation=None)
+    summary = run_summary(SimpleNamespace(executions=[execution], manifest={}), plan, "ok", "")
     assert summary["configurations"]["honest"]["metrics"]["pool_share"]["n"] == 0

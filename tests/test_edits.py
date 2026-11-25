@@ -114,9 +114,10 @@ def test_agent_writes_tests_validates_and_runs_both_sources(tmp_path):
     result, runner, model = run(coding_steps(), tmp_path, runner)
     assert result.status == "completed", result.stop_reason
     assert "InputsConfig.py (" in said(model, 1)  # the source listing before approval
-    assert seen == {"validation__seed-7": True, "selfish__seed-1": True, "selfish__seed-2": True,
+    validation = next(r for r in seen if r.startswith("validation-"))  # named after the edited source's hash
+    assert seen == {validation: True, "selfish__seed-1": True, "selfish__seed-2": True,
                     "honest__seed-1": False, "honest__seed-2": False}  # fmt: skip
-    assert runner.runs[0] == "validation__seed-7"
+    assert runner.runs[0] == validation and validation.endswith("__seed-7")
     assert runner.sandbox_calls == ["python /work/scratch/test_strategy.py"]
     d = result.artifact_dir
     assert "+SELFISH = True" in (d / "changes" / "edits.diff").read_text()
@@ -138,7 +139,7 @@ def test_failed_validation_stops_the_task_before_any_configuration(tmp_path):
     result, runner, _ = run(coding_steps(plan), tmp_path)
     assert result.status == "failed"
     assert "validation check failed: mean node0_block_share 0.625 is outside 0.33 ± 0.02" in result.stop_reason
-    assert runner.runs == ["validation__seed-7"]
+    assert len(runner.runs) == 1 and runner.runs[0].startswith("validation-")
     assert all(r.status == "missing" for r in result.runs)
     assert "**failed; no configuration was run**" in (result.artifact_dir / "report.md").read_text()
 

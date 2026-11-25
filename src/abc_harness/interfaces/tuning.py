@@ -1,7 +1,7 @@
 """`abc-harness tune`: run the fixed tuning tasks unattended, judge each answer, and sum up the metrics.
 
 A tuning run measures the harness itself, so prompts and architecture can be compared before and after a
-change (docs/test/tuning.md). No researcher is present: the script approves each task's first plan and
+change (docs/test/tuning.md). No researcher is present: the script approves every plan a task proposes and
 answers the agent's questions with a fixed reply. Every approval record names the tuning script as the one
 who approved, and the report says so. A task with no judge score counts as 0 in the mean, with the reason.
 """

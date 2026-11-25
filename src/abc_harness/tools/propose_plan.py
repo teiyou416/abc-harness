@@ -7,7 +7,7 @@ import json
 from typing import Any
 
 from abc_harness.execution.runner import RunnerError
-from abc_harness.execution.task import FAILED, REJECTED
+from abc_harness.execution.task import FAILED, MAX_PLANS, REJECTED
 from abc_harness.literature.library import MIN_QUOTE_CHARS
 from abc_harness.planning.plan import PlanError, validate_plan
 from abc_harness.simulators import SIMULATORS, SimulatorError
@@ -128,8 +128,8 @@ SPEC: dict[str, Any] = {
 
 
 def run(ctx: ToolContext, args: dict[str, Any]) -> str:
-    if ctx.execution:
-        raise ToolError("this task already ran a plan; write your final answer instead")
+    if len(ctx.task.executions) >= MAX_PLANS:
+        raise ToolError(f"this task already ran {MAX_PLANS} plans, its limit; write your final answer instead")
     try:
         plan = validate_plan(dict(args))
     except (PlanError, SimulatorError) as e:

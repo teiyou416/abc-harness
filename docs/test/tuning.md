@@ -11,7 +11,7 @@ runs each task in [examples/tuning/tasks.toml](../../examples/tuning/tasks.toml)
 once, unattended:
 
 - No skills are loaded, so a researcher's skills never change the numbers.
-- The tuning script approves each task's first plan and answers every question
+- The tuning script approves every plan a task proposes and answers every question
   from the agent with a fixed reply telling it to decide and state its
   assumption. `approvals.jsonl` and `report.md` name the tuning script as the
   approver. This is the only exception to hard rule 3 in

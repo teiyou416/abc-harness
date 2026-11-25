@@ -14,6 +14,7 @@ from abc_harness.tools import (
     describe_simulator,
     edit_file,
     make_figure,
+    plan_status,
     propose_plan,
     read_file,
     read_paper,
@@ -30,7 +31,7 @@ from abc_harness.tools.base import EndTask, ToolContext, ToolError, ToolOutput, 
 
 _MODULES = (
     describe_simulator, read_file, search_files, search_papers, read_paper, save_paper, view_figure, read_skill, ask_researcher, propose_plan,
-    write_file, edit_file, run_command, run_plan, make_figure,
+    write_file, edit_file, run_command, run_plan, plan_status, make_figure,
 )  # fmt: skip
 
 TOOLS: list[dict[str, Any]] = [m.SPEC for m in _MODULES]

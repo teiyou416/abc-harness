@@ -193,10 +193,11 @@ def task_state(task: Task, clarifications: list[tuple[str, str]], library: Libra
     if task.executed is not None:
         from abc_harness.tools.run_plan import run_summary
 
-        status = "completed" if all(r.status == "completed" for r in task.records) else "not fully completed"
-        summary = run_summary(task, status, "see report")
-        lines += ["", f"Executed plan `{task.executed.version}`. Results:", "```json",
-                  json.dumps(summary["configurations"], ensure_ascii=False, indent=2), "```"]  # fmt: skip
+        status, reason = task.status()
+        for execution in task.executions:
+            summary = run_summary(task, execution.plan, status, reason)
+            lines += ["", f"Executed plan `{execution.plan.version}` (runs not yet run are listed). Results:",
+                      "```json", json.dumps(summary["configurations"], ensure_ascii=False, indent=2), "```"]  # fmt: skip
     else:
         lines += ["", "No plan has been executed yet."]
     from abc_harness.execution.figures import load_index

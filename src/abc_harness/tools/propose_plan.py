@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from typing import Any
 
@@ -129,15 +130,13 @@ SPEC: dict[str, Any] = {
 def run(ctx: ToolContext, args: dict[str, Any]) -> str:
     if ctx.execution:
         raise ToolError("this task already ran a plan; write your final answer instead")
-    if "execution_image" in args:
-        raise ToolError("plan refused: leave out execution_image; the harness chooses the simulator's image")
     try:
         plan = validate_plan(dict(args))
     except (PlanError, SimulatorError) as e:
         raise ToolError(f"plan refused: {e}") from e
+    # Citations are checked, not refused: the researcher sees what was not found and decides.
     problems = check_citations(ctx, plan.data.get("citations", []))
-    if problems:
-        raise ToolError("plan refused: " + "; ".join(problems))
+    plan = dataclasses.replace(plan, citation_notes=tuple(problems))
     try:
         ctx.task.simulator_image(plan.simulator)  # a missing image ends the task before the review
     except RunnerError as e:
@@ -146,7 +145,10 @@ def run(ctx: ToolContext, args: dict[str, Any]) -> str:
     decision, comment = ctx.task.review(plan, ctx.review)
     if decision == "reject":
         raise EndTask(REJECTED, "plan rejected by researcher" + (f": {comment}" if comment else ""))
-    return json.dumps({"plan_version": plan.version, "decision": decision, "comment": comment})
+    result = {"plan_version": plan.version, "decision": decision, "comment": comment}
+    if problems:
+        result["citation_problems"] = problems  # shown to the researcher with the plan
+    return json.dumps(result)
 
 
 def check_citations(ctx: ToolContext, citations: list[dict[str, str]]) -> list[str]:

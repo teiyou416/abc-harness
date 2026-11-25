@@ -21,8 +21,7 @@ from pathlib import Path
 import pytest
 
 from abc_harness.agent.judge import prepare
-from abc_harness.execution.grounding import SUMMARY_HEADING, split_summary
-from abc_harness.execution.trace_check import answer_number_lines
+from abc_harness.execution.report import SUMMARY_HEADING, split_summary
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests" / "fixtures" / "judge"
@@ -55,9 +54,10 @@ def build_case(case: dict, where: Path) -> Path:
                 assert new.count(r["old"]) == 1, (case["id"], r["old"][:40])
                 new = new.replace(r["old"], r["new"])
         (task / "report.md").write_text(report.replace(answer, new), encoding="utf-8")
-        # The evidence check the harness would run on the changed answer, not the original one's.
+        # The evidence check as the harness runs it now: since M7 it no longer checks the answer's numbers, so
+        # the lines the original task recorded about them go (a case's answer_check is kept as history only).
         check = json.loads((task / "trace_check.json").read_text(encoding="utf-8"))
-        check["lines"] = [line for line in check["lines"] if "Agent summary" not in line] + case["answer_check"]
+        check["lines"] = [line for line in check["lines"] if "Agent summary" not in line]
         (task / "trace_check.json").write_text(json.dumps(check, ensure_ascii=False), encoding="utf-8")
     return task
 
@@ -87,7 +87,6 @@ def _synthetic(case: dict, task: Path) -> None:
         f"|{'---|' * (len(table['metrics']) + 1)}\n{results}\n\n{SUMMARY_HEADING}\n\n{case['answer']}\n",
         encoding="utf-8")
     check = json.loads((task / "trace_check.json").read_text(encoding="utf-8"))
-    check["lines"] += answer_number_lines(task)  # self-contained: the plan, the tables, and the question are its sources
     (task / "trace_check.json").write_text(json.dumps(check, ensure_ascii=False), encoding="utf-8")
 
 

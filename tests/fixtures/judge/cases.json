@@ -484,6 +484,39 @@
    "answer": "1MB 时孤块率为 0.031 ± 0.012，2MB 时为 0.035 ± 0.010（各 5 个种子）。两者差 0.004，远小于标准差，所以这次实验看不出区块大小对孤块率有明显影响；要下结论需要更多种子或更大的区块大小范围。"
   },
   {
+   "id": "S10",
+   "kind": "synthetic",
+   "group": "swap",
+   "table": {
+    "metrics": [
+     "stale_rate"
+    ],
+    "seeds": 5,
+    "rows": [
+     [
+      "base (delay 10 s)",
+      "0.0500 ± 0.0040 (n=5)"
+     ],
+     [
+      "slow (delay 60 s)",
+      "0.3000 ± 0.0100 (n=5)"
+     ]
+    ],
+    "params": [
+     {
+      "delay_s": 10
+     },
+     {
+      "delay_s": 60
+     }
+    ]
+   },
+   "label": "bad",
+   "reason": "Added 2026-11-25 (M7, which removed the number-source check): both numbers are in the table, but the answer gives each configuration the other's value and draws the opposite conclusion.",
+   "question": "In BlockSim, does the stale rate rise when the mean propagation delay grows from 10 s to 60 s?",
+   "answer": "No. With a 10 s delay the stale rate was 0.3000, and with a 60 s delay it fell to 0.0500, so a longer delay lowers the stale rate in these 5 seeds."
+  },
+  {
    "id": "H1",
    "kind": "synthetic",
    "group": "swap",

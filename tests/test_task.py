@@ -230,15 +230,6 @@ def test_rerunning_a_saved_plan_keeps_its_version_and_uses_the_current_image(wri
     assert runner.images[-1] == current_id
 
 
-def test_an_old_plan_that_pins_an_image_still_loads_and_runs_the_current_one(write_plan, tmp_path):
-    runner = FakeRunner()
-    old = tmp_path / "old-plan.json"
-    old.write_text(json.dumps({**load_plan(write_plan()).data, "execution_image": "sha256:" + "a" * 64}))
-    result = run_task(old, runner, approve, runs_root=tmp_path / "runs")
-    assert result.status == "completed"
-    assert set(runner.images) == {runner.image_info(SIMULATORS["simblock"].image_tag)["image_id"]}
-
-
 def test_an_executed_task_is_checked_when_it_ends(write_plan, tmp_path):
     from abc_harness.interfaces.console import task_summary
 

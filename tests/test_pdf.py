@@ -137,16 +137,16 @@ def test_a_library_pdf_is_parsed_when_opened_and_can_be_cited(tmp_path, library_
     assert "[image](papers/local-my-paper/pdf/images/page_7_table_15.jpg)" in report
 
 
-def test_a_quote_from_a_pdf_table_is_refused(tmp_path, library_pdf):
+def test_a_quote_from_a_pdf_table_is_flagged_for_the_researcher(tmp_path, library_pdf):
     seen = []
     model = ScriptedModel([
         tool_turn("read_paper", {"paper": PAPER}),
         tool_turn("propose_plan", blocksim_plan(citations=[{"paper": PAPER, "supports": "x", "quote": TABLE_QUOTE}])),
         lambda messages: text_turn(last_tool_result(messages)["content"]),
     ])  # fmt: skip
-    result = run_agent(model, tmp_path, [library_pdf], review=lambda plan: seen.append(plan) or ("approve", ""))
-    assert result.status == "not_executed" and seen == []
-    assert "comes from a table recognized from the PDF" in model.calls[2][-1]["content"][0]["content"]
+    run_agent(model, tmp_path, [library_pdf], review=lambda plan: seen.append(plan) or ("approve", ""))
+    (plan,) = seen
+    assert "comes from a table recognized from the PDF" in plan.render()
 
 
 @pytest.mark.parametrize(("behaviour", "reason"), [
@@ -184,7 +184,7 @@ def arxiv_without_html(tmp_path, monkeypatch, runner=None):
 
 def test_arxiv_paper_without_html_is_read_from_its_pdf(tmp_path, monkeypatch):
     task, lib = arxiv_without_html(tmp_path, monkeypatch)
-    lib.search("selfish mining", broaden=False, limit=3, time_left=60)
+    lib.search("selfish mining", venues=["FC", "AFT", "ICBC"], limit=3, time_left=60)
     rel, lines = lib.read("arxiv:2007.05614", time_left=60)
     assert rel == "papers/2007.05614.txt"
     assert lines[0].startswith("# Source: https://arxiv.org/pdf/2007.05614 (no HTML on arXiv); parsed by mineru 4.2.3")
@@ -202,7 +202,7 @@ def test_without_a_parser_a_missing_html_stays_an_error(tmp_path, monkeypatch):
     literature, fetcher = recorded_literature()
     fetcher.failures["https://arxiv.org/html/2007.05614"] = [404]
     lib = Library(tmp_path, literature)
-    lib.search("selfish mining", broaden=False, limit=3, time_left=60)
+    lib.search("selfish mining", venues=["FC", "AFT", "ICBC"], limit=3, time_left=60)
     with pytest.raises(FetchError):
         lib.read("arxiv:2007.05614", time_left=60)
     assert not any("/pdf/" in url for url, _ in fetcher.requests)
@@ -317,7 +317,7 @@ def said(model, call):
     return model.calls[call][-1]["content"][0]["content"]
 
 
-SEARCH_AND_READ = [tool_turn("search_papers", {"query": "selfish mining", "limit": 3}),
+SEARCH_AND_READ = [tool_turn("search_papers", {"venues": ["FC", "AFT", "ICBC"], "query": "selfish mining", "limit": 3}),
                    tool_turn("read_paper", {"paper": "arxiv:2007.05614"})]  # fmt: skip
 
 

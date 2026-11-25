@@ -96,10 +96,6 @@ _Avoid_: evaluation, grade, review (a review is the researcher's decision on a p
 `results/` beside `runs/`: a copy of each executed task's answer, report, results, and figures in a folder named by date and plan title, with an index. For reading and sharing; it is not evidence, and a measurement's source is always the task's artifact directory.
 _Avoid_: output folder, artifacts (the artifact directory is `runs/<task_id>/`)
 
-**Grounded number**:
-A number in the agent's final answer that some number the task saw or produced rounds to: a tool result, the researcher's message, the plan, `results.json`, or a report table, never the agent's own words. `trace check` warns about each number that is not grounded; such a number is not a failure, since the agent may have derived it.
-_Avoid_: verified number, cited number
-
 **Found paper**:
 A paper that a literature search returned during the task. Found papers and library papers the agent opened are the only ones that can be cited.
 _Avoid_: source, reference
@@ -115,10 +111,6 @@ _Avoid_: MinerU container, OCR service
 **Machine-recognized text**:
 A full text the PDF parser produced. It may differ from the paper in places, notably table numbers, so values from its tables are cited as figure readings.
 _Avoid_: OCR text, extracted text
-
-**First-round venues**:
-The venues every literature search starts from: FC, AFT, and ICBC. A broadened search drops this restriction.
-_Avoid_: configured sources, default venues
 
 **Citation**:
 An entry in a plan that ties one found or library paper to the parameter, assumption, or metric it supports. Every citation rests on either a quote or a figure reading.

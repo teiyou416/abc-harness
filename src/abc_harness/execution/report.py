@@ -20,6 +20,30 @@ from abc_harness.planning.approval import read_decisions
 from abc_harness.planning.plan import Plan
 
 ANSWER_FILE = "answer.md"  # the agent's final answer, also shown in report.md under "## Agent summary"
+SUMMARY_HEADING = "## Agent summary"
+
+
+def final_answer(root: Path, report: str) -> tuple[str, str]:
+    """(the agent's final answer, the report without it).
+
+    The answer is answer.md. A task from before answer.md existed falls back to split_summary, which cannot
+    tell where an answer with its own level-two heading ends.
+    """
+    path = root / ANSWER_FILE
+    if not path.exists():
+        return split_summary(report)
+    answer = path.read_text(encoding="utf-8").strip()
+    return answer, report.replace(answer, "", 1) if answer else report
+
+
+def split_summary(report: str) -> tuple[str, str]:
+    """(the Agent summary section, the report without it)."""
+    start = report.find(SUMMARY_HEADING)
+    if start < 0:
+        return "", report
+    end = report.find("\n## ", start + len(SUMMARY_HEADING))
+    end = len(report) if end < 0 else end
+    return report[start + len(SUMMARY_HEADING):end], report[:start] + report[end:]
 
 
 def write_json(path: Path, data: Any) -> None:
@@ -70,10 +94,7 @@ def write_report(
     lines += ["", f"Question: {plan.data['question']}", ""]
     if summary:
         lines += [
-            "## Agent summary",
-            "",
-            "The agent wrote this summary. Every number in it must match the Results table below,",
-            "which is computed from `results.json` and the raw output.",
+            SUMMARY_HEADING,
             "",
             summary.strip(),
             "",

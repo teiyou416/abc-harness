@@ -92,6 +92,9 @@ history.
 
 ## Broken or not verified
 
+- Two acceptance checks have run only with test doubles: a deliberately
+  omitted run reported as missing, and a task stopped by a limit (time,
+  calls, or cloud spend) on the Modal runner.
 - The harness has run only on macOS with Apple silicon and Docker Desktop.
 - Docker Desktop's default memory fits a PDF parse or a simulation run, not
   both at once; raise it as [Limits](project-spec.md#limits) says.
@@ -101,5 +104,6 @@ history.
 
 ## Next
 
-M6 in [development-plan.md](development-plan.md): the MVP demonstration,
-selfish versus honest mining.
+Design smaller execution tools to replace `run_plan`, still bound to the
+approved plan version, with cleanup and limits in code. M6, the MVP
+demonstration, was dropped; see [development-plan.md](development-plan.md).

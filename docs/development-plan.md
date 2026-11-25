@@ -98,7 +98,7 @@ All four pass in `tests/test_context.py`. `make test-live` also forces one real 
 - Simulator integration: the real example ran 10 BlockSim runs in 18 seconds. A seed reproduces a run exactly, and the recalculation script matches the harness.
 - Simulator selection, with the real model in `make test-live`: a t90 question chose SimBlock and cited BS-N1; a 40% hash-power question chose BlockSim and cited SB-M3 and SB-N3; a selfish-mining question proposed no plan and cited SB-N1 and BS-N2.
 
-**Notes for M6.** BlockSim has no selfish mining (BS-N2), as expected. `node0_block_share` is the reward-share measurement M6 needs once node 0 can run a selfish strategy.
+**Notes for the demonstration.** BlockSim has no selfish mining (BS-N2), as expected. `node0_block_share` is the reward-share measurement a selfish-mining study needs once node 0 can run a selfish strategy.
 
 ## M4: Literature retrieval (done 2026-11-19)
 
@@ -178,11 +178,11 @@ All four pass in `tests/test_context.py`. `make test-live` also forces one real 
 - Permitted edits: writes outside the permitted files, before approval, or outside the source tree are refused; a change slipped into the edited source behind the harness's back blocks the run; a failed validation check stops the task before any configuration and the report says why. Docker tests confirm that the sandbox cannot write the source, has no network route, and gets no API key.
 - With the real model, real source, and real literature search in `make test-live`, the selfish-mining question now produces a plan instead of a refusal: it permits one file (`Models/Bitcoin/BlockCommit.py`), cites Eyal and Sirer with checked quotes, and validates against their closed form at alpha 0.4 and gamma 0.5 (0.5256 ± 0.02, which a wrong gamma would miss).
 
-**Notes for M6.** The live plan above is a good starting point for the demonstration. The first end-to-end run with the real model was task `20261119-225238-2fe4d9` (`deepseek-flash`, 2026-11-19): it added the L-stubborn attack and a fork-choice rule to BlockSim, passed its validation check (0.4003 against an expected 0.4 ± 0.02, 5 seeds), ran all 8 configurations, and drew the revenue figure.
+**Notes for the demonstration.** The live plan above is a good starting point for the demonstration. The first end-to-end run with the real model was task `20261119-225238-2fe4d9` (`deepseek-flash`, 2026-11-19): it added the L-stubborn attack and a fork-choice rule to BlockSim, passed its validation check (0.4003 against an expected 0.4 ± 0.02, 5 seeds), ran all 8 configurations, and drew the revenue figure.
 
 ## M5.1: Working tools (done 2026-11-20)
 
-Tools and controls added while preparing M6, after real tasks showed they were needed.
+Tools and controls added while preparing the demonstration, after real tasks showed they were needed.
 
 **What the researcher can do.** Hold a conversation of tasks in the terminal, watch every step live, choose the model, and get result figures.
 
@@ -252,12 +252,8 @@ Tools and controls added while preparing M6, after real tasks showed they were n
 
 All four passed. Live equality on 2026-11-25 (SimBlock's wall-clock line and the timestamps inside BlockSim's Excel file apart). Tuning on Modal (`tune-20261125-001238`, C2 rerun in `tune-20261125-011454`): mean score 9.6 as on Docker, $0.51 per task against $0.49. The first Modal run found a stdin buffer limit and the second a sandbox lifetime too short to move a 1.3 GB scratch/; both are fixed and in [gotchas](context/gotchas.md).
 
-## M6: MVP demonstration
+## M6: MVP demonstration (dropped 2026-11-25)
 
-**What the researcher can do.** Compare honest mining and selfish mining across mining-power shares and inspect the measured reward share.
+Dropped by the maintainer. The selfish-mining demonstration it planned is covered by the tuning tasks C1 (BlockSim) and C2 (SimBlock), which implement the strategy, pass a validation check against Eyal and Sirer (2014), sweep mining-power shares, and report; see [tuning](test/tuning.md). Two acceptance checks from the specification were never run against real components and are listed in [status](status.md): a deliberately omitted run reported as missing, and a task stopped by a limit on the Modal runner.
 
-**Scope:** the agent implements the selfish mining strategy if the chosen simulator lacks it, validates it against Eyal and Sirer (2014), and sweeps mining-power shares; the report includes the planned-versus-completed matrix and documents the strategy reference, reward definition, baseline, and simulator assumptions.
-
-**Acceptance:** the "Result verification" and "Controlled stopping" rows, including a deliberately omitted run reported as missing and reward share recalculated from raw output.
-
-**Open decision (2026-11-19).** A task executes at most one plan today: the agent can revise a plan before execution and read results afterwards, but a follow-up experiment needs a new task. Decide during M6 whether one task may execute several plans, each approved separately and sharing the task's limits, if validating the strategy and running the sweep in one task proves necessary.
+**Open decision (2026-11-19), still open.** A task executes at most one plan. Whether one task may execute several plans, each approved separately and sharing the task's limits, belongs to the design of smaller execution tools that replace `run_plan`, which comes next.

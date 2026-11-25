@@ -104,6 +104,7 @@ history.
 
 ## Next
 
-Design smaller execution tools to replace `run_plan`, still bound to the
-approved plan version, with cleanup and limits in code. M6, the MVP
-demonstration, was dropped; see [development-plan.md](development-plan.md).
+M7 in [development-plan.md](development-plan.md): a lighter harness, with
+metrics, parameters, and the report moved to the agent and the images, and
+runs in parts. Its design waits for the maintainer's review. M6, the MVP
+demonstration, was dropped.

@@ -208,6 +208,111 @@ reads artifacts and writes nothing else. The rubric is
 can be traced to the exact prompt. Limits are in
 [project-spec.md](project-spec.md#limits).
 
+## Lightweight harness (M7, planned; not built)
+
+This section is the design for [M7](development-plan.md#m7-lightweight-harness-planned).
+Until M7 is built, the rest of this file describes the harness as it is.
+
+**Principle.** The harness keeps in code only what makes a result
+trustworthy; the agent does the rest, even when that costs more model calls.
+What stays in code:
+
+- approval bound to a plan version, and refusal of anything unapproved;
+- writes only where the approved plan permits;
+- the three limits (active runtime, LLM calls, cloud spend);
+- sandbox isolation (no network, no keys, read-only inputs) and cleanup;
+- credentials kept to their clients;
+- the record: trace, plan and approvals, raw output, diffs, images, and the
+  planned-versus-completed accounting with `missing` runs.
+
+Everything else in the list below moves to the agent, to a prompt rule, to
+the researcher's review, or to the execution image.
+
+**1. Metrics are scripts the agent writes.** Today each adapter computes a
+closed set of built-in metrics in Python, and anything else needs edited
+source that prints `ABC_METRIC` lines. Instead, the plan names each metric
+with a definition, and after approval the agent writes `analysis/metrics.py`
+in the task workspace. The harness runs it in the plot image, with the raw
+output read-only, on each batch of completed runs; it prints one JSON object
+of metric values per run. The script's SHA-256 goes into every run record,
+so a value always names the script that computed it, and rerunning the saved
+script on the saved raw output reproduces it. The simulator cards point to
+example scripts for the metrics that exist today (`t90_ms`, `orphan_rate`,
+`stale_rate`, `node0_block_share`). Removed: the metric code in both adapters,
+`execution/recompute.py`, `scripts/recompute_metric.py`, the custom-metric
+rules, and `ABC_METRIC` parsing.
+
+**2. Parameters go through an entrypoint in the image.** Today each adapter
+validates a closed set of parameters and writes them into the simulator's
+source with simulator-specific code. Instead, every simulator image carries
+`/opt/abc-harness/run`, which reads `params.json` (the configuration's
+parameters and seed), writes them into its copy of the source, saves the
+change as `params.diff`, builds, runs, and copies the outputs worth keeping to
+`out/`. The harness writes `params.json`, calls the entrypoint, and keeps
+`out/` and the diff. A simulator becomes data: `simulators/<name>.toml`
+(image, source and revision paths, card) plus its card and its Dockerfile
+folder. Parameter ranges and required parameters move to the card; a bad
+value fails its run with the entrypoint's message. This moves the per-
+simulator logic out of the harness into `docker/<name>/`; it does not
+remove it.
+
+**3. The agent writes the report.** Today `report.md` is a template filled by
+code. Instead, the agent's final answer is the report body, and the harness
+appends only what it measured itself: the plan version and approval, the
+planned-versus-completed table, each run's metric values with links to its
+raw output, the metric script's hash, the image IDs, limits, and cost.
+
+**4. Plan checks only what approval and safety need.** Kept: the simulator
+exists; configuration names are unique and path-safe; seeds are unique
+integers; permitted edits are plain paths inside the source; a plan with edits
+has a validation check whose metric is one of the plan's metrics; each metric
+has a definition. Dropped: parameter names and ranges (the entrypoint's job),
+the built-in and custom metric rules, and the remaining format rules;
+the researcher reviews the rest.
+
+**5. Citations are checked, not refused.** The harness still looks for each
+quote in the saved full text and each figure reading in the viewed figures,
+and the review shows the result beside each citation ("found in section 3",
+"not found"). The researcher decides; the plan is no longer sent back.
+
+**6. Grounded numbers are removed.** `execution/grounding.py` and its part
+of `trace check` go; the [judge](#judge) already compares the answer with the
+results. A judge evaluation case swaps two configurations' values to check
+that it notices.
+
+**7. Search scope is the agent's.** `search_papers` takes an optional list
+of venues instead of the first-round default and the `broaden` switch. A
+researcher who wants FC, AFT, and ICBC first says so in a skill; the skills
+guide gives that example.
+
+**8. Runs in parts, several plans per task.** `run_plan` takes optional
+`configurations` and `seeds` and runs their cross product, all of the plan by
+default; a selection outside the approved plan is refused. A new read-only
+tool, `plan_status`, shows per configuration the runs completed, failed, and
+not run, with their metrics. In code, only what keeps the record honest:
+
+- a run already recorded is not run again;
+- each run record holds the SHA-256 of the edited source it ran, and the
+  validation check runs again before any run whose edited source differs from
+  the one that last passed, so a check always gates the code it tested;
+- a task executes at most 4 plan versions, and every run counts toward the
+  task's shared limits and its 8 parallel runs; run IDs of a second or later
+  plan start with `p<k>-`.
+
+Prompt rules, not code: run a pilot before the full plan; a validation check
+must exercise the changed behaviour; do not change code between batches of
+one plan without a reason the answer states.
+
+**What the agent takes on.** Writing a metric script per plan, the report
+body, and its own checks of parameter values. Expected cost: a few more model
+calls per task, about $0.05 to $0.15 at today's prices. The researcher's
+review catches more plan mistakes that code used to refuse.
+
+**Size.** About 1,000 fewer lines in `src/abc_harness/` (of 9,100), and
+several hundred fewer in tests; item 2 moves about 250 lines to the images.
+The larger effect: a new simulator needs a Dockerfile with its entrypoint, a
+card, and a TOML file, and no harness code.
+
 ## Data flow
 
 1. The CLI creates a task, its artifact directory, and its trace.

@@ -256,4 +256,26 @@ All four passed. Live equality on 2026-11-25 (SimBlock's wall-clock line and the
 
 Dropped by the maintainer. The selfish-mining demonstration it planned is covered by the tuning tasks C1 (BlockSim) and C2 (SimBlock), which implement the strategy, pass a validation check against Eyal and Sirer (2014), sweep mining-power shares, and report; see [tuning](test/tuning.md). Two acceptance checks from the specification were never run against real components and are listed in [status](status.md): a deliberately omitted run reported as missing, and a task stopped by a limit on the Modal runner.
 
-**Open decision (2026-11-19), still open.** A task executes at most one plan. Whether one task may execute several plans, each approved separately and sharing the task's limits, belongs to the design of smaller execution tools that replace `run_plan`, which comes next.
+**Open decision (2026-11-19), settled.** A task executes at most one plan. Whether one task may execute several plans, each approved separately and sharing the task's limits, is settled in [M7](#m7-lightweight-harness-planned): up to 4 plans per task.
+
+## M7: Lightweight harness (planned)
+
+**What the researcher can do.** Add a simulator or a metric without changing harness code, watch the agent pilot a plan before running all of it, and approve up to 4 plans in one task.
+
+**Scope:** the eight changes in [Lightweight harness](architecture.md#lightweight-harness-m7-planned-not-built). Hard rules 3 to 7 are unchanged; the spec sections on permitted edits, custom metrics, run and task status, what each task saves, literature sources, and acceptance change with the code that changes them.
+
+**Order of work.** Each step is merged alone and followed by a tuning run compared with `tune-20261125-001238`; a step whose mean score drops by more than 0.5 or whose code tasks fail is reverted or fixed before the next.
+
+1. Metric scripts (item 1), with example scripts for today's four metrics.
+2. Entrypoints in the images and simulators as data (item 2).
+3. Agent-written report and the smaller plan check (items 3 and 4).
+4. Citations shown instead of refused, grounded numbers removed, search scope (items 5 to 7).
+5. Runs in parts, `plan_status`, and up to 4 plans (item 8).
+
+**Test doubles:** FakeRunner and FakeModal run the entrypoint and metric script contract with fixture output; ScriptedModel drives each rule.
+
+**Acceptance (planned)**
+
+- Offline: a metric value names its script's hash, and rerunning the script on the saved raw output gives the same value; a plan runs on a simulator defined by a TOML file and a fixture image; a selection outside the plan is refused and a recorded run is not repeated; a run on edited source that differs from the validated one reruns the check first; a fifth plan is refused; unrun planned runs are `missing`; old tasks still report, judge, and export.
+- Live: SimBlock and BlockSim give the same metric values as today's adapters on the same raw output; a deliberately wrong selfish-mining strategy fails a validation check the agent wrote.
+- Tuning: the mean score stays within 0.5 of the baseline, tool errors drop, and cost per task rises by no more than $0.15.

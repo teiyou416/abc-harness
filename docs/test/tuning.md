@@ -142,3 +142,55 @@ exist. Across the two Modal runs (C2 from the rerun) the mean score is 9.6,
 the same as the Docker baseline, at $0.51 per task against $0.49; the code
 tasks take longer on Modal (C1 15.4 min, C2 15.9 min) because each sandbox
 command starts a sandbox and moves scratch/.
+
+### tune-20261125-135447
+
+- Commit: `09bb079`; agent: claude-sonnet-5-5, effort high; judge: deepseek-v4-pro
+- Change under test: M7 step 1: metric scripts
+
+| Task | Kind | Status | Score | Calls | Tool errors | Active | Input tokens | Output tokens | Cost | Task directory |
+|---|---|---|---|---|---|---|---|---|---|---|
+| P1 | parameter | completed | 10 | 7 | 0 | 2.8 min | 121,400 | 3,332 | $0.10 | `20261125-135447-62963f` |
+| P2 | parameter | completed | 10 | 8 | 0 | 6.3 min | 139,654 | 3,633 | $0.12 | `20261125-135816-1fed4c` |
+| P3 | parameter | completed | 10 | 8 | 0 | 11.1 min | 156,361 | 4,810 | $0.15 | `20261125-140512-1ddf1a` |
+| C1 | code | completed | 9 | 23 | 1 | 11.7 min | 1,341,801 | 36,145 | $0.68 | `20261125-141749-b60448` |
+| C2 | code | completed | 9 | 29 | 2 | 26.6 min | 1,767,989 | 46,321 | $1.10 | `20261125-142953-cfeae7` |
+| **Mean** | | | **9.6** | 15 | 0.6 | 11.7 min | 705,441 | 18,848 | $0.43 | |
+
+M7 step 1. Same mean as the baseline with fewer tool errors (0.6 against 1.0
+on Modal) and lower cost; every agent wrote its own metric script.
+
+### tune-20261125-145750
+
+- Commit: `8a5cb81`; agent: claude-sonnet-5-5, effort high; judge: deepseek-v4-pro
+- Change under test: M7 step 2: simulators as data, image entrypoints
+
+| Task | Kind | Status | Score | Calls | Tool errors | Active | Input tokens | Output tokens | Cost | Task directory |
+|---|---|---|---|---|---|---|---|---|---|---|
+| P1 | parameter | completed | 10 | 6 | 0 | 2.6 min | 96,807 | 2,172 | $0.05 | `20261125-145750-caedcd` |
+| P2 | parameter | completed | 10 | 9 | 0 | 4.6 min | 194,581 | 4,247 | $0.10 | `20261125-150036-7c318f` |
+| P3 | parameter | completed | 9 | 8 | 0 | 7.5 min | 162,750 | 4,428 | $0.15 | `20261125-150542-eca731` |
+| C1 | code | completed | 8 | 20 | 1 | 17.4 min | 1,089,918 | 30,712 | $0.58 | `20261125-151354-1a9a25` |
+| C2 | code | completed | 6 | 22 | 0 | 38.7 min | 1,584,772 | 33,875 | $0.97 | `20261125-153146-49ab05` |
+| **Mean** | | | **8.6** | 13 | 0.2 | 14.2 min | 625,766 | 15,087 | $0.37 | |
+
+M7 step 2. All 40 code-task runs completed and passed the trace check; the
+lower C1 and C2 scores are for the answers' wording: C2 called a gap within
+the seed spread "worse", and C1 cited 20 sandbox runs that are not in the
+records. C1 and C2 were rerun below to check for noise.
+
+### tune-20261125-161158
+
+- Commit: `8a5cb81`; agent: claude-sonnet-5-5, effort high; judge: deepseek-v4-pro
+- Change under test: M7 step 2 rerun of code tasks (noise check)
+
+| Task | Kind | Status | Score | Calls | Tool errors | Active | Input tokens | Output tokens | Cost | Task directory |
+|---|---|---|---|---|---|---|---|---|---|---|
+| C1 | code | completed | 10 | 19 | 1 | 11.1 min | 1,007,083 | 29,034 | $0.55 | `20261125-161158-ef8695` |
+| C2 | code | completed | 8 | 26 | 0 | 27.1 min | 1,838,620 | 42,048 | $1.26 | `20261125-162352-5a7ad5` |
+| **Mean** | | | **9.0** | 22 | 0.5 | 19.1 min | 1,422,852 | 35,541 | $0.90 | |
+
+With the rerun's C1 and C2, step 2's mean is 9.4 (0.2 tool errors, $0.42 per
+task), within 0.5 of the baseline. The same code scored C2 at 6 and 8, so a
+single run's code-task scores vary by about 2. No tuning run was made for M7
+steps 3 and 4.

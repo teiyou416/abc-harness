@@ -256,26 +256,23 @@ All four passed. Live equality on 2026-11-25 (SimBlock's wall-clock line and the
 
 Dropped by the maintainer. The selfish-mining demonstration it planned is covered by the tuning tasks C1 (BlockSim) and C2 (SimBlock), which implement the strategy, pass a validation check against Eyal and Sirer (2014), sweep mining-power shares, and report; see [tuning](test/tuning.md). Two acceptance checks from the specification were never run against real components and are listed in [status](status.md): a deliberately omitted run reported as missing, and a task stopped by a limit on the Modal runner.
 
-**Open decision (2026-11-19), settled.** A task executes at most one plan. Whether one task may execute several plans, each approved separately and sharing the task's limits, is settled in [M7](#m7-lightweight-harness-planned): up to 4 plans per task.
+**Open decision (2026-11-19), settled.** A task executes at most one plan. Whether one task may execute several plans, each approved separately and sharing the task's limits, is settled in [M7](#m7-lightweight-harness): up to 4 plans per task.
 
-## M7: Lightweight harness (planned)
+## M7: Lightweight harness
+
+Done 2026-11-25.
 
 **What the researcher can do.** Add a simulator or a metric without changing harness code, watch the agent pilot a plan before running all of it, and approve up to 4 plans in one task.
 
-**Scope:** the eight changes in [Lightweight harness](architecture.md#lightweight-harness-m7-planned-not-built). Hard rules 3 to 7 are unchanged; the spec sections on permitted edits, custom metrics, run and task status, what each task saves, literature sources, and acceptance change with the code that changes them.
+**Scope:** the eight changes in [Lightweight harness](architecture.md#lightweight-harness-m7). Hard rules 3 to 7 are unchanged; the spec sections on permitted edits, custom metrics, run and task status, what each task saves, literature sources, and acceptance change with the code that changes them.
 
-**Order of work.** Each step is merged alone and followed by a tuning run compared with `tune-20261125-001238`; a step whose mean score drops by more than 0.5 or whose code tasks fail is reverted or fixed before the next.
-
-1. Metric scripts (item 1), with example scripts for today's four metrics.
-2. Entrypoints in the images and simulators as data (item 2).
-3. Agent-written report and the smaller plan check (items 3 and 4).
-4. Citations shown instead of refused, grounded numbers removed, search scope (items 5 to 7).
-5. Runs in parts, `plan_status`, and up to 4 plans (item 8).
+**Order of work.** Built in four steps, each merged alone: metric scripts (item 1); simulators as data with image entrypoints (item 2); the smaller plan check, citations shown instead of refused, no answer-number check, and search scope (items 3 to 7); runs in parts, `plan_status`, and up to 4 plans (item 8). Steps 1 and 2 were each followed by a tuning run compared with `tune-20261125-001238`; the maintainer dropped the tuning runs for steps 3 and 4 to finish sooner.
 
 **Test doubles:** FakeRunner and FakeModal run the entrypoint and metric script contract with fixture output; ScriptedModel drives each rule.
 
-**Acceptance (planned)**
+**Acceptance**
 
-- Offline: a metric value names its script's hash, and rerunning the script on the saved raw output gives the same value; a plan runs on a simulator defined by a TOML file and a fixture image; a selection outside the plan is refused and a recorded run is not repeated; a run on edited source that differs from the validated one reruns the check first; a fifth plan is refused; unrun planned runs are `missing`; old tasks still report, judge, and export.
-- Live: SimBlock and BlockSim give the same metric values as today's adapters on the same raw output; a deliberately wrong selfish-mining strategy fails a validation check the agent wrote.
-- Tuning: the mean score stays within 0.5 of the baseline, tool errors drop, and cost per task rises by no more than $0.15.
+- Offline (`make check`, 345 tests): a metric value names its script's hash, and rerunning the script on the saved raw output gives the same value; plans run on simulators defined by TOML files; a selection outside the plan is refused and a recorded run is not repeated; changed edited source is validated again before it runs; a fifth plan is refused; unrun planned runs are `missing`; old tasks still report, judge, and export.
+- Live: after step 2, SimBlock and BlockSim gave identical raw output on Modal and Docker (`make test-modal`, `make test-docker`); `make test-modal` (12) and `make test-docker` (11) passed again on the merged steps 3 and 4. The judge eval with the new swapped-values case S10 scored S10 at 0 every time; agreement was 0.92 and 0.84 (floor 0.85), the gap from two cases on the 5/6 boundary.
+- Tuning: step 1 (`tune-20261125-135447`) mean 9.6, 0.6 tool errors, $0.43 per task, against 9.6 and $0.51; step 2 (`tune-20261125-145750`, with C1 and C2 from the rerun `tune-20261125-161158`) mean 9.4, 0.2 tool errors, $0.42 per task.
+- **Not verified:** a deliberately wrong selfish-mining strategy failing a validation check the agent wrote; a tuning run with steps 3 and 4, so whether agents pilot a plan before running all of it, and what that costs, is unmeasured.

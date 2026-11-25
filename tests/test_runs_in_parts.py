@@ -5,7 +5,8 @@ from __future__ import annotations
 
 import json
 
-from doubles.scripted_model import ScriptedModel, last_tool_result, text_turn, tool_turn, write_metrics
+from doubles.fake_runner import FakeRunner
+from doubles.scripted_model import EXAMPLE_METRICS, ScriptedModel, last_tool_result, text_turn, tool_turn, write_metrics
 from test_agent import decisions, plan_input
 from test_agent import run as run_simblock
 from test_edits import STRATEGY, edit_plan
@@ -132,3 +133,57 @@ def test_a_task_runs_at_most_four_plans(tmp_path):
     result, _ = run_simblock(model, decisions(*[("approve", "")] * (MAX_PLANS + 1)), tmp_path)
     assert f"already ran {MAX_PLANS} plans" in said(model, len(steps) - 1)
     assert len(json.loads((result.artifact_dir / "manifest.json").read_text())["executed_plans"]) == MAX_PLANS
+
+
+def test_a_new_plan_and_targeted_remeasurement_leave_other_runs_alone(tmp_path):
+    script = (EXAMPLE_METRICS / "simblock.py").read_text()
+    model = ScriptedModel([
+        tool_turn("propose_plan", plan_input()), write_metrics(script=script), run_part(),
+        tool_turn("propose_plan", second_plan()), write_metrics(script=script + "\n# B\n"), run_part(),
+        write_metrics(script=script + "\n# corrected B\n"),
+        run_part(seeds=[1], remeasure_with="analysis/metrics.py"), text_turn("Done."),
+    ])
+    result, runner = run_simblock(model, decisions(("approve", ""), ("approve", "")), tmp_path)
+    assert result.status == "completed", result.stop_reason
+    assert len(runner.runs) == 6
+    scripts = {r.run_id: (result.artifact_dir / r.metric_script).read_text() for r in result.runs}
+    assert scripts["slow__seed-1"] == script
+    assert scripts["huge__seed-2"] == script + "\n# B\n"
+    assert scripts["huge__seed-1"] == script + "\n# corrected B\n"
+    events = [json.loads(line) for line in (result.artifact_dir / "trace.jsonl").read_text().splitlines()]
+    assert sum(e["event"] == "run_measured" for e in events) == 7
+
+
+def test_new_metric_script_must_pass_validation_before_remaining_runs(tmp_path):
+    from test_metrics import POOL_SCRIPT, coding_with, prints_share
+
+    steps = coding_with(POOL_SCRIPT)[:-2] + [
+        run_part(seeds=[1]),
+        write_metrics(script=POOL_SCRIPT.replace('"pool_share": share', '"pool_share": 0.0')),
+        run_part(seeds=[2]), tool_turn("plan_status", {}), text_turn("Stopping after the pilot."),
+    ]
+    result, runner, model = run_blocksim(steps, tmp_path, runner=FakeRunner(stdout_extra=prints_share))
+    queried = json.loads(said(model, len(steps) - 1))
+    assert result.status == queried["task_status"] == "partial"
+    assert not queried["validation"]["passed"]
+    assert "no configuration was run" not in (result.artifact_dir / "report.md").read_text()
+    assert {r for r in runner.runs if not r.startswith("validation-")} == {"honest__seed-1", "selfish__seed-1"}
+    assert len(runner.runs) == 3
+
+
+def test_remeasure_only_uses_saved_output_and_keeps_prior_measurement(tmp_path):
+    original = (EXAMPLE_METRICS / "simblock.py").read_text()
+    model = ScriptedModel([
+        tool_turn("propose_plan", plan_input()), write_metrics(script=original), run_part(seeds=[1]),
+        write_metrics(script=original + "\n# revised\n"),
+        run_part(configurations=["fast"], remeasure_with="analysis/metrics.py"),
+        lambda m: tool_turn("run_plan", {
+            "plan_version": version_of(m), "configurations": ["fast"], "seeds": [1],
+            "remeasure_with": json.loads(last_tool_result(m)["content"])["metric_scripts"]["slow__seed-1"],
+        }), text_turn("Stopping after one seed."),
+    ])
+    result, runner = run_simblock(model, decisions(("approve", "")), tmp_path)
+    assert result.status == "partial" and runner.runs == ["slow__seed-1", "fast__seed-1"]
+    events = [json.loads(line) for line in (result.artifact_dir / "trace.jsonl").read_text().splitlines()]
+    versions = [e["metric_script"] for e in events if e["event"] == "run_measured" and e["run_id"] == "fast__seed-1"]
+    assert len(versions) == 3 and versions[0] == versions[2] != versions[1]

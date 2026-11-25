@@ -132,10 +132,9 @@ def write_report(
     definitions = {name: d for p in plans for name, d in p.metric_definitions.items()}
     lines += ["", "## Results", ""]
     lines += [
-        "Each value is the mean over completed runs, with the sample standard deviation and the number of runs. "
-        "The agent's metric script computed every value from each run's raw output"
-        + (f" ([{manifest['metric_script']}]({manifest['metric_script']}))" if manifest.get("metric_script") else "")
-        + "; the plan defines each metric:",
+        ("Each value is the mean over completed runs, with the sample standard deviation and the number of runs. "
+         "Each row of [results.json](results.json) names the metric script used for that run. "
+         "Earlier measurements and their script versions are in [trace.jsonl](trace.jsonl). Metric definitions:"),
         "",
         *(f"- `{name}`: {definition}" for name, definition in definitions.items()),
         "",
@@ -157,15 +156,18 @@ def write_report(
         diff = f"[diff]({r.diff_file})" if r.diff_file else "-"
         lines.append(f"| {r.run_id} | {status} | " + " | ".join(metric_cells) + f" | {raw} | {diff} |")
 
+    scripts = {r.metric_script for r in records if r.plan_version == plan.version and r.metric_script}
+    script = min(scripts) if scripts else manifest.get("metric_script")
     lines += [
         "",
         "## Reproduce",
         "",
-        "Rerun the approved plan:",
+        "Rerun the last approved plan using one of its saved metric scripts:" if len(scripts) > 1
+        else "Rerun the approved plan:",
         "",
         "```bash",
         f"uv run abc-harness run {manifest.get('plan_file') or artifact_dir / 'plan.json'}"
-        + (f" --metrics {artifact_dir / manifest['metric_script']}" if manifest.get("metric_script") else ""),
+        + (f" --metrics {artifact_dir / script}" if script else ""),
         "```",
         "",
         ("Recalculate a run's metrics: run the metric script named in its row of `results.json` in the plot image, "
@@ -325,7 +327,7 @@ def _code_changes(artifact_dir: Path, plan: Plan, manifest: dict[str, Any]) -> l
     lines += ["", f"Validation check: {check.get('description', '')}"]
     if result_path.exists():
         result = json.loads(result_path.read_text(encoding="utf-8"))
-        verdict = "**passed**" if result["passed"] else "**failed; no configuration was run**"
+        verdict = "**passed**" if result["passed"] else "**failed**"
         if "expected" in result:  # a task from before validation scripts
             mean = "no data" if result["mean"] is None else format_value(result["mean"])
             lines += ["", (f"Mean {result['metric']} over {result['n']} of {result['planned']} validation runs: {mean}; "

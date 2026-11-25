@@ -286,3 +286,8 @@ Done 2026-11-25. From a review of M7 that the maintainer accepted: a mean within
 - The prompt asks for a check a plausible bug would fail, and to copy the example metric script unchanged when its metrics match.
 
 **Acceptance.** Offline: a mean-within-tolerance script passes and fails as the numeric check did; a script that reads raw output and exits 1 stops the task with its printed reason in the stop reason and report; an old plan loads as legacy. **Not verified:** a live run in which an agent writes a check script, and a deliberately wrong strategy against it.
+
+
+### Agent-selected batches and remeasurement
+
+The agent chooses when to run a batch, stop, request a follow-up plan, or analyze selected saved runs. A local Docker comparison replayed the same scripted tool calls on `b9ec89b` and the new implementation. Both ran six SimBlock simulations across two approved fixture plans. The agent changed the metric script for plan B and then revised one B measurement. Final metric values matched. There were 16 metric computations before and 7 after. One run per version took 7.07 s and 5.53 s respectively. Modal timing and live model choices were not measured.

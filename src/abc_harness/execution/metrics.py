@@ -18,6 +18,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -42,8 +43,12 @@ class NoMetricScript(Exception):
     """The agent has not written analysis/metrics.py yet."""
 
 
-def snapshot(task: Task) -> str:
+def snapshot(task: Task, path: str = SCRIPT) -> str:
     """Keep the current script as analysis/metrics-<sha>.py; return that path relative to the artifact directory."""
+    if path != SCRIPT:
+        if re.fullmatch(r"analysis/metrics-[0-9a-f]{12}\.py", path) and (task.artifact_dir / path).is_file():
+            return path
+        raise NoMetricScript("choose analysis/metrics.py or a saved metric script from this task")
     source = task.workspace.root / SCRIPT
     if not source.is_file():
         raise NoMetricScript(f"write {SCRIPT} first: it reads one run's raw output from /data and writes "

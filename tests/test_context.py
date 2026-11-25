@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import json
+import shutil
 from types import SimpleNamespace
 
 import pytest
 from doubles.fake_runner import FakeRunner
-from doubles.scripted_model import ScriptedModel, text_turn, tool_turn
+from doubles.metrics import metrics
+from doubles.scripted_model import EXAMPLE_METRICS, ScriptedModel, text_turn, tool_turn
 
 from abc_harness.agent import loop as agent_module
 from abc_harness.agent import model as model_module
@@ -80,11 +82,13 @@ def test_task_state_comes_from_harness_records(tmp_path):
     task = Task(FakeRunner(), tmp_path / "runs", Budget())
     plan = validate_plan({
         "title": "Intervals", "question": "q", "simulator": "simblock", "rationale": "r", "seeds": [1, 2],
-        "metrics": ["orphan_rate"], "run_timeout_seconds": 5,
+        "metrics": metrics("orphan_rate"), "run_timeout_seconds": 5,
         "baseline": {"NUM_OF_NODES": 10, "END_BLOCK_HEIGHT": 3}, "configurations": [{"name": "base"}],
     })  # fmt: skip
     task.add_plan(plan)
     task.review(plan, lambda p: ("approve", ""))
+    (task.workspace.root / "analysis").mkdir(parents=True)
+    shutil.copyfile(EXAMPLE_METRICS / "simblock.py", task.workspace.root / "analysis" / "metrics.py")
     task.execute(plan)
     state = task_state(task, [("How many nodes?", "Ten.")])
     assert f"approve `{plan.version}`" in state

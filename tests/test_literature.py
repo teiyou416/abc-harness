@@ -6,8 +6,16 @@ import json
 
 import pytest
 from doubles.fake_runner import FakeClock, FakeRunner
+from doubles.metrics import metrics
 from doubles.recorded_http import RECORDED, FakeTime, RecordedFetcher, recorded_literature
-from doubles.scripted_model import ScriptedModel, last_tool_result, run_last_proposed, text_turn, tool_turn
+from doubles.scripted_model import (
+    ScriptedModel,
+    last_tool_result,
+    run_last_proposed,
+    text_turn,
+    tool_turn,
+    write_metrics,
+)
 
 from abc_harness.agent.loop import run_agent_task
 from abc_harness.execution.limits import Budget
@@ -136,7 +144,7 @@ def blocksim_plan(**extra):
     return {
         "title": "Delay and stale rate", "question": "q", "simulator": "blocksim",
         "rationale": "BS-M2 models delay; SimBlock lacks per-miner hash power (SB-N3).", "seeds": [1, 2],
-        "metrics": ["stale_rate"], "run_timeout_seconds": 30,
+        "metrics": metrics("stale_rate"), "run_timeout_seconds": 30,
         "baseline": {"simTime": 86400, "HASH_POWERS": [50, 20, 30]},
         "configurations": [{"name": "base"}, {"name": "slow", "params": {"Bdelay": 60}}], **extra,
     }  # fmt: skip
@@ -157,6 +165,7 @@ def test_agent_searches_reads_and_cites_and_the_report_shows_where(tmp_path):
         tool_turn("read_paper", {"paper": "arxiv:2007.05614"}),
         tool_turn("read_file", {"path": "task/papers/2007.05614.txt", "offset": 26, "limit": 2}),
         tool_turn("propose_plan", blocksim_plan(citations=[citation])),
+        write_metrics("blocksim"),
         run_last_proposed,
         text_turn("Done; relied on Efficient MDP Analysis for Selfish-Mining in Blockchains."),
     ])  # fmt: skip
@@ -301,7 +310,7 @@ def figure_flow(citation, view=True):
 def test_agent_views_a_figure_and_cites_a_reading(tmp_path):
     literature, _ = recorded_literature()
     rendered = []
-    model = ScriptedModel([*figure_flow(FIGURE_READING), run_last_proposed, text_turn("Done.")])
+    model = ScriptedModel([*figure_flow(FIGURE_READING), write_metrics("blocksim"), run_last_proposed, text_turn("Done.")])
     result = run_agent(model, tmp_path, literature, review=lambda p: rendered.append(p.render()) or ("approve", ""))
     assert result.status == "completed", result.stop_reason
     sent = model.calls[3][-1]["content"][0]["content"]

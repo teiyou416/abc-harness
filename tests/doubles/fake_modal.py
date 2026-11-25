@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import io
 import shutil
+import subprocess
+import sys
 import tarfile
 import tempfile
 from collections.abc import Callable, Mapping
@@ -66,8 +68,14 @@ class FakeSandbox:
         self.terminated = True
 
 
-def _simulate(command: str, workdir: Path, image: str) -> int:
-    """Write what a completed run of this image writes, as FakeRunner does."""
+def _simulate(command: str, workdir: Path, image: str) -> int | tuple[int, bytes]:
+    """Write what a completed run of this image writes, as FakeRunner does; in the plot image, run the script."""
+    if image == "plot":
+        root = workdir.parent
+        code = (root / "work" / "figure.py").read_text()
+        code = code.replace('"/data"', repr(str(root / "data"))).replace('"/out"', repr(str(root / "out")))
+        done = subprocess.run([sys.executable, "-I", "-c", code], check=False, capture_output=True)
+        return done.returncode, done.stdout + done.stderr
     runner = FakeRunner()
     if image == "blocksim":
         runner._write_blocksim(workdir, "complete")

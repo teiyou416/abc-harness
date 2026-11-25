@@ -7,7 +7,15 @@ import tarfile
 
 import pytest
 from doubles.fake_runner import FakeClock, FakeRunner
-from doubles.scripted_model import ScriptedModel, last_tool_result, run_last_proposed, text_turn, tool_turn
+from doubles.metrics import metrics
+from doubles.scripted_model import (
+    ScriptedModel,
+    last_tool_result,
+    run_last_proposed,
+    text_turn,
+    tool_turn,
+    write_metrics,
+)
 
 from abc_harness.agent.loop import run_agent_task
 from abc_harness.execution.export import export_task
@@ -24,7 +32,7 @@ def edit_plan(**overrides):
     plan = {
         "title": "Selfish mining", "question": "q", "simulator": "blocksim",
         "rationale": "BlockSim lacks selfish mining (BS-N2); SimBlock too (SB-N1).", "seeds": [1, 2],
-        "metrics": ["stale_rate", "node0_block_share"], "run_timeout_seconds": 30, "baseline": BASE,
+        "metrics": metrics("stale_rate", "node0_block_share"), "run_timeout_seconds": 30, "baseline": BASE,
         "configurations": [{"name": "selfish"}, {"name": "honest", "edits": False}],
         "permitted_edits": [{"path": STRATEGY, "purpose": "node 0 withholds blocks"}],
         "validation": {"description": "Eyal and Sirer closed form", "params": {"HASH_POWERS": [1, 2]}, "seeds": [7],
@@ -54,7 +62,7 @@ def said(model, call):
     ({"permitted_edits": [{"path": "../evil.py", "purpose": "x"}]}, "plain path"),
     ({"permitted_edits": [{"path": "/etc/passwd", "purpose": "x"}]}, "plain path"),
     ({"permitted_edits": [{"path": STRATEGY}]}, "path and a purpose"),
-    ({"metrics": ["stale_rate"]}, "validation metric must be one of"),
+    ({"metrics": metrics("stale_rate")}, "validation metric must be one of"),
 ])  # fmt: skip
 def test_edit_plans_are_validated(change, message):
     data = edit_plan(**change)
@@ -84,6 +92,7 @@ def coding_steps(plan=None):
         tool_turn("write_file", {"path": STRATEGY, "content": "SELFISH = True\n"}),
         tool_turn("write_file", {"path": "scratch/test_strategy.py", "content": "assert True\n"}),
         tool_turn("run_command", {"command": "python /work/scratch/test_strategy.py"}),
+        write_metrics("blocksim"),
         run_last_proposed_after_tools,
         text_turn("Done."),
     ]
@@ -178,9 +187,9 @@ def test_a_change_outside_the_permitted_files_blocks_the_run(tmp_path):
         return run_last_proposed_after_tools(messages)
 
     steps = [tool_turn("propose_plan", edit_plan()), tool_turn("write_file", {"path": STRATEGY, "content": "x\n"}),
-             tamper, lambda m: text_turn(last_tool_result(m)["content"])]  # fmt: skip
+             write_metrics("blocksim"), tamper, lambda m: text_turn(last_tool_result(m)["content"])]  # fmt: skip
     _, runner, model = run(steps, tmp_path)
-    assert "does not permit: InputsConfig.py" in said(model, 3)
+    assert "does not permit: InputsConfig.py" in said(model, 4)
     assert runner.runs == []
 
 
@@ -219,7 +228,7 @@ def test_read_file_lists_and_reads_the_original_source(tmp_path):
 def test_a_plan_without_edits_runs_as_before(tmp_path):
     data = edit_plan(configurations=[{"name": "base"}])
     del data["permitted_edits"], data["validation"]
-    steps = [tool_turn("propose_plan", data), run_last_proposed, text_turn("ok")]
+    steps = [tool_turn("propose_plan", data), write_metrics("blocksim"), run_last_proposed, text_turn("ok")]
     result, runner, _ = run(steps, tmp_path)
     assert result.status == "completed" and runner.runs == ["base__seed-1", "base__seed-2"]
     assert not (result.artifact_dir / "validation.json").exists()

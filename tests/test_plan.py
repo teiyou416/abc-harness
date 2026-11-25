@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from doubles.metrics import metrics
 
 from abc_harness.planning.plan import PlanError, load_plan, validate_plan
 from abc_harness.simulators import SimulatorError
@@ -34,7 +35,7 @@ def _plan_data(**overrides):
         "simulator": "simblock",
         "rationale": "r",
         "seeds": [1],
-        "metrics": ["t90_ms"],
+        "metrics": metrics("t90_ms"),
         "run_timeout_seconds": 10,
         "baseline": {"NUM_OF_NODES": 10, "END_BLOCK_HEIGHT": 3},
         "configurations": [{"name": "base"}],
@@ -53,7 +54,6 @@ def _plan_data(**overrides):
         ({"configurations": [{"name": "a b"}]}, PlanError),
         ({"permitted_edits": ["src/x.java"]}, PlanError),
         ({"simulator": "ethereum"}, SimulatorError),
-        ({"metrics": ["throughput"]}, SimulatorError),
         ({"baseline": {"NUM_OF_NODES": 10}}, SimulatorError),
         ({"baseline": {"NUM_OF_NODES": 10, "END_BLOCK_HEIGHT": 3, "ALGO": "x"}}, SimulatorError),
         ({"baseline": {"NUM_OF_NODES": 1, "END_BLOCK_HEIGHT": 3}}, SimulatorError),

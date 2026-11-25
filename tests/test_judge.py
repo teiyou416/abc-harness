@@ -4,7 +4,7 @@ import json
 
 import pytest
 from doubles.fake_runner import FakeRunner
-from doubles.scripted_model import ScriptedModel, run_last_proposed, text_turn, tool_turn
+from doubles.scripted_model import ScriptedModel, run_last_proposed, text_turn, tool_turn, write_metrics
 from test_literature import blocksim_plan
 
 from abc_harness.agent.judge import (
@@ -29,7 +29,7 @@ VERDICT = json.dumps({"conclusion_supported": 4, "reason": "Two runs cannot supp
 def finished_task(tmp_path, answer=ANSWER):
     """An agent task that executed a plan (fake runner) and ended with `answer`."""
     session = ChatSession(tmp_path / "runs")
-    agent = ScriptedModel([tool_turn("propose_plan", blocksim_plan()), run_last_proposed, text_turn(answer)])
+    agent = ScriptedModel([tool_turn("propose_plan", blocksim_plan()), write_metrics("blocksim"), run_last_proposed, text_turn(answer)])
     turn = session.run_turn("Does delay raise the stale rate?", agent, FakeRunner(), lambda q: "",
                             lambda p: ("approve", ""))  # fmt: skip
     return session, turn.artifact_dir

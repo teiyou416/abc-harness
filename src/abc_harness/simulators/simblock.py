@@ -5,25 +5,17 @@ generator with a hard-coded value, so every simulation run gets its own source
 copy with the planned constants and seed written in, and compiles it with
 javac inside the execution image.
 
-Metric definitions (also implemented independently in scripts/recompute_metric.py):
-
-- t90_ms: for each block section in stdout, the propagation time in
-  milliseconds at which ceil(0.9 * NUM_OF_NODES) nodes had received the block;
-  the mean over all blocks that reached that many nodes.
-- orphan_rate: the number of "Orphan" lines divided by the number of all lines
-  in blockList.txt.
+Metrics come from the agent's metric script (execution/metrics.py); the
+example in examples/metrics/simblock.py computes t90_ms and orphan_rate.
 """
 
 from __future__ import annotations
 
-import math
 import re
-import statistics
-from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from abc_harness.simulators.base import SimulatorError
+from abc_harness.simulators.base import SimulatorError, metric_inputs
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SIMBLOCK_COMMIT = "8a1285aa37b832385b0be2ae6f804885a4a7031f"
@@ -55,12 +47,10 @@ PARAM_DOCS: dict[str, tuple[str, str]] = {
 }
 CARD = Path(__file__).with_name("simblock_card.md")
 # Upstream sets END_BLOCK_HEIGHT to 3 with a "TODO revert" note, so a plan
-# must state the chain length it wants. t90_ms depends on NUM_OF_NODES, so a
-# plan must state that too.
+# must state the chain length it wants, and NUM_OF_NODES so the metric script
+# knows it.
 REQUIRED_PARAMS = ("NUM_OF_NODES", "END_BLOCK_HEIGHT")
 
-BLOCK_HEADER = re.compile(r"^\S+@[0-9a-f]+:(\d+)$")
-PROPAGATION_LINE = re.compile(r"^(\d+),(\d+)$")
 
 
 class SimBlock:
@@ -69,7 +59,6 @@ class SimBlock:
     docker_context = REPO_ROOT / "docker" / "simblock"
     source_path_in_image = "/opt/simblock/simulator/src"
     revision_path_in_image = "/opt/simblock/REVISION"
-    supported_metrics = ("t90_ms", "orphan_rate")
 
     def describe(self) -> str:
         """Return the capability card plus the parameter table generated from PARAMS."""
@@ -88,7 +77,7 @@ class SimBlock:
                 *rows,
             ]
         )
-        return f"{CARD.read_text(encoding='utf-8')}\n{table}\n\nRevision: SimBlock {SIMBLOCK_COMMIT}\n"
+        return f"{CARD.read_text(encoding='utf-8')}\n{table}\n\n{metric_inputs(self, 'examples/metrics/simblock.py')}\nRevision: SimBlock {SIMBLOCK_COMMIT}\n"
 
     def validate_params(self, params: dict[str, Any]) -> None:
         unknown = set(params) - set(PARAMS)
@@ -104,11 +93,6 @@ class SimBlock:
                 raise SimulatorError(f"{name} must be a {'number' if java_type == 'float' else 'whole number'}")
             if not low <= value <= high:
                 raise SimulatorError(f"{name} must be between {low} and {high}")
-
-    def validate_metrics(self, metrics: list[str]) -> None:
-        unknown = [m for m in metrics if m not in self.supported_metrics]
-        if unknown or not metrics:
-            raise SimulatorError(f"SimBlock metrics must be chosen from: {', '.join(self.supported_metrics)}")
 
     def apply_params(self, source_dir: Path, params: dict[str, Any], seed: int) -> list[str]:
         self.validate_params(params)
@@ -144,51 +128,9 @@ class SimBlock:
             "static.json": "src/dist/output/static.json",
         }
 
-    def compute_metrics(
-        self, raw_dir: Path, params: dict[str, Any], metrics: Sequence[str] | None = None
-    ) -> dict[str, float]:
-        wanted = self.supported_metrics if metrics is None else metrics
-        values: dict[str, float] = {}
-        if "t90_ms" in wanted:
-            t90 = block_quantile_times(raw_dir / "stdout.txt", 0.9, params["NUM_OF_NODES"])
-            if not t90:
-                raise SimulatorError("no block reached 90% of nodes; t90_ms is undefined")
-            values["t90_ms"] = statistics.fmean(t90)
-        if "orphan_rate" in wanted:
-            values["orphan_rate"] = orphan_rate(raw_dir / "blockList.txt")
-        return values
-
 
 def _replace_once(pattern: re.Pattern[str], replacement: str, text: str, what: str) -> str:
     new_text, count = pattern.subn(replacement, text)
     if count != 1:
         raise SimulatorError(f"expected exactly one {what}, found {count}; the SimBlock source changed")
     return new_text
-
-
-def parse_propagation(stdout: Path) -> list[list[int]]:
-    """Return, for each block section in stdout, the reception times in milliseconds."""
-    sections: list[list[int]] = []
-    current: list[int] | None = None
-    for raw in stdout.read_text(encoding="utf-8").splitlines():
-        line = raw.strip()
-        if BLOCK_HEADER.match(line):
-            current = []
-            sections.append(current)
-        elif current is not None and (m := PROPAGATION_LINE.match(line)):
-            current.append(int(m.group(2)))
-        else:
-            current = None
-    return [s for s in sections if s]
-
-
-def block_quantile_times(stdout: Path, quantile: float, num_nodes: int) -> list[int]:
-    needed = math.ceil(quantile * num_nodes)
-    return [sorted(times)[needed - 1] for times in parse_propagation(stdout) if len(times) >= needed]
-
-
-def orphan_rate(block_list: Path) -> float:
-    lines = [line for line in block_list.read_text(encoding="utf-8").splitlines() if line.strip()]
-    if not lines:
-        raise SimulatorError("blockList.txt is empty")
-    return sum(1 for line in lines if line.startswith("Orphan")) / len(lines)

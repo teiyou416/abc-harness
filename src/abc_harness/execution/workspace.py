@@ -3,6 +3,7 @@
     workspace/original/<simulator>/   exported from the execution image; never changed
     workspace/edited/                 the agent's copy; changed only by write_file and edit_file
     workspace/scratch/                the only directory sandbox exec can write to
+    workspace/analysis/               the agent's metric script, kept per version in the artifact directory
     workspace/runs/<run_id>/          one copy per simulation run, removed after its output is saved
 
 The agent may read the original source before approval. Writing, and running commands, need an approved
@@ -19,6 +20,7 @@ from abc_harness.execution.runner import Runner
 from abc_harness.simulators import get_simulator
 
 SCRATCH_PREFIX = "scratch/"
+ANALYSIS_PREFIX = "analysis/"  # the agent's metric script (execution/metrics.py)
 
 
 class EditRefused(Exception):
@@ -61,12 +63,14 @@ class Workspace:
         return self.edited_dir
 
     def target(self, path: str, permitted: list[str]) -> Path:
-        """Resolve a write: a permitted source file, or any file under scratch/."""
+        """Resolve a write: a permitted source file, or any file under scratch/ or analysis/."""
         pure = PurePosixPath(path)
         if pure.is_absolute() or ".." in pure.parts or not pure.parts:
             raise EditRefused(f"{path!r} must be a plain relative path")
         if path.startswith(SCRATCH_PREFIX):
             return self.scratch_dir / path[len(SCRATCH_PREFIX) :]
+        if path.startswith(ANALYSIS_PREFIX):
+            return self.root / path
         if path not in permitted:
             allowed = ", ".join(permitted) or "none"
             raise EditRefused(f"{path} is not a permitted edit of the approved plan (permitted: {allowed}; "

@@ -9,8 +9,10 @@ a tag containing "blocksim" gets BlockSim files.
 
 `convert_pdf` stands in for the PDF parser image: it copies a trimmed, recorded
 MinerU output (tests/fixtures/pdf/) whatever the PDF says. `plot` stands in for
-the plot image: it records the script and the data it was given and writes a
-fixed PNG and SVG instead of running matplotlib.
+the plot image. For a figure (its data includes results.json) it records the
+script and the data and writes a fixed PNG and SVG instead of running
+matplotlib. For a metric script it runs the script with this Python, its
+`/data` and `/out` pointed at temporary folders, as the plot image would.
 """
 
 from __future__ import annotations
@@ -18,6 +20,9 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
+import subprocess
+import sys
+import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -70,6 +75,7 @@ class FakeRunner:
     # the plot image: "complete" (default), "fail", "timeout", or "no_output"; and what each call received
     plot_behaviour: str = "complete"
     plot_calls: list[dict[str, object]] = field(default_factory=list)
+    metric_calls: list[str] = field(default_factory=list)  # the metric script of each measured run
     tags: dict[str, str] = field(default_factory=dict)  # tag -> current image ID
     built: dict[str, str] = field(default_factory=dict)  # every image ID that exists -> its tag
 
@@ -161,6 +167,8 @@ class FakeRunner:
 
     def plot(self, image: str, task_id: str, name: str, data: list[Path], script: Path, out_dir: Path,
              timeout_seconds: float) -> RunOutcome:
+        if not any(p.name == "results.json" for p in data):
+            return self._measure(data, script, out_dir)
         self.plot_calls.append({"script": script.read_text(), "data": sorted(p.name for p in data),
                                 "results": json.loads((next(p for p in data if p.name == "results.json")).read_text())})  # fmt: skip
         if self.clock:
@@ -173,6 +181,17 @@ class FakeRunner:
             shutil.copyfile(FIXTURES / "literature" / "arxiv_2007.05614v2_expected_horizon.png", out_dir / "figure.png")
             (out_dir / "figure.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
         return RunOutcome(0, False, 0.5, "plotted 2 configurations\n")
+
+    def _measure(self, data: list[Path], script: Path, out_dir: Path) -> RunOutcome:
+        """Run a metric script locally: /data holds copies of `data`, /out is `out_dir`."""
+        self.metric_calls.append(script.name)
+        with tempfile.TemporaryDirectory() as tmp:
+            for p in data:
+                shutil.copyfile(p, Path(tmp) / p.name)
+            code = script.read_text().replace('"/data"', repr(tmp)).replace('"/out"', repr(str(out_dir)))
+            done = subprocess.run([sys.executable, "-I", "-c", code], check=False, capture_output=True, text=True,
+                                  timeout=60)
+        return RunOutcome(done.returncode, False, 0.1, done.stdout + done.stderr)
 
     def cleanup(self, task_id: str) -> None:
         self.cleanups.append(task_id)

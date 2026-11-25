@@ -6,7 +6,7 @@ import io
 import json
 
 from doubles.fake_runner import FakeRunner
-from doubles.scripted_model import ScriptedModel, run_last_proposed, text_turn, tool_turn
+from doubles.scripted_model import ScriptedModel, run_last_proposed, text_turn, tool_turn, write_metrics
 from test_literature import blocksim_plan
 
 from abc_harness.agent.loop import run_agent_task
@@ -32,6 +32,7 @@ def test_a_status_line_shows_the_current_action_and_milestones_stay(tmp_path):
         tool_turn("describe_simulator", {"simulator": "blocksim"}, text="Checking BlockSim first.",
                   thinking="BlockSim models block intervals directly; check its card."),
         tool_turn("propose_plan", blocksim_plan()),
+        write_metrics("blocksim"),
         run_last_proposed,
         text_turn("Done."),
     ])  # fmt: skip
@@ -39,7 +40,7 @@ def test_a_status_line_shows_the_current_action_and_milestones_stay(tmp_path):
     # Lasting lines: each tool call, the approval, and the final answer; not each model call or run.
     assert lines[:2] == ["● describe_simulator blocksim", "● propose_plan blocksim"]
     assert lines[2].startswith("✓ Plan ") and "approved (4 runs)" in lines[2]
-    assert lines[3:] == ["● run_plan", "Done."]
+    assert lines[3:] == ["● write_file analysis/metrics.py", "● run_plan", "Done."]
     # The status line is redrawn in place (\r) and says what is happening now.
     drawn = [part.split(" · ")[0][2:] for part in screen.split("\r") if " · " in part]
     states = [s for i, s in enumerate(drawn) if i == 0 or s != drawn[i - 1]]
@@ -89,7 +90,7 @@ def test_summary_lists_run_statistics_not_results(tmp_path, write_plan):
     runs = len(result.runs)
     assert f"Simulation runs: {runs} of {runs} completed" in summary and "Report: " in summary
     plan = json.loads((result.artifact_dir / "plan.json").read_text())
-    assert not any(metric in summary for metric in plan["metrics"])  # results stay in report.md
+    assert not any(m["name"] in summary for m in plan["metrics"])  # results stay in report.md
 
 
 def test_agent_summary_counts_model_calls_tokens_and_tools(tmp_path):

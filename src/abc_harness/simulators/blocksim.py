@@ -7,22 +7,18 @@ Bitcoin block, forces one upstream run per simulation run (repetitions come
 from seeds), and seeds `random` and `numpy.random` in `Main.py`. The Ethereum
 model is not offered: it fits a 39-component mixture model on every run.
 
-Metric definitions (also implemented independently in scripts/recompute_metric.py):
-
-- stale_rate: Stale Blocks divided by Total Blocks in SimOutput.csv.
-- node0_block_share: the share of main-chain blocks (depth > 0 in Chain.csv)
-  mined by node 0.
+Metrics come from the agent's metric script (execution/metrics.py); the
+example in examples/metrics/blocksim.py computes stale_rate and
+node0_block_share.
 """
 
 from __future__ import annotations
 
-import csv
 import re
-from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from abc_harness.simulators.base import SimulatorError
+from abc_harness.simulators.base import SimulatorError, metric_inputs
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 BLOCKSIM_COMMIT = "603361dab49101cdd820dbfd86e19536d841cbae"
@@ -56,7 +52,6 @@ class BlockSim:
     docker_context = REPO_ROOT / "docker" / "blocksim"
     source_path_in_image = "/opt/blocksim/src"
     revision_path_in_image = "/opt/blocksim/REVISION"
-    supported_metrics = ("stale_rate", "node0_block_share")
 
     def describe(self) -> str:
         rows = []
@@ -75,7 +70,7 @@ class BlockSim:
             f"Required: {', '.join(REQUIRED_PARAMS)}. Any other name is refused.", "",
             "| Name | Meaning | Allowed | Upstream value |", "|---|---|---|---|", *rows,
         ])  # fmt: skip
-        return f"{CARD.read_text(encoding='utf-8')}\n{table}\n\nRevision: BlockSim {BLOCKSIM_COMMIT}\n"
+        return f"{CARD.read_text(encoding='utf-8')}\n{table}\n\n{metric_inputs(self, 'examples/metrics/blocksim.py')}\nRevision: BlockSim {BLOCKSIM_COMMIT}\n"
 
     def validate_params(self, params: dict[str, Any]) -> None:
         unknown = set(params) - set(PARAMS)
@@ -99,11 +94,6 @@ class BlockSim:
                 and all(not isinstance(v, bool) and isinstance(v, (int, float)) and v > 0 for v in value)
             ):
                 raise SimulatorError(f"{name} must be a list of {low} to {high} positive numbers")
-
-    def validate_metrics(self, metrics: list[str]) -> None:
-        unknown = [m for m in metrics if m not in self.supported_metrics]
-        if unknown or not metrics:
-            raise SimulatorError(f"BlockSim metrics must be chosen from: {', '.join(self.supported_metrics)}")
 
     def apply_params(self, source_dir: Path, params: dict[str, Any], seed: int) -> list[str]:
         self.validate_params(params)
@@ -152,27 +142,6 @@ class BlockSim:
         files.update({f"{s}.csv": f"output/{s}.csv" for s in ("SimOutput", "Chain", "Profit", "InputConfig")})
         return files
 
-    def compute_metrics(
-        self, raw_dir: Path, params: dict[str, Any], metrics: Sequence[str] | None = None
-    ) -> dict[str, float]:
-        wanted = self.supported_metrics if metrics is None else metrics
-        values: dict[str, float] = {}
-        if "stale_rate" in wanted:
-            sim = _rows(raw_dir / "SimOutput.csv")
-            if len(sim) != 1:
-                raise SimulatorError(f"SimOutput.csv should hold one run, found {len(sim)}")
-            total = float(sim[0]["Total Blocks"])
-            if total <= 0:
-                raise SimulatorError("the run produced no blocks")
-            values["stale_rate"] = float(sim[0]["Stale Blocks"]) / total
-        if "node0_block_share" in wanted:
-            chain = [r for r in _rows(raw_dir / "Chain.csv") if int(float(r["Block Depth"])) > 0]
-            if not chain:
-                raise SimulatorError("the main chain holds no block beyond genesis")
-            node0 = sum(1 for r in chain if r["Miner ID"] and int(float(r["Miner ID"])) == 0)
-            values["node0_block_share"] = node0 / len(chain)
-        return values
-
 
 def _literal(value: Any) -> str:
     return repr(value) if isinstance(value, (bool, str)) else (str(int(value)) if value == int(value) else repr(value))
@@ -188,8 +157,3 @@ def _replace_once(pattern: re.Pattern[str], replacement: str, text: str, what: s
     if count != 1:
         raise SimulatorError(f"expected exactly one {what}, found {count}; the BlockSim source changed")
     return new_text
-
-
-def _rows(path: Path) -> list[dict[str, str]]:
-    with path.open(encoding="utf-8", newline="") as f:
-        return list(csv.DictReader(f))

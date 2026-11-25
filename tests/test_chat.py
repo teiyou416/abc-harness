@@ -7,7 +7,14 @@ import re
 
 import pytest
 from doubles.fake_runner import FakeRunner
-from doubles.scripted_model import ScriptedModel, last_tool_result, run_last_proposed, text_turn, tool_turn
+from doubles.scripted_model import (
+    ScriptedModel,
+    last_tool_result,
+    run_last_proposed,
+    text_turn,
+    tool_turn,
+    write_metrics,
+)
 from test_literature import blocksim_plan
 
 from abc_harness.agent.session import ChatSession
@@ -30,7 +37,7 @@ class Inputs:
 
 
 def experiment(answer="The 60 s delay raised the stale rate."):
-    return [tool_turn("propose_plan", blocksim_plan()), run_last_proposed, text_turn(answer)]
+    return [tool_turn("propose_plan", blocksim_plan()), write_metrics("blocksim"), run_last_proposed, text_turn(answer)]
 
 
 def chat(tmp_path, model, inputs, runner=None, show_answers=True):
@@ -73,7 +80,7 @@ def test_each_request_is_a_task_and_the_next_one_remembers_it(tmp_path):
     assert second.artifact_dir == session.dir / "replies" / second.task_id and second.is_reply
     assert not (tmp_path / "runs" / second.task_id).exists() and (second.artifact_dir / "trace.jsonl").exists()
 
-    memory = first_message(model, 3)
+    memory = first_message(model, 4)
     assert memory.startswith("Which configuration was lower?")
     assert f"### Task 1: `{first.task_id}` (completed" in memory
     assert "Researcher asked: Does delay raise the stale rate?" in memory
@@ -136,7 +143,7 @@ def test_ctrl_c_during_a_task_stops_it_and_the_chat_continues(tmp_path):
             raise KeyboardInterrupt
 
     runner = FakeRunner(inspect=press_ctrl_c)
-    model = ScriptedModel([*experiment()[:2], text_turn("Still here.")])
+    model = ScriptedModel([*experiment()[:3], text_turn("Still here.")])
     inputs = Inputs("Run it.", "approve", "Are you there?", "/quit")
     status, out, (session,) = chat(tmp_path, model, inputs, runner=runner)
     assert status == 0

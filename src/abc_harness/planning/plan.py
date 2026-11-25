@@ -6,6 +6,11 @@ changes the version, so an approval recorded for one version never covers
 another. Plans do not pin an execution image: the task uses the simulator's
 current image and records its ID in the manifest. A plan.json from before
 2026-11-25 may still carry `execution_image`; it loads, and it is ignored.
+
+Each metric is a name and a definition; the agent's metric script computes it
+from each run's raw output (`execution/metrics.py`). A plan.json from before
+metric scripts lists metric names, with `custom_metrics` for the ones it
+defined; it loads for reading, and `Plan.legacy` says it cannot run again.
 """
 
 from __future__ import annotations
@@ -32,11 +37,10 @@ REQUIRED_FIELDS = {
     "baseline": dict,
     "configurations": list,
 }
-OPTIONAL_FIELDS = {"permitted_edits": list, "validation": dict, "execution_image": str, "citations": list,
-                   "custom_metrics": list}  # fmt: skip
+OPTIONAL_FIELDS = {"permitted_edits": list, "validation": dict, "execution_image": str, "citations": list}
 EDIT_FIELDS = {"path", "purpose"}
-CUSTOM_METRIC_FIELDS = {"name", "definition"}
-CUSTOM_METRIC_NAME = re.compile(r"[a-z][a-z0-9_]{0,47}")
+METRIC_FIELDS = {"name", "definition"}
+METRIC_NAME = re.compile(r"[a-z][a-z0-9_]{0,47}")
 VALIDATION_FIELDS = {"description", "params", "seeds", "metric", "expected", "tolerance"}
 VALIDATION_CONFIGURATION = "validation"
 # A citation rests on a quote, or on a figure reading: a value with its uncertainty read off a figure.
@@ -79,17 +83,20 @@ class Plan:
 
     @property
     def metrics(self) -> list[str]:
-        return list(self.data["metrics"])
+        return list(self.metric_definitions)
 
     @property
-    def custom_metrics(self) -> dict[str, str]:
-        """Metrics this plan defines, name -> definition; the edited source prints them as ABC_METRIC lines."""
-        return {m["name"]: m["definition"] for m in self.data.get("custom_metrics", [])}
+    def metric_definitions(self) -> dict[str, str]:
+        """Metric name -> definition, in plan order."""
+        if self.legacy:
+            custom = {m["name"]: m["definition"] for m in self.data.get("custom_metrics", [])}
+            return {m: custom.get(m, f"built-in metric of {self.simulator} before metric scripts") for m in self.data["metrics"]}
+        return {m["name"]: m["definition"] for m in self.data["metrics"]}
 
     @property
-    def builtin_metrics(self) -> list[str]:
-        """The plan's metrics that the simulator adapter computes from the simulator's own output."""
-        return [m for m in self.metrics if m not in self.custom_metrics]
+    def legacy(self) -> bool:
+        """A plan.json from before metric scripts: metric names only. It can be read, not run."""
+        return any(isinstance(m, str) for m in self.data.get("metrics", []))
 
     @property
     def run_timeout_seconds(self) -> int:
@@ -151,12 +158,9 @@ class Plan:
             "",
             f"Seeds: {', '.join(str(s) for s in d['seeds'])}",
             f"Simulation runs: {len(self.runs())} (timeout {d['run_timeout_seconds']}s each)",
-            f"Metrics: {', '.join(d['metrics'])}",
+            "Metrics (the agent's metric script computes each from every run's raw output):",
+            *(f"  {name}: {definition}" for name, definition in self.metric_definitions.items()),
         ]
-        if self.custom_metrics:
-            lines.append("Custom metrics (defined by this plan; the edited source prints `ABC_METRIC <name>=<value>` "
-                         "in each run's stdout, and the harness reads that line):")  # fmt: skip
-            lines += [f"  {name}: {definition}" for name, definition in self.custom_metrics.items()]
         if not self.permitted_paths:
             lines.append("Permitted edits beyond parameters and seeds: none")
         else:
@@ -189,7 +193,8 @@ def canonical_json(data: Any) -> str:
 
 
 def load_plan(path: Path) -> Plan:
-    """Load a plan from TOML (hand-written) or JSON (plan.json in an artifact directory)."""
+    """Load a plan from TOML (hand-written) or JSON (plan.json in an artifact directory). A legacy plan.json loads
+    unchecked, for reading only."""
     text = path.read_text(encoding="utf-8")
     try:
         data = json.loads(text) if path.suffix == ".json" else tomllib.loads(text)
@@ -197,6 +202,8 @@ def load_plan(path: Path) -> Plan:
         raise PlanError(f"{path}: invalid {path.suffix.lstrip('.').upper() or 'TOML'}: {e}") from e
     if not isinstance(data, dict):
         raise PlanError(f"{path}: a plan must be an object")
+    if path.suffix == ".json" and Plan(data).legacy:
+        return Plan(data)
     return validate_plan(data)
 
 
@@ -240,45 +247,28 @@ def validate_plan(data: dict[str, Any]) -> Plan:
         if "reading" in citation and "±" not in citation["reading"]:
             raise PlanError("a figure reading must state its uncertainty with ±, for example '0.954 ± 0.003'")
     simulator = get_simulator(data["simulator"])
-    custom = _validate_custom_metrics(data, simulator)
-    simulator.validate_metrics([m for m in data["metrics"] if m not in custom])
+    _validate_metrics(data["metrics"])
     for config in data["configurations"]:
         simulator.validate_params({**data["baseline"], **config.get("params", {})})
     _validate_edits(data, simulator)
     return Plan(data)
 
 
-def _validate_custom_metrics(data: dict[str, Any], simulator: Any) -> set[str]:
-    """Custom metrics need permitted edits, a new name, a definition, and a place in `metrics`.
-
-    A configuration that runs the original source cannot print them, so a plan whose only metrics are custom must
-    run every configuration on the edited source.
-    """
-    entries = data.get("custom_metrics", [])
-    names = []
-    for entry in entries:
-        if not isinstance(entry, dict) or set(entry) != CUSTOM_METRIC_FIELDS or not all(
-            isinstance(entry[f], str) and entry[f].strip() for f in CUSTOM_METRIC_FIELDS
+def _validate_metrics(metrics: list[Any]) -> None:
+    """Each metric is a new lowercase name with a definition the researcher can check."""
+    if not metrics:
+        raise PlanError("metrics must not be empty")
+    for m in metrics:
+        if not isinstance(m, dict) or set(m) != METRIC_FIELDS or not all(
+            isinstance(m[f], str) and m[f].strip() for f in METRIC_FIELDS
         ):
-            raise PlanError("each custom metric needs exactly a name and a definition")
-        if not CUSTOM_METRIC_NAME.fullmatch(entry["name"]):
-            raise PlanError(f"custom metric name {entry['name']!r} must be lowercase letters, digits, and _")
-        if entry["name"] in simulator.supported_metrics:
-            raise PlanError(f"{entry['name']} is a built-in metric of {data['simulator']} with its own definition; "
-                            "give the custom metric a new name instead of redefining it")  # fmt: skip
-        if entry["name"] not in data["metrics"]:
-            raise PlanError(f"custom metric {entry['name']} must also be listed in metrics")
-        names.append(entry["name"])
+            raise PlanError("each metric needs exactly a name and a definition, e.g. "
+                            '{"name": "orphan_rate", "definition": "orphan blocks / all blocks in blockList.txt"}')  # fmt: skip
+        if not METRIC_NAME.fullmatch(m["name"]):
+            raise PlanError(f"metric name {m['name']!r} must be lowercase letters, digits, and _")
+    names = [m["name"] for m in metrics]
     if len(set(names)) != len(names):
-        raise PlanError("custom metric names must be unique")
-    if names and not data.get("permitted_edits"):
-        raise PlanError("custom metrics need permitted edits: only edited source can print them")
-    if names and all(m in names for m in data["metrics"]):
-        original = [c["name"] for c in data["configurations"] if c.get("edits") is False]
-        if original:
-            raise PlanError(f"configurations {', '.join(original)} run the original source, which cannot print "
-                            "custom metrics, and the plan has no built-in metric; run them on the edited source")  # fmt: skip
-    return set(names)
+        raise PlanError("metric names must be unique")
 
 
 def _validate_edits(data: dict[str, Any], simulator: Any) -> None:
@@ -318,7 +308,7 @@ def _validate_edits(data: dict[str, Any], simulator: Any) -> None:
     numbers = [check["expected"], check["tolerance"]]
     if any(isinstance(n, bool) or not isinstance(n, (int, float)) for n in numbers) or check["tolerance"] <= 0:
         raise PlanError("validation expected must be a number and tolerance a positive number")
-    if check["metric"] not in data["metrics"]:
+    if check["metric"] not in {m["name"] for m in data["metrics"]}:
         raise PlanError("the validation metric must be one of the plan's metrics")
     simulator.validate_params({**data["baseline"], **check["params"]})
 

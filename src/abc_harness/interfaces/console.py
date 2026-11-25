@@ -192,7 +192,7 @@ class Console:
                 return f"Validation run {n}/{self._validation_runs}", []
             n -= self._validation_runs
             return (f"Running simulation {n}/{self._runs}" if self._runs else f"Running {e.get('run_id', '')}"), []
-        if kind == "run_finished" and e.get("status") != "completed":
+        if kind in ("run_finished", "run_measured") and e.get("status") not in ("completed", "ran"):
             detail = f": {_short(e['error'])}" if e.get("error") else ""
             return None, [f"! Simulation {e.get('run_id', '')} {e.get('status')}{detail}"]
         if kind == "validation_finished":

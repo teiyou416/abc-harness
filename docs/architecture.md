@@ -118,12 +118,12 @@ checks that every module appears in this table.
 | Tools | `tools/paths.py` | The readable roots (`examples/`, `source/<simulator>/`, `task/`, and in a chat session `previous/<task_id>/`) and the path check shared by `read_file` and `search_files`. |
 | Tools | `tools/ask_researcher.py` | Asks the researcher a question; the wait is not active time. |
 | Tools | `tools/propose_plan.py` | Validates a plan and its citations, checks the simulator's image exists, and gets the researcher's decision. |
-| Tools | `tools/run_plan.py` | Runs an approved plan and summarises the results, including the validation check, for the model. |
+| Tools | `tools/run_plan.py` | Runs an approved plan and summarises the results, including the validation check, for the model; refused until the metric script exists, and calling it again measures with the current script and runs only what has not run. |
 | Tools | `tools/make_figure.py` | After `run_plan`, runs the agent's matplotlib script in the plot image and shows it the PNG. |
-| Tools | `tools/write_file.py` | Writes a whole permitted source file, or a file under `scratch/`, after approval. |
+| Tools | `tools/write_file.py` | After approval, writes `analysis/metrics.py`, a file under `scratch/`, or a permitted source file until the plan runs. |
 | Tools | `tools/edit_file.py` | Replaces one exact passage in such a file. |
 | Tools | `tools/run_command.py` | Sandbox exec: runs a build or test command in the execution image. |
-| Tools | `tools/edits.py` | The rule the three code tools share: only for an approved plan with permitted edits, and only until it runs. |
+| Tools | `tools/edits.py` | The rules the code tools share: write tools after any approval, on source files only when permitted and until the plan runs; `run_command` only for a plan with permitted edits, until it runs. |
 | Execution | `execution/task.py` | One task end to end: artifact directory, plan versions, image pinning, PDF parsing with its cache, sandbox exec, the validation check, simulation runs, final artifacts. |
 | Execution | `execution/modal_runner.py` | The Modal runner: the `Runner` protocol on Modal Sandboxes, each built from its Dockerfile in the researcher's account, with no network, the Docker runner's CPU and memory, a task tag, and a Modal-side timeout; inputs and outputs travel as tar streams. Simulation runs, sandbox commands, figures, PDF parses, and `export`; commands that must not change their inputs run as `nobody`. Up to 8 runs of a plan at once. |
 | Execution | `execution/runner.py` | Docker: one container per simulation run, sandbox command, or PDF parse, no network, label-based cleanup. |
@@ -135,7 +135,7 @@ checks that every module appears in this table.
 | Execution | `execution/trace.py` | Writes `trace.jsonl`, passes each redacted event to an optional listener (the live terminal output), and summarises it. |
 | Execution | `execution/grounding.py` | Grounded numbers: finds each number of the agent's final answer in what the task saw or produced (tool results, the researcher's messages, plan, results, report tables), never in the agent's own words; `trace check` reports one without a source as a warning. |
 | Execution | `execution/trace_check.py` | Audits approval and validation order and checks saved result tables offline; `execution/task.py` also runs it when a task that executed a plan ends and keeps the verdict in `trace_check.json`. |
-| Execution | `execution/recompute.py` | Independent standard-library metric calculations, also available as the standalone recomputation script. |
+| Execution | `execution/metrics.py` | Metric scripts: keeps each version of the agent's `analysis/metrics.py` as `analysis/metrics-<sha>.py` and runs it on one run's raw output in the plot image, as `nobody`, returning the plan's metrics from `/out/metrics.json`. |
 | Execution | `execution/results.py` | Copies each task that executed a plan (answer, report, results, validation, figures) to `results/<date>-<plan title>-<id>/` beside `runs/` when it ends, keeps the index `results/README.md`, and rebuilds the folder for `abc-harness results`. A convenience copy; the evidence stays in `runs/`. |
 | Execution | `execution/report.py` | Writes `report.md`, `answer.md` (the final answer alone), `results.json`, and `manifest.json`. |
 | Planning | `planning/plan.py` | Plan format, validation, version hash, and the text the researcher reviews. |
@@ -228,9 +228,9 @@ What stays in code:
 Everything else in the list below moves to the agent, to a prompt rule, to
 the researcher's review, or to the execution image.
 
-**1. Metrics are scripts the agent writes.** Today each adapter computes a
-closed set of built-in metrics in Python, and anything else needs edited
-source that prints `ABC_METRIC` lines. Instead, the plan names each metric
+**1. Metrics are scripts the agent writes (built 2026-11-25).** Each adapter
+computed a closed set of built-in metrics in Python, and anything else needed
+edited source that prints `ABC_METRIC` lines. Now the plan names each metric
 with a definition, and after approval the agent writes `analysis/metrics.py`
 in the task workspace. The harness runs it in the plot image, with the raw
 output read-only, on each batch of completed runs; it prints one JSON object
@@ -345,8 +345,9 @@ card, and a TOML file, and no harness code.
 8. The runner executes simulation runs in the image the task has used from its
    start, even if the image tag was rebuilt in the meantime, on the edited or
    the original source as each configuration says.
-   The report step matches planned runs against completed runs and computes
-   metrics from raw output.
+   After each run, the agent's metric script computes the plan's metrics from
+   its raw output in the plot image; the report step matches planned runs
+   against completed runs.
 9. The loop ends when the model finishes, the researcher rejects the plan, or a
    limit stops the task. The harness writes the report and manifest in every
    case.

@@ -178,8 +178,9 @@ calls, tokens, tool calls, and errors.
 
 Run `uv run abc-harness trace check runs/<task_id>` to audit saved evidence offline.
 It compares run starts with the plan version and approval records, checks that edited plans passed
-validation before formal runs, and checks completed runs against raw output, results.json, and the two
-metric tables in report.md. Custom metrics are checked against printed values only.
+validation before formal runs, checks that every completed run kept its raw output and names the kept metric
+script that measured it, and checks results.json against the two metric tables in report.md. It does not
+rerun metric scripts; see [Check a result](#check-a-result) for that.
 Exit codes: 0 for consistent evidence, 1 for a contradiction, 2 for insufficient evidence
 (including older run starts without a plan version). It does not grade the agent's prose,
 but it does look for every number of the agent's final answer in what the task saw or produced
@@ -229,17 +230,21 @@ Open `runs/<task_id>/report.md`. It lists planned versus completed runs, the
 mean of each metric per configuration, and every run with links to its raw
 output and to the source diff it ran with.
 
-Recalculate one run's metrics from its raw output. The script uses only the
-Python standard library and none of the harness code:
+Every metric value comes from the agent's metric script, kept beside the
+results as `analysis/metrics-<hash>.py` and named in each run's entry of
+`results.json`. The report lists each metric with the definition you approved;
+read the script to check it computes that. To recalculate one run, run the
+script with that run's folder as `/data` and an empty folder as `/out`; it writes
+`/out/metrics.json`. The examples in `examples/metrics/` use only the Python
+standard library:
 
 ```bash
-python3 scripts/recompute_metric.py runs/<task_id>/raw/interval-30s__seed-1 --nodes 300
+mkdir -p /tmp/out && sed -e 's|"/data"|"runs/<task_id>/raw/interval-30s__seed-1"|' -e 's|"/out"|"/tmp/out"|' \
+  runs/<task_id>/analysis/metrics-<hash>.py | python3 - && cat /tmp/out/metrics.json
 ```
 
-Its `t90_ms` and `orphan_rate` must equal that run's row in `report.md` and its
-entry in `runs/<task_id>/results.json`. For a BlockSim run, leave out
-`--nodes`; the script reads `SimOutput.csv` and `Chain.csv` and prints
-`stale_rate` and `node0_block_share`.
+The values must equal that run's row in `report.md` and its entry in
+`runs/<task_id>/results.json`.
 
 ## What a task directory holds
 

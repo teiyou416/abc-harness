@@ -91,12 +91,12 @@ def write_report(
     lines += ["", "## Results", ""]
     lines += [
         "Each value is the mean over completed runs, with the sample standard deviation and the number of runs. "
-        "Built-in metric definitions are in `src/abc_harness/simulators/" + plan.simulator + ".py`.",
+        "The agent's metric script computed every value from each run's raw output"
+        + (f" ([{manifest['metric_script']}]({manifest['metric_script']}))" if manifest.get("metric_script") else "")
+        + "; the plan defines each metric:",
         "",
-        *([("Custom metrics, defined by this plan and computed by the agent-written code (each run's "
-           "`ABC_METRIC <name>=<value>` line in `raw/<run_id>/stdout.txt`):"), "",
-           *(f"- `{name}`: {definition}" for name, definition in plan.custom_metrics.items()), ""]
-          if plan.custom_metrics else []),
+        *(f"- `{name}`: {definition}" for name, definition in plan.metric_definitions.items()),
+        "",
         "| Configuration | " + " | ".join(plan.metrics) + " |",
         "|---|" + "---|" * len(plan.metrics),
     ]
@@ -122,14 +122,12 @@ def write_report(
         "Rerun the approved plan:",
         "",
         "```bash",
-        f"uv run abc-harness run {manifest.get('plan_file') or artifact_dir / 'plan.json'}",
+        f"uv run abc-harness run {manifest.get('plan_file') or artifact_dir / 'plan.json'}"
+        + (f" --metrics {artifact_dir / manifest['metric_script']}" if manifest.get("metric_script") else ""),
         "```",
         "",
-        "Recalculate a run's metrics from its raw output without the harness:",
-        "",
-        "```bash",
-        f"python3 scripts/recompute_metric.py {artifact_dir}/raw/<run_id> --nodes <NUM_OF_NODES>",
-        "```",
+        ("Recalculate a run's metrics: run the metric script named in its row of `results.json` in the plot image, "
+         "with `raw/<run_id>/` at /data and an empty /out; it writes /out/metrics.json."),
         "",
     ]
     (artifact_dir / "report.md").write_text("\n".join(lines), encoding="utf-8")

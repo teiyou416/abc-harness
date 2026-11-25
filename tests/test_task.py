@@ -9,6 +9,7 @@ import pytest
 from doubles.fake_runner import FakeClock, FakeRunner
 
 from abc_harness.execution import runner as runner_module
+from abc_harness.execution.figures import PLOT_IMAGE
 from abc_harness.execution.limits import Budget
 from abc_harness.execution.runner import RunnerError
 from abc_harness.execution.task import run_task
@@ -166,7 +167,9 @@ def test_the_task_keeps_the_versions_file_of_each_image_it_ran(write_plan, tmp_p
     result = run_task(write_plan(), runner, approve, runs_root=tmp_path / "runs")
     images = json.loads((result.artifact_dir / "manifest.json").read_text())["images"]
     assert images == {"simblock": {"image_id": runner.image_info(SimBlock.image_tag)["image_id"],
-                                   "versions": "images/simblock.txt"}}  # fmt: skip
+                                   "versions": "images/simblock.txt"},
+                      "plot": {"image_id": runner.image_info(PLOT_IMAGE)["image_id"],
+                               "versions": "images/plot.txt"}}  # the metric script ran in the plot image  # fmt: skip
     assert "## python" in (result.artifact_dir / "images" / "simblock.txt").read_text()
 
 

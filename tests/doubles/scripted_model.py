@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from abc_harness.agent.model import ModelDeadlineExceeded, ModelTurn, RetryNotice
@@ -38,9 +39,13 @@ def last_tool_result(messages: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def run_last_proposed(messages: list[dict[str, Any]]) -> ModelTurn:
-    """Call run_plan with the plan_version from the latest propose_plan result."""
-    version = json.loads(last_tool_result(messages)["content"])["plan_version"]
-    return tool_turn("run_plan", {"plan_version": version})
+    """Call run_plan with the plan_version from the latest propose_plan result, however many turns back."""
+    for message in reversed(messages):
+        if message["role"] == "user" and isinstance(message["content"], list):
+            content = message["content"][0].get("content")
+            if isinstance(content, str) and content.startswith('{"plan_version"'):
+                return tool_turn("run_plan", {"plan_version": json.loads(content)["plan_version"]})
+    raise AssertionError("no plan proposed")
 
 
 class ScriptedModel:
@@ -74,3 +79,12 @@ class ScriptedModel:
             raise AssertionError("ScriptedModel ran out of steps")
         step = self.steps.pop(0)
         return step(messages) if callable(step) else step
+
+
+EXAMPLE_METRICS = Path(__file__).resolve().parents[2] / "examples" / "metrics"
+
+
+def write_metrics(simulator: str = "simblock", script: str | None = None) -> ModelTurn:
+    """The agent writes its metric script: by default the simulator's example."""
+    content = script if script is not None else (EXAMPLE_METRICS / f"{simulator}.py").read_text()
+    return tool_turn("write_file", {"path": "analysis/metrics.py", "content": content})

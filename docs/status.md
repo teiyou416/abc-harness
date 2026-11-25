@@ -106,12 +106,12 @@ history.
 - Docker Desktop's default memory fits a PDF parse or a simulation run, not
   both at once; raise it as [Limits](project-spec.md#limits) says.
 - MinerU quality was measured on two arXiv papers only.
+- M7: no tuning run covers steps 3 and 4, and no deliberately wrong strategy
+  has been run against an agent-written validation check.
 - Semantic Scholar search has run only against a hand-written response; no
   key was available. Its venue names for FC, AFT, and ICBC are unchecked.
 
 ## Next
 
-M7 in [development-plan.md](development-plan.md): a lighter harness, with
-metrics, parameters, and the report moved to the agent and the images, and
-runs in parts. Its design waits for the maintainer's review. M6, the MVP
-demonstration, was dropped.
+No milestone is planned after M7. Open: a tuning run with M7 steps 3 and 4
+(plans run in parts are not yet measured), and the unverified checks above.

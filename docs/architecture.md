@@ -206,9 +206,9 @@ reads artifacts and writes nothing else. The rubric is
 can be traced to the exact prompt. Limits are in
 [project-spec.md](project-spec.md#limits).
 
-## Lightweight harness (M7, planned; not built)
+## Lightweight harness (M7)
 
-This section is the design for [M7](development-plan.md#m7-lightweight-harness-planned).
+This section is the design for [M7](development-plan.md#m7-lightweight-harness).
 Until M7 is built, the rest of this file describes the harness as it is.
 
 **Principle.** The harness keeps in code only what makes a result

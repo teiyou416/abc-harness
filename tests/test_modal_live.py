@@ -172,14 +172,17 @@ def test_sandbox_timeout_ends_the_sandbox(runner, sdk, tmp_path):
 
 
 def _task_with_results(runner, tmp_path):
+    from types import SimpleNamespace
+
     from abc_harness.execution.task import RunRecord, Task
 
     task = Task(runner, tmp_path / "runs")
     plan = {"configurations": [{"name": "base"}, {"name": "slow", "params": {"delay": 60}}], "baseline": {"delay": 1},
             "metrics": metrics("stale_rate")}  # fmt: skip
     (task.artifact_dir / "plan.json").write_text(json.dumps(plan))
-    task.records = [RunRecord(f"{c}__seed-{s}", c, s, {}, status="completed", metrics={"stale_rate": v})
-                    for c, s, v in [("base", 1, 0.01), ("base", 2, 0.012), ("slow", 1, 0.05), ("slow", 2, 0.058)]]  # fmt: skip
+    records = [RunRecord(f"{c}__seed-{s}", c, s, {}, status="completed", metrics={"stale_rate": v})
+               for c, s, v in [("base", 1, 0.01), ("base", 2, 0.012), ("slow", 1, 0.05), ("slow", 2, 0.058)]]  # fmt: skip
+    task.executions = [SimpleNamespace(plan=None, records=records, validation_records=[], validation=None)]
     return task
 
 

@@ -82,7 +82,7 @@ history.
   checks isolation, read-only inputs, timeouts, cleanup, a PDF parse, a
   figure, a 20 MB upload, and parallel runs. The five tuning tasks on Modal
   scored a mean 9.6, as on Docker, at $0.51 per task. [M5.4, done]
-- On the Modal runner each task has a third limit, estimated cloud spend ($2
+- On the Modal runner each task has a third limit, estimated cloud spend ($3
   by default, `--cloud-limit-usd`); the report, run statistics, and `/status`
   (this month) show the estimate. [M5.4 step 3]
 - `make check` runs ruff and 352 offline tests; `make test-docker` runs 11

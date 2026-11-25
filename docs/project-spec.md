@@ -44,7 +44,7 @@ Every number that bounds a task lives in this table; other documents name the li
 | Output per judge reply, thinking included | 16,384 tokens | `agent/judge.py` |
 | Time per judge call, retries included | 120 seconds | `agent/judge.py` |
 | Docker Desktop memory | 12 GB, to parse a PDF beside a simulation run | the researcher's Docker settings |
-| Cloud spend per task, Modal runner only: each sandbox's lifetime times its CPU and memory at list prices, checked before and after every sandbox, so a task can pass it by one sandbox's cost | $2; `--cloud-limit-usd` changes it | `execution/limits.py`, prices in `execution/modal_runner.py` |
+| Cloud spend per task, Modal runner only: each sandbox's lifetime times its CPU and memory at list prices, checked before and after every sandbox, so a task can pass it by one sandbox's cost | $3, about an hour of 8 parallel sandboxes; `--cloud-limit-usd` changes it | `execution/limits.py`, prices in `execution/modal_runner.py` |
 | Simulation runs at once per task (Modal runner only) | 8 | `execution/modal_runner.py` |
 | A sandbox's lifetime on Modal's side, the backstop if the harness dies | its command's timeout plus 5 minutes, plus 2 s per 5 MB uploaded for sandbox exec, figures, and PDFs, whose folders travel in and out | `execution/modal_runner.py` |
 

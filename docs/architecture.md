@@ -208,6 +208,67 @@ reads artifacts and writes nothing else. The rubric is
 can be traced to the exact prompt. Limits are in
 [project-spec.md](project-spec.md#limits).
 
+## Executions (M7, planned; not built)
+
+This section is the design for [M7](development-plan.md#m7-executions-planned).
+Until M7 is built, a task executes one plan in one `run_plan` call, as the
+rest of this file describes.
+
+**What changes.** A task may execute up to **4** approved plan versions, one
+after another, and the agent chooses which simulation runs of an approved
+plan to start and when. An **execution** is one approved plan version that
+has started at least one simulation run in the task; they are numbered 1 to 4
+in the order they start.
+
+**The tool.** `run_plan` takes optional `configurations` (names) and `seeds`
+and runs their cross product, all of the plan when both are left out. A
+selection outside the approved plan is refused. Every result shows the whole
+plan: per configuration, the runs completed, failed, and not yet run, and the
+metrics so far, so no separate status tool is needed. A typical code task
+runs one seed of each configuration as a pilot, reads it, then runs the rest.
+
+**Rules, enforced in code.**
+
+- Only an approved plan version runs, and only its own configurations and
+  seeds, as today. Hard rule 3 is unchanged.
+- Each simulation run of an execution runs at most once; asking again
+  returns its stored result. A failed run is not retried, as today.
+- The first call of an execution freezes the edits, saves that execution's
+  diff, and, if the plan permits edits, runs its validation check before any
+  run. After that the agent cannot change source files until a new plan
+  version is approved, so every run of an execution uses the same code.
+- A failed validation check ends its execution, not the task: the agent may
+  fix the code and propose a new plan version, which needs fresh approval and
+  counts toward the 4.
+- `propose_plan` refuses a new plan once 4 executions have started.
+- All executions share the task's limits (active runtime, LLM calls, cloud
+  spend) and its parallelism: at most `PARALLEL_RUNS` (8) simulation runs at
+  once per task, since tool calls run one at a time.
+
+**Status.** A planned run that never started is `missing`, whether the agent
+chose not to run it or a limit stopped the task. A task is `completed` only
+when every run of every execution completed and every validation check
+passed; otherwise `partial`, or `failed` when no run completed. The report
+says which missing runs the agent never requested.
+
+**Artifacts.** Per execution: `executions/<k>/plan.json`,
+`executions/<k>/validation.json`, and `executions/<k>/edits.diff`; raw
+output in `raw/<k>/<run_id>/`. `results.json` keeps every record, each with
+its `execution` and `plan_version`. The report has one planned-versus-completed
+table per execution. An old task's single plan reads as execution 1.
+
+**What must change with it.** `execution/task.py` (executions, selection,
+freezing), `tools/run_plan.py`, `tools/propose_plan.py` (the cap),
+`tools/write_file.py` and `tools/edit_file.py` (frozen edits),
+`execution/report.py`, `execution/trace_check.py`, `agent/judge.py`, the chat
+history block, `execution/results.py`, `execution/export.py`, the tuning
+script (which approves every plan up to the cap), `agent/prompts/rules.md`
+(pilot first), and the spec sections [Approval
+lifecycle](project-spec.md#approval-lifecycle), [Permitted
+edits](project-spec.md#permitted-edits), [Run and task
+status](project-spec.md#run-and-task-status), and [What each task
+saves](project-spec.md#what-each-task-saves).
+
 ## Data flow
 
 1. The CLI creates a task, its artifact directory, and its trace.

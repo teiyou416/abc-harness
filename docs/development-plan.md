@@ -257,3 +257,24 @@ All four passed. Live equality on 2026-11-25 (SimBlock's wall-clock line and the
 Dropped by the maintainer. The selfish-mining demonstration it planned is covered by the tuning tasks C1 (BlockSim) and C2 (SimBlock), which implement the strategy, pass a validation check against Eyal and Sirer (2014), sweep mining-power shares, and report; see [tuning](test/tuning.md). Two acceptance checks from the specification were never run against real components and are listed in [status](status.md): a deliberately omitted run reported as missing, and a task stopped by a limit on the Modal runner.
 
 **Open decision (2026-11-19), still open.** A task executes at most one plan. Whether one task may execute several plans, each approved separately and sharing the task's limits, belongs to the design of smaller execution tools that replace `run_plan`, which comes next.
+
+## M7: Executions (planned)
+
+**What the researcher can do.** Watch the agent try a plan on one seed before running all of it, and approve a follow-up plan in the same task (up to 4), for example a validation plan and then a sweep.
+
+**Scope:** as described in [Executions](architecture.md#executions-m7-planned-not-built): `run_plan` with a selection of configurations and seeds, at most one attempt per run, edits frozen per execution, a validation check per execution, up to 4 executions per task under the task's shared limits and 8 parallel runs, `missing` for runs never requested, and per-execution artifacts that old tasks still read. Replaces the open decision recorded under M6.
+
+**Order of work**
+
+1. Spec and architecture text, then the artifact layout with old tasks read as execution 1: report, results, trace check, judge, chat history, export.
+2. Selection and run-once in `run_plan`, with the whole-plan status in every result.
+3. Several executions: the cap in `propose_plan`, frozen edits, the validation check per execution, the tuning script.
+4. Prompt: pilot first. Rerun the tuning tasks and compare calls, cost, and score with `tune-20261125-001238`.
+
+**Test doubles:** FakeRunner and ScriptedModel for every rule; FakeModal for parallel runs across executions.
+
+**Acceptance (planned)**
+
+- Offline: a selection outside the plan is refused; a repeated run returns its stored result without a new container; a source edit after an execution's first call is refused; a failed validation ends only its execution; a fifth plan is refused; limits and parallelism are shared across executions; unrequested runs are `missing` and the task `partial`; an old single-plan task still reports, judges, exports, and passes `trace check`.
+- Live: one real task on Modal runs a pilot, then the rest, then a second approved plan.
+- Tuning: no score drops, and the code tasks C1 and C2 cost no more than in `tune-20261125-001238`.

@@ -104,6 +104,7 @@ history.
 
 ## Next
 
-Design smaller execution tools to replace `run_plan`, still bound to the
-approved plan version, with cleanup and limits in code. M6, the MVP
-demonstration, was dropped; see [development-plan.md](development-plan.md).
+M7 in [development-plan.md](development-plan.md): executions, so the agent
+runs part of an approved plan first and a task can execute up to 4 plans.
+Its design waits for the maintainer's review. M6, the MVP demonstration, was
+dropped.

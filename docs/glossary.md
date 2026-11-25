@@ -22,6 +22,10 @@ _Avoid_: plugin, prompt template, rule (rules.md is the harness's own)
 One unattended pass over the fixed tuning tasks (`abc-harness tune`) to measure the harness before and after a change: the tuning script approves each first plan, a judge scores each answer, and the trace gives the efficiency numbers. Recorded in [tuning](test/tuning.md).
 _Avoid_: benchmark (a comparison of models, which this is not), eval
 
+**Execution** (planned, M7):
+One approved plan version that has started at least one simulation run in a task. A task has at most 4, numbered in the order they start; each freezes its own edits and runs its own validation check.
+_Avoid_: batch, round
+
 **Simulation run**:
 One simulator invocation for one configuration and one seed. A task usually contains many simulation runs.
 _Avoid_: experiment, trial, job

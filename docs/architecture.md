@@ -118,7 +118,7 @@ checks that every module appears in this table.
 | Tools | `tools/paths.py` | The readable roots (`examples/`, `source/<simulator>/`, `task/`, and in a chat session `previous/<task_id>/`) and the path check shared by `read_file` and `search_files`. |
 | Tools | `tools/ask_researcher.py` | Asks the researcher a question; the wait is not active time. |
 | Tools | `tools/propose_plan.py` | Validates a plan and its citations, checks the simulator's image exists, and gets the researcher's decision. |
-| Tools | `tools/run_plan.py` | Runs an approved plan and summarises the results, including the validation check, for the model; refused until the metric script exists, and calling it again measures with the current script and runs only what has not run. |
+| Tools | `tools/run_plan.py` | Runs an approved plan and summarises the results, including the validation check, for the model; refused until the metric script exists, and runs only the selected missing runs. An explicit `remeasure_with` request analyzes selected saved outputs without starting simulations. |
 | Tools | `tools/plan_status.py` | Shows a plan the task ran: per configuration the completed, failed, and not yet run runs, its metrics so far, and its validation check. Runs nothing. |
 | Tools | `tools/make_figure.py` | After `run_plan`, runs the agent's matplotlib script in the plot image and shows it the PNG. |
 | Tools | `tools/write_file.py` | After approval, writes `analysis/metrics.py`, a file under `scratch/`, or a permitted source file until the plan runs. |
@@ -297,21 +297,25 @@ not run, with their metrics. In code, only what keeps the record honest:
 
 - a run already recorded is not run again;
 - each run record holds the SHA-256 of the edited source it ran, and the
-  validation check runs again before any run whose edited source differs from
-  the one that last passed, so a check always gates the code it tested;
+  validation must pass for the edited source and metric script before launching
+  a batch. A changed metric script can reuse the saved validation raw output;
 - a task executes at most 4 plan versions (`MAX_PLANS`), and every run
   counts toward the task's shared limits and its 8 parallel runs; a later
   plan's configuration names must differ from the earlier plans', so run IDs
   stay unique without a prefix, and validation runs are named after the
-  source they ran (`validation-<sha>__seed-n`);
+  plan and source they ran (`validation-<plan>-<sha>__seed-n`);
 - each run record names its plan version; `plan.json` is the plan run last,
   `manifest.json`'s `executed_plans` lists all of them (each kept in
   `plans/`), the report's tables cover every plan's runs, and `trace check`
   audits each run against its own plan's approval and validation.
 
-Prompt rules, not code: run a pilot before the full plan; a validation check
-must exercise the changed behaviour and should fail on a plausible bug; do not change code between batches of
-one plan without a reason the answer states.
+The agent chooses a pilot, a full batch, an early stop, or a separately approved follow-up.
+With `remeasure_with`, the agent identifies the working or archived metric script and selects
+configurations and seeds from one approved plan. Earlier measurements remain in the trace.
+Task progress is derived from recorded runs and validation verdicts.
+
+A validation check must exercise the changed behaviour and should fail on a plausible bug.
+The answer explains any code changes between batches.
 
 **What the agent takes on.** Writing a metric script per plan, the report
 body, and its own checks of parameter values. Expected cost: a few more model

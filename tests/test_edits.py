@@ -142,7 +142,8 @@ def test_failed_validation_stops_the_task_before_any_configuration(tmp_path):
     assert "validation check failed: mean node0_block_share 0.625, required 0.33 ± 0.02" in result.stop_reason
     assert len(runner.runs) == 1 and runner.runs[0].startswith("validation-")
     assert all(r.status == "missing" for r in result.runs)
-    assert "**failed; no configuration was run**" in (result.artifact_dir / "report.md").read_text()
+    assert "the check script]" in (result.artifact_dir / "report.md").read_text()
+    assert "**failed**" in (result.artifact_dir / "report.md").read_text()
 
 
 EVENT_CHECK = """import json, os, sys

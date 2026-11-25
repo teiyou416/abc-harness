@@ -28,9 +28,9 @@ history.
   (`simulators/<name>.toml` plus the image entrypoint
   `docker/<name>/abc_run.py`); plans are checked only for approval and
   safety, unconfirmed citations are shown at review, and the agent picks the
-  search scope; plans run in parts (`run_plan` selections, `plan_status`),
-  nothing runs twice, changed code is validated again, and a task may run
-  up to 4 plans. [M7 steps 1-4]
+  search scope. The agent chooses batches and when to stop, and requests
+  remeasurement of selected saved runs with `run_plan`. Changed code is
+  validated again. A task may run up to 4 plans. [M7 steps 1-4]
 - A plan's validation check is a script in the plan (exit 0 passes) that reads
   the validation runs' raw output and metrics. [M7.1]
 - `make_figure` draws result figures in the plot image; `search_files`
@@ -94,7 +94,7 @@ history.
 - On the Modal runner each task has a third limit, estimated cloud spend ($3
   by default, `--cloud-limit-usd`); the report, run statistics, and `/status`
   (this month) show the estimate. [M5.4 step 3]
-- `make check` runs ruff and 352 offline tests; `make test-docker` runs 11
+- `make check` runs ruff and 351 offline tests; `make test-docker` runs 11
   Docker tests, `make test-modal` runs 12 tests in real Modal Sandboxes, and
   `make test-live` runs 18 tests against the model APIs and literature
   services.

@@ -18,9 +18,9 @@ SPEC: dict[str, Any] = {
     "Refused unless the researcher approved exactly this plan_version, and until analysis/metrics.py exists: "
     "the harness runs that metric script on each completed run's raw output to get the plan's metrics. Without "
     "configurations and seeds it runs the whole plan; with them, their cross product, for example one seed of "
-    "each configuration as a pilot before the rest. No run ever runs twice: calling it again measures every "
-    "run with the current metric script and runs only what has not run. With permitted edits, the validation "
-    f"check runs first whenever the edited source differs from the one it last passed on. A task may run up "
+    "each configuration as a pilot. Run only missing selections. To measure existing outputs without a simulation, "
+    "supply remeasure_with and select the configurations and seeds to analyze. Prior values are kept in the trace. "
+    "For edited source the approved validation must pass with the metric script used. A task may run up "
     f"to {MAX_PLANS} plan versions, each approved, with distinct configuration names; they share its limits.",
     "input_schema": {
         "type": "object",
@@ -28,6 +28,7 @@ SPEC: dict[str, Any] = {
             "plan_version": {"type": "string", "description": "The full plan_version string."},
             "configurations": {"type": "array", "items": {"type": "string"},
                                "description": "Only these configurations. Default: all."},
+            "remeasure_with": {"type": "string", "description": "Measurement only. Use analysis/metrics.py or a saved analysis/metrics-<hash>.py path."},
             "seeds": {"type": "array", "items": {"type": "integer"}, "description": "Only these seeds. Default: all."},
         },
         "required": ["plan_version"],
@@ -40,16 +41,19 @@ def run(ctx: ToolContext, args: dict[str, Any]) -> str:
     plan = ctx.task.plans.get(version)
     if plan is None:
         raise ToolError(f"unknown plan_version {version!r}; use the full string returned by propose_plan")
-    configurations, seeds = args.get("configurations") or None, args.get("seeds") or None
-    if not (configurations is None or isinstance(configurations, list)) or not (seeds is None or isinstance(seeds, list)):
-        raise ToolError("configurations and seeds must be lists")
+    configurations, seeds = args.get("configurations"), args.get("seeds")
+    for name, values, kind in (("configurations", configurations, str), ("seeds", seeds, int)):
+        if name in args and (not isinstance(values, list) or not values or any(type(v) is not kind for v in values)):
+            raise ToolError(f"{name} must be a non-empty list of {kind.__name__} values")
+    script = args.get("remeasure_with")
+    if "remeasure_with" in args and not isinstance(script, str):
+        raise ToolError("remeasure_with must be a metric script path")
     try:
-        status, reason = ctx.task.execute(plan, configurations, seeds)
+        status, reason = ctx.task.execute(plan, configurations, seeds, remeasure_with=script)
     except (NotApproved, RunRefused) as e:
         raise ToolError(f"refused: {e}") from e
     except NoMetricScript as e:
         raise ToolError(str(e)) from e
-    ctx.execution = (status, reason)
     if status == STOPPED:
         raise EndTask(status, reason)
     return json.dumps(run_summary(ctx.task, plan, status, reason), ensure_ascii=False)
@@ -78,6 +82,8 @@ def run_summary(task: Task, plan: Plan, status: str, reason: str) -> dict[str, A
             "not_completed": {r.run_id: f"{r.status}: {r.error}" for r in rs if r.status not in ("completed", "missing")},
             "metrics": stats,
         }
+    versions = {r.run_id: r.metric_script for r in execution.records if r.metric_script}
+    scripts = set(versions.values())
     validation = None if execution.validation is None else {k: v for k, v in execution.validation.items()
                                                             if k != "runs"}  # fmt: skip
     return {
@@ -87,7 +93,8 @@ def run_summary(task: Task, plan: Plan, status: str, reason: str) -> dict[str, A
         "plans_run": f"{len(task.executions)} of {MAX_PLANS}",
         "configurations": by_config,
         "validation": validation,
-        "metric_script": task.manifest.get("metric_script"),
+        "metric_script": next(iter(scripts)) if len(scripts) == 1 else None,
+        "metric_scripts": versions,
         "report": "task/report.md (written when the task ends)",
         "raw_output": "task/raw/<run_id>/",
     }

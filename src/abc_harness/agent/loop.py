@@ -123,8 +123,8 @@ class Agent:
             tool_uses = turn.tool_uses()
             if not tool_uses:
                 self.task.summary = turn.text() or None
-                if self.tools.execution:
-                    return self.tools.execution
+                if self.task.executions:
+                    return self.task.status()
                 return NOT_EXECUTED, "the agent ended without running a plan"
 
             results = [self._call_tool(tool_use) for tool_use in tool_uses]
@@ -285,6 +285,9 @@ def run_agent_task(
         status, stop_reason = agent.run(question, "\n\n".join(p for p in parts if p))
     except EndTask as e:
         status, stop_reason = e.status, e.reason
+        if task.executions and status != STOPPED:
+            status, progress = task.status()
+            stop_reason = f"{progress}; afterwards: {e.reason}"
     except LimitReached as e:
         task.trace.event("limit_reached", limit=e.limit, detail=str(e))
         status, stop_reason = STOPPED, str(e)
@@ -294,14 +297,10 @@ def run_agent_task(
     except Exception as e:  # noqa: BLE001 - the report must still be written
         status, stop_reason = FAILED, f"{type(e).__name__}: {e}"
         task.trace.event("error", error=stop_reason)
+        if task.executions:
+            status, progress = task.status()
+            stop_reason = f"{progress}; {stop_reason}"
     finally:
-        execution = agent.tools.execution if agent else None
-        if execution and status != STOPPED:
-            # The simulation results stand even if the agent's last turn failed.
-            run_status, run_reason = execution
-            if (status, stop_reason) != execution:
-                run_reason = f"{run_reason}; afterwards: {stop_reason}"
-            status, stop_reason = run_status, run_reason
         if agent:
             task.manifest["context_windows"] = agent.history.window
         result = task.close(status, stop_reason)

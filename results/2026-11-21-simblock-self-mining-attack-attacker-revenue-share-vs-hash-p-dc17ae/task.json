@@ -1,0 +1,7 @@
+{
+  "task_id": "20261121-233655-dc17ae",
+  "source": "/Users/teiyou/dev/abc-harness/runs/20261121-233655-dc17ae",
+  "title": "SimBlock self-mining attack: attacker revenue share vs hash power α",
+  "question": "我想模拟self-mining这个攻击，使用simblock进行模拟，你完成的代码和模拟的结果，还有基于模拟结果生成的图片都保存下来。",
+  "status": "completed"
+}

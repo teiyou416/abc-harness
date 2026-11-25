@@ -55,3 +55,37 @@ def test_ask_without_a_key_exits_before_any_task(tmp_path, monkeypatch, capsys):
     assert code == 2
     assert ".env" in capsys.readouterr().err
     assert not (tmp_path / "r").exists()
+
+
+def _defaults(tmp_path, env, argv=("ask", "q")):
+    from abc_harness.interfaces import cli
+
+    (tmp_path / ".env").write_text(env)
+    args = cli.build_parser().parse_args([*argv, "--env-file", str(tmp_path / ".env")])
+    secrets = Secrets.load(args.env_file, names=(cli.MODEL_SETTING, cli.EFFORT_SETTING))
+    return cli.default_model(args, secrets)
+
+
+def test_the_default_model_and_effort_come_from_env_unless_given(tmp_path):
+    from abc_harness.agent.model import DEFAULT_EFFORT, DEFAULT_MODEL
+
+    assert _defaults(tmp_path, "") == (DEFAULT_MODEL, DEFAULT_EFFORT)
+    env = "ABC_HARNESS_MODEL=claude-sonnet-5-5\nABC_HARNESS_EFFORT=Max\n"
+    assert _defaults(tmp_path, env) == ("claude-sonnet-5-5", "max")
+    assert _defaults(tmp_path, env, ("chat",)) == ("claude-sonnet-5-5", "max")
+    assert _defaults(tmp_path, env, ("ask", "q", "--model", "claude-opus-5-5", "--effort", "low")) == (
+        "claude-opus-5-5", "low")  # fmt: skip
+    assert _defaults(tmp_path, env, ("tune",)) == ("claude-sonnet-5-5", "high")  # tuning keeps its fixed model
+
+
+def test_a_wrong_default_in_env_names_the_line_to_fix(tmp_path):
+    with pytest.raises(ValueError, match="ABC_HARNESS_MODEL in"):
+        _defaults(tmp_path, "ABC_HARNESS_MODEL=gpt-9\n")
+    with pytest.raises(ValueError, match="unknown effort 'huge'"):
+        _defaults(tmp_path, "ABC_HARNESS_EFFORT=huge\n")
+
+
+def test_the_default_model_is_not_redacted(tmp_path):
+    (tmp_path / ".env").write_text("ABC_HARNESS_MODEL=deepseek-v4-pro\n")
+    secrets = Secrets.load(tmp_path / ".env", names=("ABC_HARNESS_MODEL",))
+    assert secrets.redact("ran with deepseek-v4-pro") == "ran with deepseek-v4-pro"

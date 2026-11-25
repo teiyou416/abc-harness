@@ -10,22 +10,28 @@ passes a prompt_toolkit session with history.
 
 from __future__ import annotations
 
+import os
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from abc_harness.agent.model import EFFORTS, MODELS
+from abc_harness.agent.model import EFFORTS, MODELS, efforts_of
 from abc_harness.agent.session import ChatSession, Turn
 from abc_harness.execution.cleanup import LARGE_RUNS_BYTES, apply_cleanup, describe, dir_size, human_size, plan_cleanup
+from abc_harness.execution.results import results_root, write_index
 from abc_harness.interfaces.console import (
     CURRENCY_SIGNS,
     Write,
+    cloud_usd_this_month,
     cost_line,
     estimated_cost,
     judgment_lines,
+    splash,
     task_summary,
 )
+from abc_harness.tools.read_skill import SkillError, skill_name
 
 Read = Callable[[str], str]
 PROMPT = "› "
@@ -33,6 +39,7 @@ HELP = """Type a research request and press Enter (Alt+Enter for a new line). Ea
   /tasks          list this conversation's tasks
   /model [name]   show the model, or switch the following tasks to another one
   /effort [level] show the effort, or set it for the following tasks
+  /skills [name]  list your skills, or pin one to your next request only; /skills off [name] unpins
   /status         show the model, effort, limits, tasks, estimated cost, and disk use
   /judge [n]      ask a model whether task n's answer (default: the latest with a plan) follows from its results
   /clean [days]   free disk space: list sandbox files (and with days, unrun tasks older than that), then ask
@@ -40,6 +47,10 @@ HELP = """Type a research request and press Enter (Alt+Enter for a new line). Ea
   /help           show this help
   /quit           leave (or Ctrl-D)
 Ctrl-C while a task runs stops that task and returns here."""
+# (command, description) for the input box's menu, read from HELP so the two never disagree. HELP's
+# descriptions start at a fixed column.
+HELP_COLUMN = 18
+COMMANDS = [(line.split()[0], line[HELP_COLUMN:].strip()) for line in HELP.splitlines() if line.startswith("  /")]
 
 
 @dataclass
@@ -54,6 +65,16 @@ class ModelControl:
     set_effort: Callable[[str], str | None] | None = None
 
 
+@dataclass
+class SkillControl:
+    """The researcher's skills in this chat: `available()` reads skills/ again (name to description, or raises
+    SkillError for a broken file), and `pinned` are the names the next request gets whole. The chat clears
+    `pinned` after that request, so a skill the researcher wants again is pinned again."""
+
+    available: Callable[[], dict[str, str]]
+    pinned: list[str]
+
+
 def run_chat(
     new_session: Callable[[], ChatSession],
     run_turn: Callable[[ChatSession, str], Turn],
@@ -63,6 +84,7 @@ def run_chat(
     models: ModelControl | None = None,
     limits: Callable[[], tuple[float, int]] | None = None,
     judge: Callable[[Path], None] | None = None,
+    skills: SkillControl | None = None,
 ) -> int:
     """Run the conversation until the researcher leaves. Returns the exit status.
 
@@ -104,16 +126,22 @@ def run_chat(
                 write(_model_command(models, argument.strip()))
             elif command == "/effort":
                 write(_effort_command(models, argument.strip().lower()))
+            elif command == "/skills":
+                write(_skills_command(skills, argument.strip()))
             else:
                 write(f"! unknown command {command}; /help lists the commands")
             continue
         try:
             turn = run_turn(session, line)
         except KeyboardInterrupt:
+            if skills is not None:
+                skills.pinned.clear()  # a pinned skill applies to one request, stopped or not
             last = session.turns[-1] if session.turns else None
             where = f" Its report: {last.artifact_dir / 'report.md'}" if last else ""
             write(f"\n! Stopped the task; its containers were removed.{where}")
             continue
+        if skills is not None:
+            skills.pinned.clear()  # a pinned skill applies to one request; pin it again for the next
         if show_answers and turn.summary:
             write(f"\n{turn.summary.strip()}")
         for out in task_summary(turn.artifact_dir):
@@ -140,6 +168,10 @@ def _status(
         seconds, calls = limits()
         lines.append(f"Limits per task: {seconds:g} s of active runtime, {calls} LLM calls")
     lines.append(f"Disk: {session.runs_root} uses {human_size(dir_size(session.runs_root))}; /clean frees space")
+    month = cloud_usd_this_month(session.runs_root)
+    if month:
+        lines.append(f"Cloud this month: an estimated ${month:.2f} on Modal sandboxes at list prices, all tasks "
+                     "under this runs folder (Modal's usage page is the bill)")  # fmt: skip
     if not session.turns:
         lines.append("Tasks: none yet")
         return "\n".join(lines)
@@ -222,6 +254,8 @@ def judge_task(
         write("Not judged.")
         return 0
     record = judge(prepared, model)
+    if (root := results_root(task_dir.parent)).is_dir():
+        write_index(root)  # the index shows the new score
     for line in judgment_lines(record):
         write(line)
     return 0 if record["status"] == "scored" else 1
@@ -295,11 +329,97 @@ def _effort_command(models: ModelControl | None, level: str) -> str:
     return f"The following tasks use effort {level}. Earlier tasks keep the effort they ran with."
 
 
-def terminal_reader(history_file: Path) -> Read:
-    """A prompt_toolkit line reader: history with the arrow keys, Enter sends, Alt+Enter (Esc Enter) adds a line."""
+def _skills_command(skills: SkillControl | None, argument: str) -> str:
+    if skills is None:
+        return "! this chat has no skills"
+    try:
+        available = skills.available()
+    except SkillError as e:
+        return f"! {e}"
+    words = argument.split()
+    if not words:
+        if not available:
+            return "No skills yet. Add one as skills/<name>/SKILL.md; skills/README.md says how."
+        listed = "\n".join(f"  {'*' if name in skills.pinned else ' '} {name}: {about}" for name, about in available.items())
+        return (f"Skills (* = will be used for your next request):\n{listed}\n"
+                "Type /skills <name> to use one for your next request; /skills off cancels that before you send. "
+                "Without it, the agent reads a skill by itself when your request matches its description.")  # fmt: skip
+    if words[0] == "off":
+        names = [skill_name(w) for w in words[1:]] or list(skills.pinned)
+        missing = [n for n in names if n not in skills.pinned]
+        if missing:
+            return f"! not pinned: {', '.join(missing)}"
+        skills.pinned[:] = [n for n in skills.pinned if n not in names]
+        return f"{', '.join(names) or 'Nothing'} will not be used for your next request."
+    names = [skill_name(w) for w in words]
+    unknown = [n for n in names if n not in available]
+    if unknown:
+        return f"! no skill named {', '.join(unknown)}; /skills lists them"
+    skills.pinned.extend(n for n in names if n not in skills.pinned)
+    again = " ".join(f"/skills {n}" for n in names)
+    return (f"{', '.join(names)} will be used for your next request. After that request it turns off; "
+            f"type {again} again to use it again.")  # fmt: skip
+
+
+def completions(
+    text: str, models: ModelControl | None = None, skills: SkillControl | None = None
+) -> list[tuple[str, str, int]]:
+    """What the input box offers for `text`, the line typed so far: (completion, description, how many
+    characters before the cursor it replaces). Only a line starting with "/" gets any, so answers to plan
+    reviews and the agent's questions never pop a menu. Commands come with their /help line; /model,
+    /effort, and /skills also complete their argument."""
+    if not text.startswith("/"):
+        return []
+    command, space, argument = text.partition(" ")
+    if not space:
+        return [(name, about, len(command)) for name, about in COMMANDS if name.startswith(command)]
+    if command == "/skills" and skills is not None:
+        word = argument.rpartition(" ")[2]
+        if argument.startswith("off "):
+            options = [(name, "pinned") for name in skills.pinned]
+        else:
+            try:
+                available = skills.available()
+            except SkillError:
+                return []
+            options = [(name, ("pinned · " if name in skills.pinned else "") + about) for name, about in available.items()]
+            options += [("off", "unpin a skill, or all of them")] if " " not in argument else []
+        return [(name, about, len(word)) for name, about in options if name.startswith(word)]
+    if models is None or " " in argument:
+        return []
+    if command == "/model":
+        options = [(name.split(" (")[0], name.partition(" (")[2].rstrip(")")) for name in models.available()]
+    elif command == "/effort":
+        spec = MODELS.get(models.current())
+        options = [(level, "current" if models.effort and level == models.effort() else "")
+                   for level in (efforts_of(spec) if spec else EFFORTS)]  # fmt: skip
+    else:
+        return []
+    return [(name, about, len(argument)) for name, about in options if name.startswith(argument)]
+
+
+def terminal_reader(
+    history_file: Path,
+    status: Callable[[], str] | None = None,
+    models: ModelControl | None = None,
+    skills: SkillControl | None = None,
+) -> Read:
+    """A prompt_toolkit line reader drawn as an input box: a rule above the prompt and below it a rule and a
+    status line (`status`, for example the model). History with the arrow keys, Enter sends, Alt+Enter (Esc
+    Enter) adds a line. On a terminal it starts by pushing the cursor to the last row, so the box sits at
+    the bottom from the first prompt. When a line is sent, the box is erased and the prompt with the answer stays in the
+    scrollback, the answer highlighted, so the conversation reads as history above the next box.
+    """
+    import shutil
+
     from prompt_toolkit import PromptSession
+    from prompt_toolkit.application import get_app
+    from prompt_toolkit.completion import Completer, Completion
     from prompt_toolkit.history import FileHistory
     from prompt_toolkit.key_binding import KeyBindings
+    from prompt_toolkit.output import create_output
+    from prompt_toolkit.output.vt100 import Vt100_Output
+    from prompt_toolkit.styles import Style
 
     bindings = KeyBindings()
 
@@ -307,6 +427,95 @@ def terminal_reader(history_file: Path) -> Read:
     def _(event):  # type: ignore[no-untyped-def]
         event.current_buffer.insert_text("\n")
 
+    def rule() -> str:
+        return "─" * max(1, get_app().output.get_size().columns)
+
+    def toolbar() -> list[tuple[str, str]]:
+        line = [("class:rule", rule())]
+        text = status() if status else ""
+        return line + ([("", "\n"), ("class:status", f" {text}")] if text else [])
+
+    style = Style.from_dict({"rule": "#808080", "prompt": "bold", "status": "#808080",
+                             "bottom-toolbar": "noreverse bg:default", "bottom-toolbar.text": ""})  # fmt: skip
+    if sys.stdout.isatty():
+        # Fill one screen: the coin in the middle, then the cursor on the last row, so the box starts at the
+        # bottom and the history scrolls up above it.
+        size = shutil.get_terminal_size()
+        print(splash(size.columns, size.lines, color="NO_COLOR" not in os.environ), end="", flush=True)
+    class SlashCompleter(Completer):
+        def get_completions(self, document, complete_event):  # type: ignore[no-untyped-def]
+            for text, about, back in completions(document.text_before_cursor, models, skills):
+                yield Completion(text, start_position=-back, display_meta=about)
+
+    def menu_rows() -> int:
+        """Blank rows opened between the top rule and the prompt while the menu is open: prompt_toolkit draws
+        the menu only inside the rows it owns, and it opens upward there because the box sits at the bottom."""
+        state = session.default_buffer.complete_state
+        # The menu's own list, not one recomputed from the text: picking an entry puts it in the text, and the
+        # menu keeps showing every entry while you move through them.
+        return min(MENU_ROWS, len(state.completions)) if state else 0
+
+    class FittedOutput(Vt100_Output):
+        """Draws the box at the height it needs. Asking the terminal where the cursor is (CPR) makes
+        prompt_toolkit stretch the box from the cursor to the bottom row, so a prompt that starts mid-screen,
+        as one does after the menu has grown the box upward, fills the rest of the screen. Without CPR it
+        hides the status line unless it is told the rows below the cursor, so it is told one."""
+
+        def get_rows_below_cursor_position(self) -> int:
+            return 1
+
+    output = FittedOutput.from_pty(sys.stdout) if sys.stdout.isatty() else create_output()
+    if isinstance(output, FittedOutput):
+        output.enable_cpr = False
     history_file.parent.mkdir(parents=True, exist_ok=True)
-    prompt = PromptSession(history=FileHistory(str(history_file)), key_bindings=bindings)
-    return lambda message: prompt.prompt(message)
+    session: PromptSession[str] = PromptSession(history=FileHistory(str(history_file)), key_bindings=bindings,
+                                                style=style, erase_when_done=True, completer=SlashCompleter(), output=output,
+                                                complete_while_typing=True, reserve_space_for_menu=0)  # fmt: skip
+
+    def read(message: str) -> str:
+        head, _, prompt = message.rpartition("\n")
+        if head:
+            print(head)  # a question's lines stay above the box; only its last line is the prompt
+        opened = {"most": 0}
+
+        def box() -> list[tuple[str, str]]:
+            # The menu opens upward into blank rows between the top rule and the prompt. prompt_toolkit never
+            # shrinks the rows it owns while reading, so once the menu closes those rows move above the box:
+            # the box keeps its size at the bottom, and sending the line erases the blank rows with it.
+            rows = menu_rows()
+            opened["most"] = max(opened["most"], rows)
+            return [("", "\n" * (opened["most"] - rows)), ("class:rule", rule() + "\n" * (1 + rows)),
+                    ("class:prompt", prompt)]
+
+        answer = session.prompt(box, bottom_toolbar=toolbar)
+        if opened["most"] and isinstance(output, FittedOutput):
+            print(_scroll_back(opened["most"], shutil.get_terminal_size().lines), end="", flush=True)
+        print()
+        print(_echo(prompt + answer, shutil.get_terminal_size().columns))
+        return answer
+
+    return read
+
+
+def _scroll_back(rows: int, lines: int) -> str:
+    """Undo the scroll the completion menu caused. Opening it grew the box at the bottom of the screen by
+    `rows`, which scrolled the screen up; sending the line erased the box, leaving those rows blank under the
+    cursor. Scrolling the screen back down (reverse index at the top row) returns the history to where it was
+    and the cursor to the top of a box of BOX_ROWS at the bottom, so the next box sits at the bottom again."""
+    rows = min(rows, max(0, lines - BOX_ROWS))
+    return f"\033[1;1H{'\033M' * rows}\033[{lines - BOX_ROWS + 1};1H"
+
+
+BOX_ROWS = 4  # the input box: top rule, prompt line, bottom rule, status line
+MENU_ROWS = 16  # the most completions prompt_toolkit's menu shows at once; it scrolls for more
+ECHO_COLOR = "\033[48;5;237m"  # the researcher's lines in the scrollback: a dark grey band
+
+
+def _echo(text: str, width: int) -> str:
+    """The sent line as it stays in the scrollback: each line on a grey band padded to the terminal width."""
+    from prompt_toolkit.utils import get_cwidth  # counts a CJK character as two columns
+
+    if not sys.stdout.isatty() or "NO_COLOR" in os.environ:
+        return text
+    return "\n".join(f"{ECHO_COLOR}{line}{' ' * max(0, width - get_cwidth(line))}\033[0m"
+                     for line in text.split("\n"))  # fmt: skip

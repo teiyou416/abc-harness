@@ -2,7 +2,7 @@
 
 ABC Harness is a local CLI that turns a researcher's question into a
 reproducible blockchain simulation. The researcher reviews an experiment plan
-and approves it. The harness then runs the simulator in a Docker container and
+and approves it. The harness then runs the simulator in a sandbox (Modal, or local Docker) and
 writes a report linked to the raw output.
 
 An agent drafts the plan from a research question, reads papers to justify
@@ -14,9 +14,15 @@ hand-written plan runs too.
 
 - macOS on Apple silicon (other platforms are untested)
 - [uv](https://docs.astral.sh/uv/)
-- Docker Desktop or another Docker-compatible runtime, running, with enough
-  memory to parse a PDF beside a simulation run (see [Limits](docs/project-spec.md#limits))
-- Network access for the first `uv sync` and the image build
+- A [Modal](https://modal.com) account of your own, with a token in `.env`
+  (`MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET`; Modal, Settings, API Tokens). Every
+  simulation, sandbox command, figure, and PDF parse runs in Modal Sandboxes,
+  built from this repository's Dockerfiles in your account; each task's
+  estimated cloud spend is capped ([Limits](docs/project-spec.md#limits)).
+- Or, to run locally with `ABC_HARNESS_RUNNER=docker`: Docker Desktop or
+  another Docker-compatible runtime, with enough memory to parse a PDF beside a
+  simulation run, and the images built with `abc-harness image build`.
+- Network access for the first `uv sync`
 
 ## Run the SimBlock example
 
@@ -246,7 +252,8 @@ entry in `runs/<task_id>/results.json`. For a BlockSim run, leave out
 | `history.md` | (agent tasks) every message of every context window, with full tool results |
 | `figures/` | (agent tasks) each figure the agent drew: PNG, SVG, the script that drew it, its output, and `index.json` with the captions; the report shows them |
 | `literature.json`, `papers/` | (agent tasks) searches, found and opened library papers, full texts, PDFs and their parser output, viewed figures |
-| `manifest.json` | simulator commit, image ID, command, limits, PDF parses, and task status |
+| `manifest.json` | simulator commit, image ID, command, limits, PDF parses, and task status; `images` names each image the task ran and its versions file |
+| `images/<name>.txt` | what each image the task ran holds: Python and system packages, simulator commit |
 | `results.json`, `report.md` | per-run status and metrics, and the readable report |
 | `answer.md` | the agent's final answer on its own (also in `report.md` under "Agent summary"); the judge and the number check read it |
 | `raw/<run_id>/` | the simulator's own output: `stdout.txt`, `blockList.txt`, `static.json` from SimBlock; `result.xlsx` and one CSV per sheet from BlockSim |

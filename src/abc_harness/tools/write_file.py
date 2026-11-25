@@ -34,8 +34,7 @@ def run(ctx: ToolContext, args: dict[str, Any]) -> str:
         raise ToolError("content must be text")
     if len(content) > MAX_FILE_CHARS:
         raise ToolError(f"content is longer than {MAX_FILE_CHARS} characters")
-    assert plan.execution_image is not None
-    ctx.task.workspace.edited(plan.simulator, plan.execution_image)
+    ctx.task.workspace.edited(plan.simulator, ctx.task.simulator_image(plan.simulator))
     try:
         target = ctx.task.workspace.target(path, plan.permitted_paths)
     except EditRefused as e:

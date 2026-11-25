@@ -1,0 +1,113 @@
+{
+  "passed": true,
+  "metric": "node0_block_share",
+  "mean": 0.4900892495890672,
+  "n": 3,
+  "planned": 3,
+  "expected": 0.4837,
+  "tolerance": 0.015,
+  "runs": [
+    {
+      "run_id": "validation__seed-11",
+      "configuration": "validation",
+      "seed": 11,
+      "params": {
+        "simTime": 5000000,
+        "HASH_POWERS": [
+          40,
+          30,
+          30
+        ],
+        "Binterval": 600,
+        "Bdelay": 0.42,
+        "hasTrans": false
+      },
+      "status": "completed",
+      "exit_code": 0,
+      "duration_seconds": 0.969,
+      "metrics": {
+        "stale_rate": 0.2949297786241371,
+        "node0_block_share": 0.4912221471978393
+      },
+      "raw_files": [
+        "raw/validation__seed-11/stdout.txt",
+        "raw/validation__seed-11/stderr.txt",
+        "raw/validation__seed-11/result.xlsx",
+        "raw/validation__seed-11/SimOutput.csv",
+        "raw/validation__seed-11/Chain.csv",
+        "raw/validation__seed-11/Profit.csv",
+        "raw/validation__seed-11/InputConfig.csv"
+      ],
+      "diff_file": "changes/validation__seed-11.diff",
+      "error": null
+    },
+    {
+      "run_id": "validation__seed-12",
+      "configuration": "validation",
+      "seed": 12,
+      "params": {
+        "simTime": 5000000,
+        "HASH_POWERS": [
+          40,
+          30,
+          30
+        ],
+        "Binterval": 600,
+        "Bdelay": 0.42,
+        "hasTrans": false
+      },
+      "status": "completed",
+      "exit_code": 0,
+      "duration_seconds": 0.982,
+      "metrics": {
+        "stale_rate": 0.29494040379469716,
+        "node0_block_share": 0.4757633258582025
+      },
+      "raw_files": [
+        "raw/validation__seed-12/stdout.txt",
+        "raw/validation__seed-12/stderr.txt",
+        "raw/validation__seed-12/result.xlsx",
+        "raw/validation__seed-12/SimOutput.csv",
+        "raw/validation__seed-12/Chain.csv",
+        "raw/validation__seed-12/Profit.csv",
+        "raw/validation__seed-12/InputConfig.csv"
+      ],
+      "diff_file": "changes/validation__seed-12.diff",
+      "error": null
+    },
+    {
+      "run_id": "validation__seed-13",
+      "configuration": "validation",
+      "seed": 13,
+      "params": {
+        "simTime": 5000000,
+        "HASH_POWERS": [
+          40,
+          30,
+          30
+        ],
+        "Binterval": 600,
+        "Bdelay": 0.42,
+        "hasTrans": false
+      },
+      "status": "completed",
+      "exit_code": 0,
+      "duration_seconds": 0.965,
+      "metrics": {
+        "stale_rate": 0.3013875823142051,
+        "node0_block_share": 0.5032822757111597
+      },
+      "raw_files": [
+        "raw/validation__seed-13/stdout.txt",
+        "raw/validation__seed-13/stderr.txt",
+        "raw/validation__seed-13/result.xlsx",
+        "raw/validation__seed-13/SimOutput.csv",
+        "raw/validation__seed-13/Chain.csv",
+        "raw/validation__seed-13/Profit.csv",
+        "raw/validation__seed-13/InputConfig.csv"
+      ],
+      "diff_file": "changes/validation__seed-13.diff",
+      "error": null
+    }
+  ]
+}

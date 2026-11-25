@@ -18,6 +18,11 @@ change to the one file that covers it. This folder holds those files.
 | [architecture.md](architecture.md) | the current architecture diagram, how the system works, and which module is which part |
 | [glossary.md](glossary.md) | the project's terms and the words to avoid |
 
+## Measurements
+
+- [image-versions.md](image-versions.md): what the maintainer's verified build of each execution image contains, to compare with your own build.
+- [test/tuning.md](test/tuning.md): the tuning runs, the baseline and every run after a change, to compare prompts and architecture.
+
 ## Reviews
 
 - [Code health review](code-health-review.md) covers maintenance risks, supporting evidence, and the three recommended refactors.

@@ -1,0 +1,7 @@
+{
+  "task_id": "20261124-142354-c1df3e",
+  "source": "/Users/teiyou/dev/abc-harness/runs/20261124-142354-c1df3e",
+  "title": "SimBlock: t90 and orphan rate vs block size (0.5-8 MB)",
+  "question": "In SimBlock, how do t90 and the orphan rate change as the block size grows from 0.5 MB to 8 MB? Use at least five sizes and draw a figure, and say which differences are larger than the spread across seeds.",
+  "status": "completed"
+}

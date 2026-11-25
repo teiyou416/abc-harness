@@ -1,4 +1,4 @@
-"""Per-task limits: active runtime and LLM calls (AGENTS.md hard rule 4)."""
+"""Per-task limits: active runtime, LLM calls, and, on the Modal runner, cloud spend (AGENTS.md hard rule 4)."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from contextlib import contextmanager
 
 DEFAULT_TIME_LIMIT_SECONDS = 2 * 60 * 60
 DEFAULT_LLM_CALL_LIMIT = 500
+DEFAULT_CLOUD_LIMIT_USD = 2.0
 
 
 class LimitReached(Exception):
@@ -33,9 +34,12 @@ class Budget:
         time_limit_seconds: float = DEFAULT_TIME_LIMIT_SECONDS,
         llm_call_limit: int = DEFAULT_LLM_CALL_LIMIT,
         clock: Callable[[], float] = time.monotonic,
+        cloud_limit_usd: float = DEFAULT_CLOUD_LIMIT_USD,
     ) -> None:
         self.time_limit_seconds = time_limit_seconds
         self.llm_call_limit = llm_call_limit
+        self.cloud_limit_usd = cloud_limit_usd
+        self.cloud_usd = 0.0  # estimated spend on cloud sandboxes, at list prices
         self.llm_calls = 0
         self.waiting_seconds = 0.0
         self.parsing_seconds = 0.0
@@ -69,6 +73,12 @@ class Budget:
     def check_time(self) -> None:
         if self.remaining_seconds <= 0:
             raise LimitReached("time", f"{self.active_seconds:.1f}s of {self.time_limit_seconds:.0f}s active runtime")
+
+    def check_cloud(self) -> None:
+        """Checked before and after each sandbox, so a task can pass its limit by at most one sandbox's cost."""
+        if self.cloud_usd >= self.cloud_limit_usd:
+            raise LimitReached("cloud_spend", f"an estimated ${self.cloud_usd:.2f} of ${self.cloud_limit_usd:.2f} "
+                                              "spent on cloud sandboxes")  # fmt: skip
 
     def count_llm_call(self) -> None:
         if self.llm_calls >= self.llm_call_limit:

@@ -9,6 +9,7 @@ authors = [
 requires-python = ">=3.13"
 dependencies = [
     "anthropic>=2.10.0",
+    "modal>=1.6,<2",
     "openai>=2",
     "prompt-toolkit>=3.0.53,<4",
 ]
@@ -25,6 +26,7 @@ testpaths = ["tests"]
 pythonpath = ["tests"]
 markers = [
     "docker: needs a Docker daemon",
+    "modal: runs in real Modal Sandboxes (needs a Modal token in .env; costs a few cents)",
     "live: calls a real model or external API",
     "judge_eval: runs the judge over the gold cases in tests/fixtures/judge (about $0.2 a run)",
 ]

@@ -1,0 +1,176 @@
+{
+  "passed": true,
+  "metric": "attacker_revenue_share",
+  "mean": 0.39184,
+  "n": 5,
+  "planned": 5,
+  "expected": 0.384615,
+  "tolerance": 0.03,
+  "runs": [
+    {
+      "run_id": "validation__seed-101",
+      "configuration": "validation",
+      "seed": 101,
+      "params": {
+        "AVERAGE_MINING_POWER": 400000,
+        "BLOCK_SIZE": 535000,
+        "CBR_USAGE_RATE": 1,
+        "CHURN_NODE_RATE": 0,
+        "END_BLOCK_HEIGHT": 10000,
+        "INTERVAL": 600000,
+        "NUM_OF_NODES": 3,
+        "STDEV_OF_MINING_POWER": 0
+      },
+      "status": "completed",
+      "exit_code": 0,
+      "duration_seconds": 2.341,
+      "metrics": {
+        "t90_ms": 226809.13376495117,
+        "orphan_rate": 0.23465482932802695,
+        "attacker_revenue_share": 0.3872,
+        "attacker_hash_share": 0.3333333333333333,
+        "attacker_relative_revenue": 1.1616
+      },
+      "raw_files": [
+        "raw/validation__seed-101/stdout.txt",
+        "raw/validation__seed-101/stderr.txt",
+        "raw/validation__seed-101/blockList.txt",
+        "raw/validation__seed-101/static.json"
+      ],
+      "diff_file": "changes/validation__seed-101.diff",
+      "error": null
+    },
+    {
+      "run_id": "validation__seed-102",
+      "configuration": "validation",
+      "seed": 102,
+      "params": {
+        "AVERAGE_MINING_POWER": 400000,
+        "BLOCK_SIZE": 535000,
+        "CBR_USAGE_RATE": 1,
+        "CHURN_NODE_RATE": 0,
+        "END_BLOCK_HEIGHT": 10000,
+        "INTERVAL": 600000,
+        "NUM_OF_NODES": 3,
+        "STDEV_OF_MINING_POWER": 0
+      },
+      "status": "completed",
+      "exit_code": 0,
+      "duration_seconds": 2.42,
+      "metrics": {
+        "t90_ms": 215179.08261802574,
+        "orphan_rate": 0.23826934795856186,
+        "attacker_revenue_share": 0.3922,
+        "attacker_hash_share": 0.3333333333333333,
+        "attacker_relative_revenue": 1.1766
+      },
+      "raw_files": [
+        "raw/validation__seed-102/stdout.txt",
+        "raw/validation__seed-102/stderr.txt",
+        "raw/validation__seed-102/blockList.txt",
+        "raw/validation__seed-102/static.json"
+      ],
+      "diff_file": "changes/validation__seed-102.diff",
+      "error": null
+    },
+    {
+      "run_id": "validation__seed-103",
+      "configuration": "validation",
+      "seed": 103,
+      "params": {
+        "AVERAGE_MINING_POWER": 400000,
+        "BLOCK_SIZE": 535000,
+        "CBR_USAGE_RATE": 1,
+        "CHURN_NODE_RATE": 0,
+        "END_BLOCK_HEIGHT": 10000,
+        "INTERVAL": 600000,
+        "NUM_OF_NODES": 3,
+        "STDEV_OF_MINING_POWER": 0
+      },
+      "status": "completed",
+      "exit_code": 0,
+      "duration_seconds": 2.414,
+      "metrics": {
+        "t90_ms": 240600.22273236283,
+        "orphan_rate": 0.2430550298993263,
+        "attacker_revenue_share": 0.405,
+        "attacker_hash_share": 0.3333333333333333,
+        "attacker_relative_revenue": 1.215
+      },
+      "raw_files": [
+        "raw/validation__seed-103/stdout.txt",
+        "raw/validation__seed-103/stderr.txt",
+        "raw/validation__seed-103/blockList.txt",
+        "raw/validation__seed-103/static.json"
+      ],
+      "diff_file": "changes/validation__seed-103.diff",
+      "error": null
+    },
+    {
+      "run_id": "validation__seed-104",
+      "configuration": "validation",
+      "seed": 104,
+      "params": {
+        "AVERAGE_MINING_POWER": 400000,
+        "BLOCK_SIZE": 535000,
+        "CBR_USAGE_RATE": 1,
+        "CHURN_NODE_RATE": 0,
+        "END_BLOCK_HEIGHT": 10000,
+        "INTERVAL": 600000,
+        "NUM_OF_NODES": 3,
+        "STDEV_OF_MINING_POWER": 0
+      },
+      "status": "completed",
+      "exit_code": 0,
+      "duration_seconds": 2.369,
+      "metrics": {
+        "t90_ms": 217120.35882417948,
+        "orphan_rate": 0.2392726719415703,
+        "attacker_revenue_share": 0.3957,
+        "attacker_hash_share": 0.3333333333333333,
+        "attacker_relative_revenue": 1.1871
+      },
+      "raw_files": [
+        "raw/validation__seed-104/stdout.txt",
+        "raw/validation__seed-104/stderr.txt",
+        "raw/validation__seed-104/blockList.txt",
+        "raw/validation__seed-104/static.json"
+      ],
+      "diff_file": "changes/validation__seed-104.diff",
+      "error": null
+    },
+    {
+      "run_id": "validation__seed-105",
+      "configuration": "validation",
+      "seed": 105,
+      "params": {
+        "AVERAGE_MINING_POWER": 400000,
+        "BLOCK_SIZE": 535000,
+        "CBR_USAGE_RATE": 1,
+        "CHURN_NODE_RATE": 0,
+        "END_BLOCK_HEIGHT": 10000,
+        "INTERVAL": 600000,
+        "NUM_OF_NODES": 3,
+        "STDEV_OF_MINING_POWER": 0
+      },
+      "status": "completed",
+      "exit_code": 0,
+      "duration_seconds": 2.357,
+      "metrics": {
+        "t90_ms": 218073.70750816105,
+        "orphan_rate": 0.23377518964064056,
+        "attacker_revenue_share": 0.3791,
+        "attacker_hash_share": 0.3333333333333333,
+        "attacker_relative_revenue": 1.1373
+      },
+      "raw_files": [
+        "raw/validation__seed-105/stdout.txt",
+        "raw/validation__seed-105/stderr.txt",
+        "raw/validation__seed-105/blockList.txt",
+        "raw/validation__seed-105/static.json"
+      ],
+      "diff_file": "changes/validation__seed-105.diff",
+      "error": null
+    }
+  ]
+}

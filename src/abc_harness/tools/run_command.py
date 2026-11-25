@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from abc_harness.execution.runner import SANDBOX_SCRATCH, SANDBOX_SOURCE
+from abc_harness.execution.runner import SANDBOX_SCRATCH, SANDBOX_SOURCE, RunnerError
 from abc_harness.tools.base import ToolContext, ToolError
 from abc_harness.tools.edits import approved_plan_with_edits
 
@@ -21,7 +21,9 @@ SPEC: dict[str, Any] = {
     "name": "run_command",
     "description": f"Run a shell command in the simulator's execution image to build or test your code. Each "
     f"command runs in a new container and starts in {SANDBOX_SCRATCH}, so no `cd` is needed. What lasts between "
-    f"commands: files in {SANDBOX_SCRATCH} (scratch/), such as compiled classes and test scripts. What does not: "
+    f"commands: files in {SANDBOX_SCRATCH} (scratch/), such as compiled classes and test scripts; it is copied into "
+    "and out of each container, so delete large outputs you no longer need (a long SimBlock run writes an "
+    "output/output.json of hundreds of MB). What does not: "
     "the current directory, environment variables, background processes, and files anywhere else. The container "
     f"holds only {SANDBOX_SOURCE} (your edited source, read-only) and {SANDBOX_SCRATCH} (writable); the plan, "
     "papers, and results are not in it, so read them with read_file or search_files. The image has the "
@@ -50,7 +52,10 @@ def run(ctx: ToolContext, args: dict[str, Any]) -> str:
     except (TypeError, ValueError) as e:
         raise ToolError("timeout_seconds must be a whole number") from e
     ctx.task.budget.check_time()
-    outcome, log = ctx.task.sandbox(plan, command, timeout)
+    try:
+        outcome, log = ctx.task.sandbox(plan, command, timeout)
+    except RunnerError as e:
+        raise ToolError(f"{e}. If scratch/ is large, delete what you no longer need first.") from e
     status = "timed out" if outcome.timed_out else f"exit code {outcome.exit_code}"
     output = outcome.output or "(no output)"
     if len(output) > OUTPUT_CHARS:

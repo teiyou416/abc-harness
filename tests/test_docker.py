@@ -126,8 +126,8 @@ name = "tiny"
     manifest = json.loads((result.artifact_dir / "manifest.json").read_text())
     assert manifest["simulator_revision"] == BLOCKSIM_COMMIT
     assert manifest["image"] == BlockSim.image_tag
-    pinned = json.loads((result.artifact_dir / "plan.json").read_text())["execution_image"]
-    assert manifest["image_id"] == pinned == runner.image_info(BlockSim.image_tag)["image_id"]
+    assert manifest["image_id"] == runner.image_info(BlockSim.image_tag)["image_id"]
+    assert "execution_image" not in json.loads((result.artifact_dir / "plan.json").read_text())
     assert running_containers(result.task_id) == []
 
 
@@ -239,6 +239,8 @@ def test_real_plot_image_draws_from_the_results(plot_runner, tmp_path):
 abcplot.use_style()
 stats = abcplot.summary("stale_rate")
 print(stats)
+mean, sd, n = stats["base"]
+print("same", stats["base"]["mean"] == stats["base"].mean == mean, stats["base"]["stdev"] == sd)
 fig, ax = abcplot.figure()
 names = list(stats)
 ax.errorbar(range(len(names)), [stats[n][0] for n in names], yerr=[stats[n][1] for n in names], fmt="o")
@@ -248,7 +250,8 @@ abcplot.save(fig)
 """
     task = _task_with_results(plot_runner, tmp_path)
     drawn = draw(task, "stale-rate", script, "Stale rate; mean ± sd over 2 seeds.")
-    assert "'base': (0.011" in drawn.output and "'slow': (0.054" in drawn.output and "2)" in drawn.output
+    assert "'base': Stat(mean=0.011" in drawn.output and "'slow': Stat(mean=0.054" in drawn.output
+    assert "n=2)" in drawn.output and "same True True" in drawn.output
     width, _ = image_size(drawn.png_bytes)
     assert 600 <= width <= 700  # 3.25 in at 200 dpi, tight bounding box
     assert (task.artifact_dir / "figures" / "stale-rate.svg").read_text().startswith("<?xml")

@@ -92,9 +92,10 @@ checks that every module appears in this table.
 | Layer (high to low) | File | What it does |
 |---|---|---|
 | Entry | `interfaces/__init__.py` | Names the entry points of the package. |
-| Entry | `interfaces/cli.py` | Commands `image build`, `run`, `ask`, `chat`, `trace summary`, `trace check`, `export`, `clean`; shows plans and questions in the terminal. Holds no task logic. |
-| Entry | `interfaces/chat.py` | The `chat` loop: reads a line (prompt_toolkit, with history), runs slash commands, sends anything else to the chat session, and turns Ctrl-C during a task into stopping that task. |
-| Entry | `interfaces/console.py` | Shows a status line redrawn in place for the current action, with each tool call, milestones, errors, and the final answer above it (`Console`) and the run statistics at the end of a task (`task_summary`). |
+| Entry | `interfaces/cli.py` | Commands `image build`, `run`, `ask`, `chat`, `tune`, `results`, `trace summary`, `trace check`, `export`, `clean`; shows plans and questions in the terminal. Holds no task logic. |
+| Entry | `interfaces/chat.py` | The `chat` loop: opens on a screen with the coin and reads a line in an input box at the bottom (prompt_toolkit, with history, a status line with the model and effort, a menu completing slash commands and the arguments of `/model`, `/effort`, and `/skills`, and the sent line kept highlighted in the scrollback), runs slash commands (`/skills` pins the researcher's skills to the next request only), sends anything else to the chat session, and turns Ctrl-C during a task into stopping that task. |
+| Entry | `interfaces/tuning.py` | `abc-harness tune`: runs the tuning tasks in `examples/tuning/tasks.toml` unattended (`AutoApprove` approves each plan as the tuning script), judges each answer, and writes `results.jsonl` and `summary.md` under `runs/tuning/<run_id>/`. |
+| Entry | `interfaces/console.py` | Draws the chat's opening screen (a gold coin with a ₿ and the lab credit under it, centred; `splash`). Shows a status line redrawn in place for the current action, with each tool call, milestones, errors, and the final answer above it (`Console`) and the run statistics at the end of a task (`task_summary`). |
 | Entry | `__init__.py` | Version number and the `abc-harness` entry point. |
 | Agent | `agent/loop.py` | The agent loop: call the model, run the requested tools, compress the context at the soft limit. |
 | Agent | `agent/session.py` | A chat session: runs each request as a new task, writes the earlier tasks into the next task's first message from their records, logs the session in `runs/sessions/<id>/session.jsonl`, and moves each chat reply (a task that proposed no plan) to `runs/sessions/<id>/replies/` when it ends. |
@@ -110,12 +111,13 @@ checks that every module appears in this table.
 | Tools | `tools/search_papers.py` | Searches the first-round venues, or everything when broadened. |
 | Tools | `tools/save_paper.py` | Keeps a paper the agent read in the local library, optionally in a folder, after checking the library index for the same file, arXiv id, DOI, or title. |
 | Tools | `tools/read_paper.py` | Opens a paper's full text (arXiv HTML, or a PDF parsed by MinerU) in `papers/` and returns its source, outline, and figure and table list. |
+| Tools | `tools/read_skill.py` | The researcher's skills (`skills/<name>/SKILL.md`): loads and checks them, writes the system prompt's skills section (pinned skills whole, the others by name and description), and `read_skill` reads one on demand; the agent is offered `read_skill` only when the researcher has skills. Records each used skill with its SHA-256 in the manifest. |
 | Tools | `tools/view_figure.py` | Shows the model one figure (or, for a PDF, a table) as an image and records that it was viewed. |
 | Tools | `tools/read_file.py` | Reads lines of a file, or lists a folder, under the roots in `tools/paths.py`, nothing else. |
 | Tools | `tools/search_files.py` | Searches the same paths: matching lines as `path:line: text` for a regular expression, or file names for a glob. |
 | Tools | `tools/paths.py` | The readable roots (`examples/`, `source/<simulator>/`, `task/`, and in a chat session `previous/<task_id>/`) and the path check shared by `read_file` and `search_files`. |
 | Tools | `tools/ask_researcher.py` | Asks the researcher a question; the wait is not active time. |
-| Tools | `tools/propose_plan.py` | Validates a plan and its citations, pins the image, and gets the researcher's decision. |
+| Tools | `tools/propose_plan.py` | Validates a plan and its citations, checks the simulator's image exists, and gets the researcher's decision. |
 | Tools | `tools/run_plan.py` | Runs an approved plan and summarises the results, including the validation check, for the model. |
 | Tools | `tools/make_figure.py` | After `run_plan`, runs the agent's matplotlib script in the plot image and shows it the PNG. |
 | Tools | `tools/write_file.py` | Writes a whole permitted source file, or a file under `scratch/`, after approval. |
@@ -123,6 +125,7 @@ checks that every module appears in this table.
 | Tools | `tools/run_command.py` | Sandbox exec: runs a build or test command in the execution image. |
 | Tools | `tools/edits.py` | The rule the three code tools share: only for an approved plan with permitted edits, and only until it runs. |
 | Execution | `execution/task.py` | One task end to end: artifact directory, plan versions, image pinning, PDF parsing with its cache, sandbox exec, the validation check, simulation runs, final artifacts. |
+| Execution | `execution/modal_runner.py` | The Modal runner: the `Runner` protocol on Modal Sandboxes, each built from its Dockerfile in the researcher's account, with no network, the Docker runner's CPU and memory, a task tag, and a Modal-side timeout; inputs and outputs travel as tar streams. Simulation runs, sandbox commands, figures, PDF parses, and `export`; commands that must not change their inputs run as `nobody`. Up to 8 runs of a plan at once. |
 | Execution | `execution/runner.py` | Docker: one container per simulation run, sandbox command, or PDF parse, no network, label-based cleanup. |
 | Execution | `execution/workspace.py` | The original, edited, and scratch trees; which paths a write may touch; the diff of the edits. |
 | Execution | `execution/figures.py` | Runs one figure script in the plot image with the results read-only, checks its PNG, and keeps script, PNG, SVG, and log in `figures/` with `figures/index.json`. |
@@ -133,6 +136,7 @@ checks that every module appears in this table.
 | Execution | `execution/grounding.py` | Grounded numbers: finds each number of the agent's final answer in what the task saw or produced (tool results, the researcher's messages, plan, results, report tables), never in the agent's own words; `trace check` reports one without a source as a warning. |
 | Execution | `execution/trace_check.py` | Audits approval and validation order and checks saved result tables offline; `execution/task.py` also runs it when a task that executed a plan ends and keeps the verdict in `trace_check.json`. |
 | Execution | `execution/recompute.py` | Independent standard-library metric calculations, also available as the standalone recomputation script. |
+| Execution | `execution/results.py` | Copies each task that executed a plan (answer, report, results, validation, figures) to `results/<date>-<plan title>-<id>/` beside `runs/` when it ends, keeps the index `results/README.md`, and rebuilds the folder for `abc-harness results`. A convenience copy; the evidence stays in `runs/`. |
 | Execution | `execution/report.py` | Writes `report.md`, `answer.md` (the final answer alone), `results.json`, and `manifest.json`. |
 | Planning | `planning/plan.py` | Plan format, validation, version hash, and the text the researcher reviews. |
 | Planning | `planning/approval.py` | Records decisions in `approvals.jsonl` and refuses unapproved versions. |
@@ -224,18 +228,18 @@ can be traced to the exact prompt. Limits are in
    file's SHA-256 to its path, title, arXiv id, and DOI, follows files the
    researcher moves, and is checked before saving so no paper is kept twice.
    Later tasks read a kept arXiv paper from arXiv's HTML.
-5. The model drafts a plan. The harness checks its citations, pins the execution image's ID into
-   it, the Human Interaction tool shows it to the researcher, and the harness
-   records the decision for that plan version.
+5. The model drafts a plan. The harness checks its citations and that the
+   simulator's image exists, the Human Interaction tool shows the plan to the
+   researcher, and the harness records the decision for that plan version.
 6. If the plan permits edits, the agent changes those files with `write_file`
    and `edit_file`, and builds and tests them with `run_command`: the edited
    source is mounted read-only and `scratch/` is the only writable directory.
 7. At `run_plan`, the harness freezes the edits, refuses any change to a file
    the plan does not permit, saves the full diff, and runs the validation check
    on the edited source. A failed check stops the task.
-8. The runner executes simulation runs in exactly the pinned image ID, even if
-   the image tag was rebuilt in the meantime, on the edited or the original
-   source as each configuration says.
+8. The runner executes simulation runs in the image the task has used from its
+   start, even if the image tag was rebuilt in the meantime, on the edited or
+   the original source as each configuration says.
    The report step matches planned runs against completed runs and computes
    metrics from raw output.
 9. The loop ends when the model finishes, the researcher rejects the plan, or a
@@ -276,9 +280,10 @@ applies them.
 - Each simulator has its own image, built from `docker/<simulator>/Dockerfile`
   with `abc-harness image build`. The SimBlock image is a digest-pinned
   `eclipse-temurin:21-jdk` plus the SimBlock source at a pinned commit, checked
-  by SHA-256. Each plan pins the image ID it runs in, and each task manifest
-  records that ID and the simulator commit. Rebuilding an image therefore
-  changes the version of every new plan.
+  by SHA-256. A task resolves the simulator's image tag to an ID the first time
+  it needs it and uses that ID to the end; the manifest records the ID and the
+  simulator commit. Plans do not pin an image, so rebuilding one changes no
+  plan version.
 - SimBlock reads its parameters from Java constants and hard-codes its random
   seed, so every simulation run gets its own source copy with the planned
   constants and seed written in, and compiles it with `javac` in its container.
@@ -327,4 +332,70 @@ applies them.
   `/data`, only `/out` writable, no network, the simulation container's CPU and memory
   limits, the task label, and its own timeout.
 - Nothing is installed at runtime. A new dependency means a new image, which
-  requires a new plan version and fresh approval.
+  the next task uses and records in its manifest.
+- The BlockSim and plot images install every Python package, transitive ones
+  included, from `requirements.txt` beside their Dockerfile with `--no-deps`.
+  Every image writes what it holds (its Python and system packages and its
+  simulator commit, `abcplot` hash, or MinerU release and model snapshot) to
+  `/opt/abc-harness/versions.txt`. A task copies that file for each image it
+  runs to `images/<name>.txt` and records the image ID beside it in the
+  manifest's `images`; a simulator's image is read only once it runs.
+  [image-versions.md](image-versions.md) is the maintainer's verified build.
+
+### Cloud runner (M5.4)
+
+`execution/modal_runner.py` implements the same `Runner` protocol as the
+Docker runner with Modal Sandboxes, so the task, the tools, and the agent do
+not change. Modal is the researchers' runner; Docker stays for the maintainer's
+local work and tests. Each researcher uses their own Modal account.
+
+- **Images are built from their Dockerfiles, not pinned.** Modal builds each
+  image from `docker/<name>/Dockerfile` in the researcher's own account when a
+  task first needs it and caches it there; nothing is published to a registry.
+  Plans no longer pin an execution image on either runner: a plan names its
+  simulator, and the runner uses the image built from that simulator's current
+  Dockerfile. The approval does not cover the environment; the record does.
+  The manifest records the runner, the image ID the runner used (a Modal image
+  ID or a Docker image ID, meaningful only on that account or machine), and
+  the image's versions file.
+- **Pinned dependencies, recorded versions.** The simulator and plot Dockerfiles pin the
+  base image by digest, the simulator source by commit and SHA-256, and every
+  Python package by version, transitive ones included, so a rebuild gives the
+  same environment (the spike's SimBlock output was byte-identical across
+  machines). The PDF parser's Dockerfile pins MinerU's release only: its other
+  packages, system libraries, and model weights are whatever the build
+  resolves, because it reads papers and never touches results. Every image
+  writes what it holds (`pip freeze`, the system packages, the simulator
+  commit or model snapshot) to `/opt/abc-harness/versions.txt` at build time,
+  and each task copies that file of each image it used into its manifest.
+  [image-versions.md](image-versions.md) lists the maintainer's last verified
+  build of every image, generated by `abc-harness image versions`. A shared
+  registry (GHCR, pinned by digest) stays possible later for byte-identical
+  images and long-term archiving; nothing here rules it out.
+- **Choosing.** `--runner docker|modal`, default from `ABC_HARNESS_RUNNER` in
+  `.env`, else `modal`. The manifest and report record the runner.
+- **One sandbox per container today.** Every simulation run, sandbox command,
+  figure script, and PDF parse gets a new sandbox with `block_network=True`,
+  the same CPU and memory as its Docker container, and a Modal-side timeout of
+  its own timeout plus 5 minutes. Each sandbox starts with a shell that traps
+  TERM, so terminating it takes under a second. Inputs go in as a tar stream on
+  stdin and the output folder comes back the same way. A sandbox has no
+  read-only mount, and root ignores file modes, so sandbox commands and figure
+  scripts run as `nobody` with only their output folder writable: the edited
+  source and the results cannot be changed, as with Docker's `:ro` mounts.
+- **Parallel runs.** With the Modal runner, a plan's runs execute up to 8 at a
+  time. Records, raw output, and the report keep the plan's order. The Docker
+  runner stays sequential.
+- **Cleanup.** Each sandbox is tagged with its task ID. `cleanup(task_id)`
+  lists the tagged sandboxes and terminates them, on every path that removes
+  Docker containers today: the end of a task, a limit, an error, and Ctrl-C.
+  The Modal-side timeout ends a sandbox even if the harness itself dies.
+- **Cloud spend.** The Modal runner adds each sandbox's lifetime times its CPU
+  and memory at list prices to `spent_usd`. Before and after every sandbox the
+  task charges the new spend to its budget (`Task.check_cloud`, a
+  `cloud_cost` trace event) and stops like any other limit when the estimate
+  reaches the [cloud spend limit](project-spec.md#limits). The manifest keeps
+  `cloud_usd`; the report and run statistics show it, and `/status` sums this
+  month's tasks. Modal's own workspace budget is the researcher's backstop.
+- **Credentials.** `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET` live in `.env` and
+  go only to the Modal client. No key enters a sandbox.

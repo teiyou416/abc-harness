@@ -11,7 +11,7 @@ from doubles.scripted_model import ScriptedModel, last_tool_result, run_last_pro
 from test_literature import blocksim_plan
 
 from abc_harness.agent.session import ChatSession
-from abc_harness.interfaces.chat import HELP, ModelControl, run_chat
+from abc_harness.interfaces.chat import HELP, ModelControl, _echo, run_chat
 
 
 class Inputs:
@@ -276,3 +276,58 @@ def test_switching_to_a_model_without_the_current_effort_moves_to_its_nearest_le
              out.append, models=models)  # fmt: skip
     assert "The following tasks use qwen3.8-flash. It cannot see images" in "\n".join(out)
     assert "It has no effort high, so the effort is now medium." in "\n".join(out)
+
+
+def test_echo_pads_each_sent_line_to_the_terminal_width_counting_cjk_as_two(monkeypatch):
+    monkeypatch.setattr("sys.stdout.isatty", lambda: True)
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    lines = _echo("› 你好\n  ok", 10).split("\n")
+    assert [re.sub(r"\033\[[0-9;]*m", "", line) for line in lines] == ["› 你好    ", "  ok      "]
+
+
+def test_echo_leaves_the_line_plain_without_a_terminal(monkeypatch):
+    monkeypatch.setattr("sys.stdout.isatty", lambda: False)
+    assert _echo("› hi", 10) == "› hi"
+
+
+
+def _models():
+    return ModelControl(lambda: "claude-sonnet-5-5", lambda name: None,
+                        lambda: ["claude-sonnet-5-5", "gpt-6.2-sol (needs OPENAI_API_KEY in .env)"],
+                        effort=lambda: "high", set_effort=lambda level: None)  # fmt: skip
+
+
+def test_slash_opens_the_menu_of_every_command_with_its_help_line():
+    from abc_harness.interfaces.chat import COMMANDS, completions
+
+    names = [c[0] for c in completions("/")]
+    assert names == [c[0] for c in COMMANDS] and "/quit" in names
+    assert completions("/mo") == [("/model", "show the model, or switch the following tasks to another one", 3)]
+    for line in HELP.splitlines():
+        if line.startswith("  /"):
+            assert line.split()[0] in names
+
+
+def test_model_and_effort_complete_their_argument():
+    from abc_harness.interfaces.chat import completions
+
+    assert completions("/model g", _models()) == [("gpt-6.2-sol", "needs OPENAI_API_KEY in .env", 1)]
+    efforts = completions("/effort ", _models())
+    assert ("high", "current", 0) in efforts and efforts[0][0] == "low"
+    assert completions("/model claude-sonnet-5-5 x", _models()) == []
+
+
+def test_answers_and_unknown_commands_get_no_menu():
+    from abc_harness.interfaces.chat import completions
+
+    assert completions("approve", _models()) == []
+    assert completions("", _models()) == []
+    assert completions("/tasks x", _models()) == []
+    assert completions("/zzz") == []
+
+
+def test_scroll_back_returns_the_screen_and_puts_the_cursor_at_the_top_of_a_bottom_box():
+    from abc_harness.interfaces.chat import BOX_ROWS, _scroll_back
+
+    assert _scroll_back(9, 30) == "\033[1;1H" + "\033M" * 9 + f"\033[{30 - BOX_ROWS + 1};1H"
+    assert _scroll_back(40, 10).count("\033M") == 10 - BOX_ROWS  # never more than the screen could scroll

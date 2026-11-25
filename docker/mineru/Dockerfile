@@ -2,8 +2,9 @@
 #
 # The harness starts one container per PDF, with no network, so the models are
 # downloaded here, at build time, and runs use only local files. The MinerU
-# release is pinned; its dependencies are not, so the image ID (recorded in
-# every task that parses a PDF) is what identifies the exact parser.
+# release is pinned; its dependencies and model weights are not, since it reads
+# papers and never touches results. /opt/abc-harness/versions.txt records what
+# a build resolved, and each task that parses a PDF keeps a copy.
 #
 # Build with `uv run abc-harness image build`. Needs about 3.2 GB of disk.
 
@@ -32,6 +33,14 @@ RUN mineru-kit models download --tier basic --small-backend onnx --source huggin
 
 ENV MINERU_MODEL_SOURCE=local \
     HF_HUB_OFFLINE=1
+
+# What this image holds, for the record each task keeps (docs/image-versions.md).
+RUN mkdir -p /opt/abc-harness && { \
+      echo "## image"; echo "pdf-parser"; \
+      echo "## source"; cat /opt/mineru/REVISION; \
+      echo "## python"; pip freeze; \
+      echo "## system"; dpkg-query -W -f='${Package} ${Version}\n'; \
+    } > /opt/abc-harness/versions.txt
 
 LABEL org.abc-harness.tool="pdf-parser" \
       org.abc-harness.mineru-version="${MINERU_VERSION}"

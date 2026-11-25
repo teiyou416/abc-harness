@@ -5,7 +5,7 @@ append to it. Demonstration numbers and acceptance runs belong to their
 milestone in [development-plan.md](development-plan.md), and git records the
 history.
 
-**Last updated:** 2026-11-21
+**Last updated:** 2026-11-25
 
 ## What works
 
@@ -27,12 +27,21 @@ history.
   searches the source and task files; `chat` keeps a conversation of tasks
   with `/tasks`, `/model`, `/effort`, `/status`, `/clean`, and `/new`;
   `abc-harness clean` frees disk space without touching evidence. [M5.1]
+- The researcher's skills (`skills/<name>/SKILL.md`) are listed in each
+  task's system prompt for the agent to read with `read_skill`, or pinned
+  whole for the next request with `/skills <name>` in chat, or with
+  `ask --skill`; the manifest and
+  report name each skill used with its SHA-256.
+- Each task that executed a plan is copied, answer, report, results, and
+  figures, to `results/<date>-<plan title>-<id>/` with an index in
+  `results/README.md`; `abc-harness results` rebuilds it from `runs/`.
 - Fourteen models: four Claude models, two DeepSeek models, three Kimi models
   (China platform; all three pass the live tool-call test, and `kimi-k3.1-pro` ran a full BlockSim task on
   2026-11-23), three OpenAI models, and two Qwen models (Beijing region); the OpenAI and Qwen models pass the live tool-call
   test (2026-11-23) but have not yet run a full task, and `qwen3.8-flash` sometimes calls another tool instead of
   answering after the tool result, so it fails that test intermittently; `deepseek-flash`
-  is the default. [M5.1]
+  is the default, and `ABC_HARNESS_MODEL` and `ABC_HARNESS_EFFORT` in `.env`
+  set the researcher's own default for `ask` and `chat`. [M5.1]
 - The terminal shows a status line for the current action, each tool call,
   milestones, and errors above it, and ends with run statistics, including
   an estimated cost. [M5.1]
@@ -50,9 +59,36 @@ history.
   maintainer confirmed. 2026-11-23: claude-sonnet-5-5 agreed on 23 of 24
   scored cases ($0.24), deepseek-v4-pro on 23 of 24 ($0.13), though
   deepseek-v4-pro put four bad cases at exactly the boundary score 5. [M5.2]
-- `make check` runs ruff and 284 offline tests; `make test-docker` runs 11
-  Docker tests and `make test-live` runs 18 tests against the model APIs and
-  literature services.
+- `abc-harness tune` (`make tune`) runs the five tuning tasks unattended,
+  approving each first plan as the tuning script, judges each answer, and sums
+  up score, calls, tool errors, runtime, tokens, and cost for
+  [docs/test/tuning.md](test/tuning.md). Baseline 2026-11-24: mean score
+  9.6, 3.2 tool errors and $0.49 per task.
+- Plans no longer pin an execution image; each task records the image IDs it
+  ran and their versions files (`images/`), the BlockSim and plot images pin
+  every Python package, and `abc-harness image versions` writes
+  [image-versions.md](image-versions.md). [M5.4 step 1]
+- Modal is the default runner (a Modal token in `.env`; `--runner docker` or
+  `ABC_HARNESS_RUNNER=docker` for local Docker): simulations, sandbox commands,
+  figures, and PDF parses run in Modal Sandboxes built from the same
+  Dockerfiles, with no network, sandbox commands and figure scripts as
+  `nobody` so their inputs stay read-only, and up to 8 runs of a plan at
+  once. 2026-11-25: a tiny SimBlock and a tiny BlockSim plan gave the same
+  raw output and metrics on Modal and Docker (apart from SimBlock's wall-clock
+  line and the timestamps inside BlockSim's Excel file), and no sandbox was
+  left running. Each sandbox costs fixed time: on those tiny plans a run took
+  7 s (SimBlock) and 15 s (BlockSim) on Modal against under 1 s on Docker, and
+  a whole task 16 s and 36 s against about 1 s. `make test-modal` (12 tests)
+  checks isolation, read-only inputs, timeouts, cleanup, a PDF parse, a
+  figure, a 20 MB upload, and parallel runs. The five tuning tasks on Modal
+  scored a mean 9.6, as on Docker, at $0.51 per task. [M5.4, done]
+- On the Modal runner each task has a third limit, estimated cloud spend ($2
+  by default, `--cloud-limit-usd`); the report, run statistics, and `/status`
+  (this month) show the estimate. [M5.4 step 3]
+- `make check` runs ruff and 352 offline tests; `make test-docker` runs 11
+  Docker tests, `make test-modal` runs 12 tests in real Modal Sandboxes, and
+  `make test-live` runs 18 tests against the model APIs and literature
+  services.
 
 ## Broken or not verified
 

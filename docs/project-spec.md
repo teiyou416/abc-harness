@@ -21,7 +21,7 @@ Terms such as task, plan version, simulation run, and citation are defined in th
 - Use the Human Interaction tool for clarification and plan approval. Bind approval to the displayed plan version.
 - Limit writes to the task workspace and the files explicitly permitted in the approved plan.
 - Keep the first release focused on literature-assisted experiment planning and execution. Full paper reproduction, additional simulators (such as BlockEmulator), custom tools, a web interface, sub-agents, and LLM Ops beyond the trace, the run statistics, `trace check`, and the on-demand [judge](#judge) (diagnosis of failed tasks, release gates, and judged offline evaluation suites) are future work.
-- Deliberately not built: DBLP and IEEE Xplore search, BlockSim's Ethereum model, automatic retry of a failed simulation run (the report shows it as failed), and memory across conversations (a `MEMORY.md` or `USER.md`) or `SKILL.md` files.
+- Deliberately not built: DBLP and IEEE Xplore search, BlockSim's Ethereum model, automatic retry of a failed simulation run (the report shows it as failed), and memory across conversations (a `MEMORY.md` or `USER.md`). The researcher's own [skills](#skills) are supported; skills that ship with the harness are not.
 
 ## Limits
 
@@ -44,6 +44,9 @@ Every number that bounds a task lives in this table; other documents name the li
 | Output per judge reply, thinking included | 16,384 tokens | `agent/judge.py` |
 | Time per judge call, retries included | 120 seconds | `agent/judge.py` |
 | Docker Desktop memory | 12 GB, to parse a PDF beside a simulation run | the researcher's Docker settings |
+| Cloud spend per task, Modal runner only: each sandbox's lifetime times its CPU and memory at list prices, checked before and after every sandbox, so a task can pass it by one sandbox's cost | $2; `--cloud-limit-usd` changes it | `execution/limits.py`, prices in `execution/modal_runner.py` |
+| Simulation runs at once per task (Modal runner only) | 8 | `execution/modal_runner.py` |
+| A sandbox's lifetime on Modal's side, the backstop if the harness dies | its command's timeout plus 5 minutes, plus 2 s per 5 MB uploaded for sandbox exec, figures, and PDFs, whose folders travel in and out | `execution/modal_runner.py` |
 
 ## Simulator selection
 
@@ -54,7 +57,8 @@ Each supported simulator has a capability card in the repository. A card lists w
 - Before approval, the agent may only read files, search literature, and ask the researcher questions.
 - The researcher can approve, request changes with comments, or reject. A change request produces a new plan version that needs its own approval. A rejection ends the task without starting any simulator container.
 - The harness writes each decision to the artifact directory with the plan hash and version. The runner and sandbox exec refuse to start unless an approval for the current plan version exists.
-- A change to the simulator, parameters, metrics, permitted edits, validation check, or execution image requires a new plan version and fresh approval. Before the researcher sees a plan, the harness writes the execution image's ID into the plan's `execution_image` field, so the plan version covers the image. The agent cannot set this field. The runner starts only that image ID; if it no longer exists, the harness refuses to run and a new plan version is needed.
+- A change to the simulator, parameters, metrics, permitted edits, or validation check requires a new plan version and fresh approval. The execution image is not part of the plan or the approval: a task uses its simulator's current image throughout, the same one for the source the agent reads, its sandbox commands, and every run, and the manifest records that image's ID. Rebuilding an image therefore changes no plan version, and an old plan.json that still names an image runs in the current one.
+- Each decision names who made it. The researcher makes every decision, except in a tuning run (`abc-harness tune`, [tuning](test/tuning.md)), where the tuning script approves each task's first plan and answers the agent's questions with a fixed reply so the harness can be measured unattended. The approval record and the report name the tuning script.
 - Retrying one simulation run once after a transient failure, with an unchanged configuration, would not require new approval, and the trace would record the retry. The harness does not retry yet: a failed run is reported as failed.
 
 ## Permitted edits
@@ -81,6 +85,8 @@ Each supported simulator has a capability card in the repository. A card lists w
 
 Simulators run in a prebuilt Docker image with pinned simulator revisions, no network access, and no API key. The harness and model client stay on the host. [architecture.md](architecture.md#execution-environment) describes the mechanism.
 
+Since [M5.4](development-plan.md#m54-cloud-runner-done-2026-11-25), the same images run in Modal Sandboxes, the default, so a researcher needs no Docker; Docker stays for local work. The researcher chooses the runner (`modal` or `docker`); the agent cannot. Sandboxes have no network and no API key, and the harness, not the agent, creates and removes them. Modal builds each image from its Dockerfile in the researcher's own account. Plans do not pin an execution image on either runner, so approval does not cover the environment: the manifest records the image each task used and the versions it holds. The simulator and plot Dockerfiles pin every dependency; the PDF parser's pins only its MinerU release. Simulation inputs and outputs then pass through Modal, a third party. A spike on 2026-11-24 ran one SimBlock run locally (arm64) and on Modal (x86_64) from the same inputs and seed: every raw output was byte-identical except SimBlock's own wall-clock line in `stdout.txt`, and the sandbox reached neither DNS nor TCP.
+
 ## Literature sources
 
 - The first search round covers the venues FC, AFT, and IEEE ICBC. It uses Semantic Scholar when the researcher configures its API key in `.env`, and OpenAlex otherwise. When those venues give nothing relevant, the agent broadens the search to all venues and preprints (OpenAlex, plus Semantic Scholar with a key). More venues are added to the first round over time.
@@ -102,11 +108,20 @@ Simulators run in a prebuilt Docker image with pinned simulator revisions, no ne
 
 Give each task an ID and an artifact directory. Save the approved plan and all decisions, cited sources, simulator revisions and image digest, configuration, code changes, validation results, random seeds where available, raw output, figures with the scripts that drew them, and a short report.
 
+When a task that executed a plan ends, the harness also copies its answer, report, results, validation, and figures to the results folder `results/<date>-<plan title>-<id>/` and lists it in `results/README.md` with its source directory, so the researcher can find a figure by topic. The copy is for reading; the artifact directory stays the evidence. `abc-harness results` rebuilds the folder from `runs/`.
+
 A chat session (`abc-harness chat`) is a conversation of several tasks: each researcher request runs as its own task with its own approval, report, and limits. The harness gives each new task the earlier tasks' questions, plans, results, figures, and final answers from their records, and lets the agent read their artifact directories; a paper is cited only if found or opened again in the new task.
 
 After a plan runs, the agent may draw static figures of the task's results. It writes a matplotlib script, which the harness runs in the plot image with the results read-only and no network. The script, PNG, and SVG are kept together, and the report shows each figure with its caption and a link to its script, so every plotted value can be traced to the results. Include enough information to rerun the experiment.
 
 Append events to `trace.jsonl` as work happens. Show brief progress, retries, and errors in the terminal. Record model calls with the model's summarized thinking, tool calls, active and waiting time, errors, and the final stop reason. At the end, print the run statistics: time, model calls and tokens, tool calls, and completed simulation runs. Record token usage when the provider supplies it and label cost estimates as estimates.
+
+## Skills
+
+- A skill is the researcher's own instruction file, `skills/<name>/SKILL.md`, with a `name` (the folder's name) and a `description` saying when it applies. Use one for a preferred way of running an experiment, a tone for answers, or the settings and method of an experiment that must stay fixed. `skills/` is the researcher's, like `papers/`; only its guide `skills/README.md` and the template `skills/example/`, which the harness never loads, are in the repository.
+- Every task lists the skills in its system prompt by name and description, and the agent reads one with `read_skill` when the request matches. Without skills, the agent is not offered `read_skill` at all. The researcher can pin a skill so the agent gets it whole in the system prompt, where it survives context compaction: `/skills <name>` in chat pins it to the next request only, after which it is cleared (pin it again to use it again; `/skills off` unpins before sending), and `ask --skill <name>` pins it to that task.
+- A skill instructs the agent only. Approval, limits, permitted edits, and the validation check are enforced in code, and a skill cannot change them. A pinned skill is not enforced either: the researcher checks the plan against it at review.
+- The manifest records each skill a task used, pinned or read, with its SHA-256, and the report lists them. Tuning runs load no skills, so their results stay comparable.
 
 ## Judge
 

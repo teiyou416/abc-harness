@@ -36,6 +36,7 @@ from abc_harness.literature.library import Library, Literature, library_pdfs, sy
 from abc_harness.literature.pdf import PARSER_IMAGE
 from abc_harness.tools import HANDLERS, TOOLS, EndTask, ToolContext, ToolError, ToolOutput
 from abc_harness.tools.base import AskFn
+from abc_harness.tools.read_skill import SkillError, load_skills, record_skill, skills_prompt
 
 PROMPT_FILES = ("SOUL.md", "rules.md", "compact.md")
 
@@ -64,13 +65,20 @@ class Agent:
         self.limits = limits or ContextLimits()
         self.history = History(task.artifact_dir / "history.md", task.task_id)
         self.question = ""
+        self.skills_text = ""  # the researcher's skills, after the rules in the system prompt
+
+    @property
+    def tool_specs(self) -> list[dict[str, Any]]:
+        """The tools sent to the model. read_skill only when the researcher has skills: offered with none, a
+        model called it with the example name from its description."""
+        return [t for t in TOOLS if t["name"] != "read_skill" or self.tools.skills]
 
     # ----- the loop -----
 
     def run(self, question: str, preface: str = "") -> tuple[str, str]:
         """Run the loop. `preface` is harness text added after the question, e.g. the local library's papers."""
         self.question = question
-        system = system_prompt()
+        system = system_prompt() + (f"\n{self.skills_text}\n" if self.skills_text else "")
         first = "\n\n".join(p for p in (question, preface, limits_note(self.task.budget)) if p)
         messages: list[dict[str, Any]] = [{"role": "user", "content": first}]
         self.history.start_window("The task starts.")
@@ -82,7 +90,7 @@ class Agent:
                 next_input = self._estimate(system, messages)
             if next_input > self.limits.max_input_tokens:
                 raise LimitReached("context", f"about {next_input} input tokens exceed {self.limits.max_input_tokens}")
-            turn = self._call_model(system, messages, TOOLS, self.limits.max_output_tokens)
+            turn = self._call_model(system, messages, self.tool_specs, self.limits.max_output_tokens)
             actual_input = sum(turn.usage.get(k, 0) for k in ("input_tokens", "cache_read_input_tokens",
                                                                "cache_creation_input_tokens"))  # fmt: skip
             self.task.trace.event(
@@ -149,7 +157,7 @@ class Agent:
             raise LimitReached("time", f"{e} (call {budget.llm_calls})") from e
 
     def _estimate(self, system: str, messages: list[dict[str, Any]]) -> int:
-        return estimate_tokens(system) + estimate_tokens(TOOLS) + estimate_tokens(messages)
+        return estimate_tokens(system) + estimate_tokens(self.tool_specs) + estimate_tokens(messages)
 
     def _call_tool(self, tool_use: dict[str, Any]) -> dict[str, Any]:
         name, args = tool_use["name"], tool_use.get("input") or {}
@@ -226,12 +234,15 @@ def run_agent_task(
     previous_tasks: dict[str, Path] | None = None,
     session_id: str | None = None,
     library_dir: Path | None = None,
+    skills_dir: Path | None = None,
+    pinned_skills: Sequence[str] = (),
 ) -> TaskResult:
     """Run one agent task.
 
     PDFs under `library_dir`, the researcher's local library, are listed for the agent and parsed only when it
     reads one. In a chat session, `preface` is the harness's account of the earlier tasks, added to the first
-    message, and `previous_tasks` are their artifact directories, which the agent may read.
+    message, and `previous_tasks` are their artifact directories, which the agent may read. Skills under
+    `skills_dir` are listed in the system prompt for the agent to read; `pinned_skills` go in whole.
     """
     previous_tasks = previous_tasks or {}
     limits = limits or ContextLimits()
@@ -249,6 +260,15 @@ def run_agent_task(
         agent = Agent(task, model, ask, review, limits)
         agent.tools.previous_tasks = dict(previous_tasks)
         agent.tools.sees_images = getattr(model, "sees_images", True)
+        agent.tools.skills = load_skills(skills_dir)
+        unknown = [name for name in pinned_skills if name not in agent.tools.skills]
+        if unknown:
+            raise SkillError(f"no skill named {', '.join(unknown)} in {skills_dir}")
+        for name in pinned_skills:
+            record_skill(task.manifest, agent.tools.skills[name], "pinned")
+        agent.skills_text = skills_prompt(agent.tools.skills, list(pinned_skills))
+        if agent.tools.skills:
+            task.trace.event("skills_listed", available=sorted(agent.tools.skills), pinned=list(pinned_skills))
         try:
             runner.image_info(PARSER_IMAGE)
             convert = task.convert_pdf

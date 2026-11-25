@@ -15,7 +15,9 @@ import secrets
 import shutil
 import statistics
 import sys
+import threading
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -24,6 +26,7 @@ from typing import Any
 from abc_harness import __version__
 from abc_harness.execution.limits import Budget, LimitReached
 from abc_harness.execution.report import write_json, write_report
+from abc_harness.execution.results import publish, results_root
 from abc_harness.execution.runner import Runner, RunnerError, RunOutcome
 from abc_harness.execution.trace import Trace
 from abc_harness.execution.trace_check import check_task
@@ -44,6 +47,10 @@ from abc_harness.simulators.base import read_custom_metrics
 # A decision function shows the plan to the researcher and returns
 # ("approve" | "revise" | "reject", comment).
 DecideFn = Callable[[Plan], tuple[str, str]]
+# A DecideFn may carry `decided_by` to name who decided (default: the researcher); the record keeps it.
+
+# Every image writes what it holds here at build time (docker/*/Dockerfile); tasks keep a copy (Task.record_image).
+VERSIONS_FILE = "/opt/abc-harness/versions.txt"
 
 # Task statuses (docs/project-spec.md "Run and task status").
 COMPLETED, PARTIAL, STOPPED, REJECTED, FAILED, NOT_EXECUTED = (
@@ -92,6 +99,10 @@ class Task:
         **manifest_fields: Any,
     ) -> None:
         self.runner = runner
+        self.images: dict[str, str] = {}  # simulator name -> the image ID this task uses (simulator_image)
+        self._lock = threading.RLock()  # parallel runs share the budget
+        # A runner shared by the tasks of a chat counts its spend from its start; this task pays from here on.
+        self._cloud_seen = getattr(runner, "spent_usd", 0.0)
         # Parsed PDFs, keyed by parser image and PDF content, shared by all tasks under runs_root.
         self.pdf_cache = pdf_cache or runs_root / ".cache" / "pdf"
         self.pdf_parses: list[dict[str, Any]] = []
@@ -118,20 +129,54 @@ class Task:
             "python": sys.version.split()[0],
             "host": f"{platform.system()} {platform.machine()}",
             "test_double": getattr(runner, "is_test_double", False),
+            "runner": getattr(runner, "name", "docker"),
             **manifest_fields,
         }
         self.trace.event("task_started", task_id=self.task_id, **manifest_fields)
 
-    def pin_image(self, plan: Plan) -> Plan:
-        """Fix the execution image by ID, so the plan version, and with it the approval, covers the image.
+    def simulator_image(self, simulator_name: str) -> str:
+        """The image ID this task uses for a simulator: the one its image tag points to the first time the task
+        asks, kept for the rest of the task, so the source the agent reads, the sandbox, and the runs share one
+        image. Plans do not pin it; the manifest records it. Raises RunnerError when the image is missing."""
+        if simulator_name not in self.images:
+            self.images[simulator_name] = self.runner.image_info(get_simulator(simulator_name).image_tag)["image_id"]
+        return self.images[simulator_name]
 
-        A plan without `execution_image` gets the ID the simulator's image tag points to now. A plan that
-        already names one (for example a plan.json from an earlier task) keeps it if that image still exists.
-        Raises RunnerError when the image is missing.
-        """
-        image = plan.execution_image or get_simulator(plan.simulator).image_tag
-        image_id = self.runner.image_info(image)["image_id"]
-        return Plan({**plan.data, "execution_image": image_id})
+    def check_cloud(self) -> None:
+        """Charge what the runner spent on sandboxes since the last check, then stop at the cloud spend limit.
+        Only a cloud runner spends; with Docker this does nothing."""
+        if self._charge_cloud():
+            self.budget.check_cloud()
+
+    def _charge_cloud(self) -> bool:
+        """Add the runner's spend since the last charge to the budget. False for a runner that never spends."""
+        spent = getattr(self.runner, "spent_usd", None)
+        if spent is None:
+            return False
+        delta, self._cloud_seen = spent - self._cloud_seen, spent
+        if delta > 0:  # under self._lock when runs are parallel
+            self.budget.cloud_usd += delta
+            self.trace.event("cloud_cost", usd=round(delta, 6), total_usd=round(self.budget.cloud_usd, 6))
+        return True
+
+    def record_image(self, name: str, image_id: str) -> None:
+        """Keep, once per task, the ID and the versions file of an image the task ran: a simulator (at its first
+        sandbox command or run, so never before approval), `plot`, or `pdf-parser` (at their first use). The versions file lists what the image holds (its Python and system packages and the
+        simulator commit or model snapshot), so a result can be traced to its environment without pinning
+        it. An image built before versions files existed gets no file, and the manifest says so."""
+        images = self.manifest.setdefault("images", {})
+        if name in images:
+            return
+        dest = self.artifact_dir / "images" / f"{name}.txt"
+        dest.parent.mkdir(exist_ok=True)
+        try:
+            self.runner.export(image_id, VERSIONS_FILE, dest)
+            versions = str(dest.relative_to(self.artifact_dir))
+        except Exception:  # noqa: BLE001 - a missing record must not stop the task
+            dest.unlink(missing_ok=True)
+            versions = None
+        images[name] = {"image_id": image_id, "versions": versions}
+        write_json(self.artifact_dir / "manifest.json", self.manifest)
 
     def approved_plan(self) -> Plan | None:
         """The plan version the researcher's latest decision approved, if that decision was an approval."""
@@ -142,21 +187,24 @@ class Task:
 
     def original_source(self, simulator_name: str) -> Path:
         """The simulator source for reading, exported from the image its tag points to now."""
-        image = self.runner.image_info(get_simulator(simulator_name).image_tag)["image_id"]
+        image = self.simulator_image(simulator_name)
         self.started_containers = True
         return self.workspace.original(simulator_name, image)
 
     def sandbox(self, plan: Plan, command: str, timeout_seconds: float) -> tuple[RunOutcome, str]:
         """Sandbox exec for an approved plan with permitted edits. Returns (outcome, saved log path)."""
         require_approval(self.artifact_dir, plan.version)
-        assert plan.execution_image is not None and plan.permitted_paths
-        edited = self.workspace.edited(plan.simulator, plan.execution_image)
+        assert plan.permitted_paths
+        image = self.simulator_image(plan.simulator)
+        self.record_image(plan.simulator, image)
+        edited = self.workspace.edited(plan.simulator, image)
         self.sandbox_calls += 1
         name = f"sandbox-{self.sandbox_calls}"
+        self.check_cloud()
         timeout = min(timeout_seconds, self.budget.remaining_seconds)
         self.started_containers = True
         self.trace.event("sandbox_started", call=self.sandbox_calls, command=command, timeout_seconds=timeout)
-        outcome = self.runner.sandbox(plan.execution_image, self.task_id, name, edited, self.workspace.scratch_dir,
+        outcome = self.runner.sandbox(image, self.task_id, name, edited, self.workspace.scratch_dir,
                                       command, timeout)  # fmt: skip
         log = Path("sandbox") / f"{self.sandbox_calls:03d}.log"
         (self.artifact_dir / log).parent.mkdir(exist_ok=True)
@@ -168,6 +216,7 @@ class Task:
                          log=str(log), output_tail=outcome.output[-2000:])  # fmt: skip
         if outcome.timed_out and timeout < timeout_seconds:
             raise LimitReached("time", f"active runtime ran out during sandbox command {self.sandbox_calls}")
+        self.check_cloud()
         return outcome, str(log)
 
     def cached_pdf_output(self, pdf: Path) -> Path | None:
@@ -189,6 +238,7 @@ class Task:
             image_id = self.runner.image_info(PARSER_IMAGE)["image_id"]
         except RunnerError as e:
             raise PdfError(f"the PDF parser image {PARSER_IMAGE} is missing; run `abc-harness image build`") from e
+        self.record_image("pdf-parser", image_id)
         digest = hashlib.sha256(pdf.read_bytes()).hexdigest()
         cache = self.pdf_cache / image_id.removeprefix("sha256:")[:16] / digest
         rel_pdf = _relative(pdf, self.artifact_dir)
@@ -211,8 +261,10 @@ class Task:
         self.started_containers = True
         self.trace.event("pdf_parse_started", pdf=rel_pdf, sha256=digest, image_id=image_id,
                          timeout_seconds=PARSE_TIMEOUT_SECONDS)  # fmt: skip
+        self.check_cloud()
         with self.budget.parsing_pdf():
             outcome = self.runner.convert_pdf(image_id, self.task_id, name, pdf, out_dir, PARSE_TIMEOUT_SECONDS)
+        self.check_cloud()
         (out_dir / "parser.log").write_text(outcome.output, encoding="utf-8")
         log = _relative(out_dir / "parser.log", self.artifact_dir)
         error = None
@@ -244,16 +296,17 @@ class Task:
         path = self.artifact_dir / "plans" / f"{plan.short_version}.json"
         path.write_text(canonical_json(plan.data) + "\n", encoding="utf-8")
         self.trace.event("plan_proposed", plan_version=plan.version, runs=len(plan.runs()),
-                         validation_runs=len(plan.validation_runs()),
-                         execution_image=plan.execution_image)  # fmt: skip
+                         validation_runs=len(plan.validation_runs()))  # fmt: skip
 
     def review(self, plan: Plan, decide: DecideFn) -> tuple[str, str]:
         """Show a plan to the researcher, outside the active-runtime budget, and record the decision."""
         self.trace.event("human_wait_started", reason="plan_review", plan_version=plan.version)
         with self.budget.waiting_for_human():
             decision, comment = decide(plan)
-        record_decision(self.artifact_dir, plan.version, decision, comment)
-        self.trace.event("plan_decision", plan_version=plan.version, decision=decision, comment=comment)
+        decided_by = getattr(decide, "decided_by", "researcher")
+        record_decision(self.artifact_dir, plan.version, decision, comment, decided_by)
+        self.trace.event("plan_decision", plan_version=plan.version, decision=decision, comment=comment,
+                         decided_by=decided_by)  # fmt: skip
         return decision, comment
 
     def execute(self, plan: Plan) -> tuple[str, str]:
@@ -262,15 +315,9 @@ class Task:
         if self.executed is not None:
             raise RuntimeError(f"this task already executed plan {self.executed.short_version}")
         simulator = get_simulator(plan.simulator)
-        image = plan.execution_image
-        if image is None:
-            raise NotApproved("the plan names no execution image; the harness pins one before review")
-        try:
-            self.runner.image_info(image)
-        except RunnerError as e:
-            raise NotApproved(f"the approved execution image {image} is no longer available; "
-                              "propose a new plan version for the current image") from e  # fmt: skip
+        image = self.simulator_image(plan.simulator)
         self.started_containers = True
+        self.record_image(plan.simulator, image)
         original = self.workspace.original(plan.simulator, image)
         edited = None
         if plan.permitted_paths:
@@ -298,11 +345,17 @@ class Task:
                 failure = self._validate(plan, simulator, edited)
                 if failure:
                     return FAILED, failure
-            for spec, record in zip(plan.runs(), self.records, strict=True):
-                self.budget.check_time()
-                require_approval(self.artifact_dir, plan.version)
-                base = edited if spec.edited and edited is not None else original
-                self._run_one(spec, record, plan, simulator, base)
+            jobs = [(spec, record, edited if spec.edited and edited is not None else original)
+                    for spec, record in zip(plan.runs(), self.records, strict=True)]  # fmt: skip
+            workers = getattr(self.runner, "parallel_runs", 1)
+            if workers > 1:
+                self._run_parallel(jobs, plan, simulator, workers)
+            else:
+                for spec, record, base in jobs:
+                    self.budget.check_time()
+                    self.check_cloud()
+                    require_approval(self.artifact_dir, plan.version)
+                    self._run_one(spec, record, plan, simulator, base)
         except LimitReached as e:
             self.trace.event("limit_reached", limit=e.limit, detail=str(e))
             self._cleanup()
@@ -344,6 +397,34 @@ class Task:
         return (f"validation check failed: mean {check['metric']} {mean:.6g} is outside "
                 f"{check['expected']} ± {check['tolerance']}; no configuration was run")  # fmt: skip
 
+    def _run_parallel(self, jobs: list[tuple[SimulationRunSpec, RunRecord, Path]], plan: Plan, simulator: Any,
+                      workers: int) -> None:  # fmt: skip
+        """Run up to `workers` simulation runs at once, for a runner that can (Modal). Records keep the plan's
+        order. The first limit stops new runs and ends the running ones (their sandboxes are removed), and is
+        raised; so is a Ctrl-C, without waiting for the runs in flight."""
+        stop = threading.Event()
+
+        def guarded(spec: SimulationRunSpec, record: RunRecord, base: Path) -> None:
+            if stop.is_set():
+                return
+            with self._lock:
+                self.budget.check_time()
+                self.check_cloud()
+            require_approval(self.artifact_dir, plan.version)
+            self._run_one(spec, record, plan, simulator, base)
+
+        pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix=f"run-{self.task_id}")
+        futures = [pool.submit(guarded, *job) for job in jobs]
+        try:
+            for future in futures:
+                future.result()
+        except BaseException:
+            stop.set()
+            pool.shutdown(wait=False, cancel_futures=True)
+            self._cleanup()  # ends the runs still in flight
+            raise
+        pool.shutdown(wait=True)
+
     def _run_one(self, spec: SimulationRunSpec, record: RunRecord, plan: Plan, simulator: Any, base: Path) -> None:
         run_dir = self.artifact_dir / "workspace" / "runs" / spec.run_id
         shutil.copytree(base, run_dir / "src")
@@ -355,8 +436,7 @@ class Task:
         limited_by_budget = timeout < plan.run_timeout_seconds
         self.trace.event("run_started", run_id=spec.run_id, plan_version=plan.version, seed=spec.seed,
                          params=spec.params, timeout_seconds=timeout)
-        image = plan.execution_image
-        assert image is not None
+        image = self.simulator_image(plan.simulator)
         outcome = self.runner.run(image, self.task_id, spec.run_id, run_dir, simulator.command(), timeout)
         record.exit_code = outcome.exit_code
         record.duration_seconds = round(outcome.duration_seconds, 3)
@@ -388,6 +468,8 @@ class Task:
 
         if outcome.timed_out and limited_by_budget:
             raise LimitReached("time", f"active runtime ran out during {spec.run_id}")
+        with self._lock:
+            self.check_cloud()
 
     def _cleanup(self) -> None:
         """Remove the task's containers. A failure is recorded, never raised, so the results still get written."""
@@ -405,6 +487,7 @@ class Task:
     def close(self, status: str, stop_reason: str) -> TaskResult:
         if self.started_containers:
             self._cleanup()
+        self._charge_cloud()  # the last sandboxes, so the manifest's estimate is complete
         self.manifest.update(
             status=status,
             stop_reason=stop_reason,
@@ -412,7 +495,9 @@ class Task:
             waiting_seconds=round(self.budget.waiting_seconds, 3),
             pdf_parse_seconds=round(self.budget.parsing_seconds, 3),
             pdf_parses=self.pdf_parses,
-            limits={"time_limit_seconds": self.budget.time_limit_seconds, "llm_call_limit": self.budget.llm_call_limit},
+            limits={"time_limit_seconds": self.budget.time_limit_seconds, "llm_call_limit": self.budget.llm_call_limit,
+                    "cloud_limit_usd": self.budget.cloud_limit_usd},
+            cloud_usd=round(self.budget.cloud_usd, 4),
             llm_calls=self.budget.llm_calls,
             plan_versions=list(self.plans),
         )
@@ -425,6 +510,10 @@ class Task:
         self.trace.close()
         if self.executed is not None:
             self._check_evidence()
+            try:
+                publish(self.artifact_dir, results_root(self.artifact_dir.parent))
+            except OSError as e:  # a convenience copy; the task and its evidence are complete without it
+                print(f"! could not copy the results to {results_root(self.artifact_dir.parent)}: {e}", file=sys.stderr)
         return TaskResult(self.task_id, self.artifact_dir, status, stop_reason, self.records, self.summary)
 
     def _check_evidence(self) -> None:
@@ -463,7 +552,7 @@ def run_task(
     shutil.copyfile(plan_path, task.artifact_dir / "plan.toml")
     status, stop_reason = FAILED, "unknown"
     try:
-        plan = task.pin_image(plan)
+        task.simulator_image(plan.simulator)  # a missing image fails before the review, not after
         task.add_plan(plan)
         decision, _ = task.review(plan, decide)
         if decision != "approve":

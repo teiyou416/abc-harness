@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import tempfile
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -23,15 +24,21 @@ from abc_harness.agent.model import (
 from abc_harness.agent.secrets import DEFAULT_ENV_FILE, Secrets
 from abc_harness.execution.export import ExportError, export_task
 from abc_harness.execution.figures import PLOT_IMAGE
-from abc_harness.execution.limits import DEFAULT_LLM_CALL_LIMIT, DEFAULT_TIME_LIMIT_SECONDS, Budget
-from abc_harness.execution.runner import DockerRunner, build_image
+from abc_harness.execution.limits import (
+    DEFAULT_CLOUD_LIMIT_USD,
+    DEFAULT_LLM_CALL_LIMIT,
+    DEFAULT_TIME_LIMIT_SECONDS,
+    Budget,
+)
+from abc_harness.execution.runner import DockerRunner, RunnerError, build_image
 from abc_harness.execution.task import TaskResult, run_task
 from abc_harness.execution.trace import summarize_trace
-from abc_harness.interfaces.chat import ModelControl, clean_runs, judge_task, run_chat, terminal_reader
+from abc_harness.interfaces.chat import ModelControl, SkillControl, clean_runs, judge_task, run_chat, terminal_reader
 from abc_harness.interfaces.console import Console, task_summary
 from abc_harness.literature.pdf import PARSER_IMAGE
 from abc_harness.planning.plan import Plan, PlanError, load_plan
 from abc_harness.simulators import SIMULATORS, SimulatorError, get_simulator
+from abc_harness.tools.read_skill import SkillError, load_skills, skill_name
 
 Read = Callable[[str], str]
 Write = Callable[[str], None]
@@ -46,7 +53,13 @@ TOOL_IMAGES = {
     PLOT: (Path(__file__).resolve().parents[3] / "docker" / "plot", PLOT_IMAGE),
 }
 
-DEFAULT_LIBRARY_DIR = Path("papers")  # the researcher's local papers, read on demand
+DEFAULT_LIBRARY_DIR = Path("papers")
+DEFAULT_SKILLS_DIR = Path("skills")
+IMAGE_VERSIONS_DOC = Path("docs/image-versions.md")
+# The researcher's defaults in .env, read but never written by the harness; --model and --effort override them.
+MODEL_SETTING, EFFORT_SETTING = "ABC_HARNESS_MODEL", "ABC_HARNESS_EFFORT"
+RUNNER_SETTING, RUNNERS, DEFAULT_RUNNER = "ABC_HARNESS_RUNNER", ("docker", "modal"), "modal"
+MODAL_TOKEN_NAMES = ("MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET")  # the researcher's skills, one <name>/SKILL.md each  # the researcher's local papers, read on demand
 
 
 def prompt_decision(
@@ -102,6 +115,8 @@ def build_parser() -> argparse.ArgumentParser:
     build = image_sub.add_parser("build", help="build the execution image of each simulator and the tool images")
     build.add_argument("--only", default="all", choices=["all", *sorted(SIMULATORS), *TOOL_IMAGES],
                        help="build one image instead of all")  # fmt: skip
+    versions = image_sub.add_parser("versions", help="write what each local image holds to docs/image-versions.md")
+    versions.add_argument("--out", type=Path, default=IMAGE_VERSIONS_DOC)
 
     def task_options(p: argparse.ArgumentParser) -> None:
         p.add_argument("--runs-dir", type=Path, default=Path("runs"), help="where artifact directories go")
@@ -109,25 +124,46 @@ def build_parser() -> argparse.ArgumentParser:
                        help="active runtime limit per task (default: 7200)")  # fmt: skip
         p.add_argument("--quiet", action="store_true",
                        help="hide live progress: the status line and the line kept for each tool call")  # fmt: skip
+        p.add_argument("--cloud-limit-usd", type=float, default=DEFAULT_CLOUD_LIMIT_USD,
+                       help=f"estimated cloud spend per task on the Modal runner (default: {DEFAULT_CLOUD_LIMIT_USD})")  # fmt: skip
+        p.add_argument("--runner", choices=RUNNERS,
+                       help=f"where images run (default: {RUNNER_SETTING} in .env, else {DEFAULT_RUNNER})")  # fmt: skip
+        p.add_argument("--env-file", type=Path, default=DEFAULT_ENV_FILE, help="file holding API keys")
 
     run = sub.add_parser("run", help="review a plan file (TOML or plan.json) and run it after approval")
     run.add_argument("plan", type=Path)
     task_options(run)
 
     def agent_options(p: argparse.ArgumentParser) -> None:
-        p.add_argument("--model", default=DEFAULT_MODEL)
-        p.add_argument("--effort", default=DEFAULT_EFFORT, choices=EFFORTS)
+        p.add_argument("--model", help=f"default: {MODEL_SETTING} in .env, else {DEFAULT_MODEL}")
+        p.add_argument("--effort", choices=EFFORTS, help=f"default: {EFFORT_SETTING} in .env, else {DEFAULT_EFFORT}")
         p.add_argument("--llm-call-limit", type=int, default=DEFAULT_LLM_CALL_LIMIT, help="per task")
-        p.add_argument("--env-file", type=Path, default=DEFAULT_ENV_FILE, help="file holding API keys")
+        p.add_argument("--skills-dir", type=Path, default=DEFAULT_SKILLS_DIR, metavar="DIR",
+                       help="your skills, one skills/<name>/SKILL.md each (default: skills)")  # fmt: skip
         p.add_argument("--library", type=Path, default=DEFAULT_LIBRARY_DIR, metavar="DIR",
                        help="the local library: PDFs the agent may open; name a paper in your request to have it read (default: papers)")  # fmt: skip
         task_options(p)
 
     ask = sub.add_parser("ask", help="describe an experiment; the agent drafts a plan for your approval")
     ask.add_argument("question", help="the research question, in any language")
+    ask.add_argument("--skill", action="append", default=[], metavar="NAME",
+                     help="give the agent this skill whole (repeatable); others it reads when they match")  # fmt: skip
     agent_options(ask)
     chat = sub.add_parser("chat", help="a conversation with the agent; each request runs as its own task")
     agent_options(chat)
+    tune = sub.add_parser("tune", help="run the tuning tasks unattended, judge each answer, and sum up the metrics; "
+                                       "the script approves every first plan itself")  # fmt: skip
+    tune.add_argument("--tasks", type=Path, default=Path("examples/tuning/tasks.toml"))
+    tune.add_argument("--only", nargs="+", metavar="ID", help="run only these task IDs (a partial run)")
+    tune.add_argument("--judge-model", default="deepseek-v4-pro",
+                      help="the judge; keep it the same across runs (default: deepseek-v4-pro)")  # fmt: skip
+    tune.add_argument("--note", default="", help="the change under test, for the record")
+    agent_options(tune)
+    tune.set_defaults(model="claude-sonnet-5-5", effort="high", quiet=False)
+
+    results = sub.add_parser("results", help="rebuild results/: a readable copy of each executed task's answer, "
+                                             "report, results, and figures")  # fmt: skip
+    results.add_argument("--runs-dir", type=Path, default=Path("runs"))
 
     trace = sub.add_parser("trace", help="inspect task traces")
     trace_sub = trace.add_subparsers(dest="trace_command", required=True)
@@ -154,14 +190,21 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _chat(
-    args: argparse.Namespace, model: Any, literature: Any, redact: Callable[[str], str], key: Callable[[str], Any]
+    args: argparse.Namespace, model: Any, literature: Any, redact: Callable[[str], str], key: Callable[[str], Any],
+    runner: Any,
 ) -> int:
     from abc_harness.agent.session import ChatSession
 
-    read = terminal_reader(args.runs_dir / ".chat_history")
-    runner = DockerRunner()
-    console = None if args.quiet else Console()
     current = {"model": model}
+
+    skills = SkillControl(lambda: {n: s.description for n, s in load_skills(args.skills_dir).items()}, [])
+
+    def status() -> str:
+        m = current["model"]
+        pinned = f" · skills (next task): {', '.join(skills.pinned)}" if skills.pinned else ""
+        return f"{m.name} · effort {m.effort}{pinned} · /help for commands · Alt+Enter for a new line"
+
+    console = None if args.quiet else Console()
 
     def switch(name: str, effort: str | None = None) -> str | None:
         try:
@@ -187,11 +230,12 @@ def _chat(
             text, current["model"], runner,
             lambda question: prompt_answer(question, read=read),
             lambda plan: prompt_decision(plan, read=read, allow_revise=True),
-            budget=lambda: Budget(time_limit_seconds=args.time_limit_seconds, llm_call_limit=args.llm_call_limit),
+            budget=lambda: Budget(time_limit_seconds=args.time_limit_seconds, llm_call_limit=args.llm_call_limit,
+                                 cloud_limit_usd=args.cloud_limit_usd),
             literature=literature, redact=redact, on_event=console, on_start=_announce, library_dir=args.library,
+            skills_dir=args.skills_dir, pinned_skills=list(skills.pinned),
         )  # fmt: skip
 
-    print(f"ABC Harness chat with {model.name}.")
     def judge(task_dir: Path) -> None:
         judge_task(task_dir, None, lambda name: make_model(name, JUDGE_EFFORT, key),
                    lambda name: key(name) is not None, lambda: _confirm_yes(read), redact)  # fmt: skip
@@ -199,9 +243,139 @@ def _chat(
     models = ModelControl(lambda: current["model"].name, switch, available,
                           effort=lambda: current["model"].effort,
                           set_effort=lambda level: switch(current["model"].name, level))
+    read = terminal_reader(args.runs_dir / ".chat_history", status, models, skills)  # draws the opening screen
+    print(f"ABC Harness chat with {model.name}.")
     return run_chat(lambda: ChatSession(args.runs_dir), turn, read, show_answers=args.quiet,
                     models=models, limits=lambda: (args.time_limit_seconds, args.llm_call_limit),
-                    judge=judge)  # fmt: skip
+                    judge=judge, skills=skills)  # fmt: skip
+
+
+def _tune(
+    args: argparse.Namespace, model: Any, literature: Any, redact: Callable[[str], str], key: Callable[[str], Any],
+    runner: Any,
+) -> int:
+    import subprocess
+
+    from abc_harness.agent.judge import JudgeRefused, default_model, judge, prepare
+    from abc_harness.agent.loop import run_agent_task
+    from abc_harness.execution.results import results_root, write_index
+    from abc_harness.interfaces.tuning import NO_RESEARCHER_REPLY, AutoApprove, load_tasks, new_run_id, run_tuning
+
+    tasks = load_tasks(args.tasks)
+    if args.only:
+        unknown = set(args.only) - {t["id"] for t in tasks}
+        if unknown:
+            print(f"error: no tuning task {', '.join(sorted(unknown))} in {args.tasks}", file=sys.stderr)
+            return 2
+        tasks = [t for t in tasks if t["id"] in args.only]
+    judge_name = args.judge_model or default_model(model.name, lambda name: key(name) is not None)
+    if judge_name is None:
+        print("error: no judge model: add a key for a model other than the agent's to .env", file=sys.stderr)
+        return 2
+    try:
+        judge_model = make_model(judge_name, JUDGE_EFFORT, key)
+    except ModelUnavailable as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, check=False).stdout.strip()
+    dirty = subprocess.run(["git", "status", "--porcelain", "src"], capture_output=True, text=True, check=False).stdout.strip()
+    run_id = new_run_id()
+    meta = {"run_id": run_id, "commit": commit + ("+uncommitted" if dirty else ""), "model": model.name,
+            "effort": model.effort, "judge_model": judge_name, "tasks_file": str(args.tasks),
+            "task_ids": [t["id"] for t in tasks], "note": args.note}  # fmt: skip
+    print(f"Tuning run {run_id}: {len(tasks)} tasks with {model.name} (effort {model.effort}), judged by "
+          f"{judge_name}. Every plan is approved by the script, and every question gets a fixed reply.")
+
+    def run_one(request: str) -> Path:
+        result = run_agent_task(
+            request, model, runner, lambda question: NO_RESEARCHER_REPLY, AutoApprove(),
+            runs_root=args.runs_dir,
+            budget=Budget(time_limit_seconds=args.time_limit_seconds, llm_call_limit=args.llm_call_limit,
+                                 cloud_limit_usd=args.cloud_limit_usd),
+            redact=redact, literature=literature, on_start=_announce, library_dir=args.library,
+            on_event=None if args.quiet else Console(),
+        )  # fmt: skip
+        return result.artifact_dir
+
+    def judge_one(task_dir: Path) -> tuple[dict[str, Any] | None, str]:
+        try:
+            record = judge(prepare(task_dir, redact), judge_model)
+        except JudgeRefused as e:
+            return None, str(e)
+        if (root := results_root(task_dir.parent)).is_dir():
+            write_index(root)  # results/README.md shows the new score
+        return record, ""
+
+    run_tuning(tasks, run_one, judge_one, args.runs_dir / "tuning" / run_id, meta)
+    return 0
+
+
+def write_image_versions(out: Path, runner: Any = None) -> int:
+    """Write docs/image-versions.md from each local image's versions file: the maintainer's verified build,
+    for researchers to compare with their own."""
+    from datetime import date
+
+    from abc_harness.execution.task import VERSIONS_FILE
+
+    runner = runner or DockerRunner()
+    images = [(name, get_simulator(name).image_tag) for name in sorted(SIMULATORS)]
+    images += [(name, tag) for name, (_, tag) in TOOL_IMAGES.items()]
+    sections, missing = [], []
+    for name, tag in images:
+        try:
+            image_id = runner.image_info(tag)["image_id"]
+            with tempfile.TemporaryDirectory() as tmp:
+                runner.export(image_id, VERSIONS_FILE, Path(tmp) / "versions.txt")
+                text = (Path(tmp) / "versions.txt").read_text(encoding="utf-8").strip()
+        except Exception as e:  # noqa: BLE001 - report every image that cannot be read, then stop
+            missing.append(f"{tag}: {e}")
+            continue
+        sections += [f"## {name}", "", f"`{tag}`, image `{image_id}`", "", "```text", text, "```", ""]
+    if missing:
+        print("error: no versions file in " + "; ".join(missing) + "; rebuild with `abc-harness image build`",
+              file=sys.stderr)  # fmt: skip
+        return 2
+    head = out.read_text(encoding="utf-8").split("\n## ", 1)[0] if out.exists() else "# Image versions\n"
+    head = head.split("\nGenerated ")[0].rstrip().removesuffix("Not generated yet.").rstrip()
+    out.write_text(f"{head}\n\nGenerated by `abc-harness image versions` on {date.today().isoformat()}.\n\n"
+                   + "\n".join(sections), encoding="utf-8")  # fmt: skip
+    print(f"Wrote {out} for {len(images)} images.")
+    return 0
+
+
+def make_runner(args: argparse.Namespace) -> Any:
+    """The runner a command uses: --runner if given, else ABC_HARNESS_RUNNER in .env, else Modal. The Modal
+    runner gets the Modal token from .env and nothing else. Raises ValueError for a choice it cannot make."""
+    secrets = Secrets.load(args.env_file, names=(RUNNER_SETTING, *MODAL_TOKEN_NAMES))
+    name = args.runner or (secrets.get(RUNNER_SETTING).lower() if secrets.has(RUNNER_SETTING) else DEFAULT_RUNNER)
+    if name == "docker":
+        return DockerRunner()
+    if name != "modal":
+        raise ValueError(f"unknown runner {name!r} ({RUNNER_SETTING} in {args.env_file}); choose docker or modal")
+    missing = [n for n in MODAL_TOKEN_NAMES if not secrets.has(n)]
+    if missing:
+        raise ValueError(f"the Modal runner needs {' and '.join(missing)} in {args.env_file}; create a token in "
+                         "Modal under Settings, API Tokens")  # fmt: skip
+    from abc_harness.execution.modal_runner import ModalRunner, ModalSdk
+
+    images = {sim.image_tag: sim.docker_context for sim in SIMULATORS.values()}
+    images |= {tag: context for context, tag in TOOL_IMAGES.values()}
+    return ModalRunner(ModalSdk(*(secrets.get(n) for n in MODAL_TOKEN_NAMES)), images)
+
+
+def default_model(args: argparse.Namespace, secrets: Secrets) -> tuple[str, str]:
+    """The model and effort a command uses: --model and --effort if given, else the researcher's defaults in
+    .env (MODEL_SETTING, EFFORT_SETTING), else the harness's. Nothing writes these settings; /model in chat
+    changes the model for that chat only."""
+    name = args.model or (secrets.get(MODEL_SETTING) if secrets.has(MODEL_SETTING) else DEFAULT_MODEL)
+    effort = args.effort or (secrets.get(EFFORT_SETTING).lower() if secrets.has(EFFORT_SETTING) else DEFAULT_EFFORT)
+    if name not in MODELS:
+        where = "--model" if args.model else f"{MODEL_SETTING} in {args.env_file}"
+        raise ValueError(f"unknown model {name!r} ({where}); choose one of: {', '.join(MODELS)}")
+    if effort not in EFFORTS:
+        raise ValueError(f"unknown effort {effort!r} ({EFFORT_SETTING} in {args.env_file}); "
+                         f"choose one of: {', '.join(EFFORTS)}")  # fmt: skip
+    return name, effort
 
 
 def _key_lookup(secrets: Secrets) -> Callable[[str], str | None]:
@@ -232,6 +406,9 @@ def _print_result(result: TaskResult) -> int:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
+    if args.command == "image" and args.image_command == "versions":
+        return write_image_versions(args.out)
+
     if args.command == "image":
         names = [*sorted(SIMULATORS), *TOOL_IMAGES] if args.only == "all" else [args.only]
         for name in names:
@@ -253,6 +430,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "clean":
         return clean_runs(args.runs_dir, args.older_than, confirm=lambda: args.yes,
                           dry_run_hint="Run again with --yes to remove them.")  # fmt: skip
+
+    if args.command == "results":
+        from abc_harness.execution.results import publish_all, results_root
+
+        folders = publish_all(args.runs_dir)
+        print(f"Copied {len(folders)} executed tasks to {results_root(args.runs_dir)}/ (index: README.md).")
+        return 0
 
     if args.command == "export":
         task_dir = Path(args.task) if Path(args.task).is_dir() else args.runs_dir / args.task
@@ -276,33 +460,50 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(summarize_trace(args.task_dir / "trace.jsonl"), indent=2, ensure_ascii=False))
         return 0
 
-    if args.command in ("ask", "chat"):
+    if args.command in ("ask", "chat", "tune"):
         from abc_harness.agent.loop import run_agent_task
         from abc_harness.literature import HttpFetcher, Literature
 
-        secrets = Secrets.load(args.env_file, names=(*API_KEY_NAMES, S2_KEY))
+        secrets = Secrets.load(args.env_file, names=(*API_KEY_NAMES, S2_KEY, MODEL_SETTING, EFFORT_SETTING))
 
         key = _key_lookup(secrets)
         try:
-            model = make_model(args.model, args.effort, key)
-        except ModelUnavailable as e:
+            name, effort = default_model(args, secrets)
+            model = make_model(name, effort, key)
+            runner = make_runner(args)
+        except (ModelUnavailable, RunnerError, ValueError) as e:
             print(f"error: {e}", file=sys.stderr)
             return 2
         literature = Literature(HttpFetcher(), secrets.get(S2_KEY) if secrets.has(S2_KEY) else None)
         if args.command == "chat":
-            return _chat(args, model, literature, secrets.redact, key)
+            return _chat(args, model, literature, secrets.redact, key, runner)
+        if args.command == "tune":
+            return _tune(args, model, literature, secrets.redact, key, runner)
+        try:
+            available = load_skills(args.skills_dir)
+        except SkillError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 2
+        pinned = [skill_name(name) for name in args.skill]
+        unknown = [name for name in pinned if name not in available]
+        if unknown:
+            print(f"error: no skill named {', '.join(unknown)} in {args.skills_dir}/", file=sys.stderr)
+            return 2
         result = run_agent_task(
             args.question,
             model,
-            DockerRunner(),
+            runner,
             prompt_answer,
             lambda plan: prompt_decision(plan, allow_revise=True),
             runs_root=args.runs_dir,
-            budget=Budget(time_limit_seconds=args.time_limit_seconds, llm_call_limit=args.llm_call_limit),
+            budget=Budget(time_limit_seconds=args.time_limit_seconds, llm_call_limit=args.llm_call_limit,
+                                 cloud_limit_usd=args.cloud_limit_usd),
             redact=secrets.redact,
             literature=literature,
             on_start=_announce,
             library_dir=args.library,
+            skills_dir=args.skills_dir,
+            pinned_skills=pinned,
             on_event=None if args.quiet else Console(),
         )
         summary = (result.artifact_dir / "report.md").read_text(encoding="utf-8")
@@ -312,15 +513,16 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         load_plan(args.plan)
-    except (PlanError, SimulatorError, OSError) as e:
+        runner = make_runner(args)
+    except (PlanError, SimulatorError, OSError, RunnerError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
     result = run_task(
         args.plan,
-        DockerRunner(),
+        runner,
         prompt_decision,
         runs_root=args.runs_dir,
-        budget=Budget(time_limit_seconds=args.time_limit_seconds),
+        budget=Budget(time_limit_seconds=args.time_limit_seconds, cloud_limit_usd=args.cloud_limit_usd),
         on_start=_announce,
         on_event=None if args.quiet else Console(),
     )

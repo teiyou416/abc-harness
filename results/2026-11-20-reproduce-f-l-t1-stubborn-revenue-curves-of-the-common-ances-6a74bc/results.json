@@ -1,0 +1,6078 @@
+[
+  {
+    "run_id": "f-small-a05__seed-1",
+    "configuration": "f-small-a05",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 52632,
+      "CBR_USAGE_RATE": 0.11,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.968,
+    "metrics": {
+      "orphan_rate": 0.0686046511627907,
+      "attacker_revenue": 0.03625,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-small-a05__seed-1/stdout.txt",
+      "raw/f-small-a05__seed-1/stderr.txt",
+      "raw/f-small-a05__seed-1/blockList.txt",
+      "raw/f-small-a05__seed-1/static.json"
+    ],
+    "diff_file": "changes/f-small-a05__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-small-a05__seed-2",
+    "configuration": "f-small-a05",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 52632,
+      "CBR_USAGE_RATE": 0.11,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.369,
+    "metrics": {
+      "orphan_rate": 0.06315789473684211,
+      "attacker_revenue": 0.0375,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-small-a05__seed-2/stdout.txt",
+      "raw/f-small-a05__seed-2/stderr.txt",
+      "raw/f-small-a05__seed-2/blockList.txt",
+      "raw/f-small-a05__seed-2/static.json"
+    ],
+    "diff_file": "changes/f-small-a05__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-small-a05__seed-3",
+    "configuration": "f-small-a05",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 52632,
+      "CBR_USAGE_RATE": 0.11,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.508,
+    "metrics": {
+      "orphan_rate": 0.06096131301289566,
+      "attacker_revenue": 0.03,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-small-a05__seed-3/stdout.txt",
+      "raw/f-small-a05__seed-3/stderr.txt",
+      "raw/f-small-a05__seed-3/blockList.txt",
+      "raw/f-small-a05__seed-3/static.json"
+    ],
+    "diff_file": "changes/f-small-a05__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-small-a10__seed-1",
+    "configuration": "f-small-a10",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 111111,
+      "CBR_USAGE_RATE": 0.11,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.554,
+    "metrics": {
+      "orphan_rate": 0.11295681063122924,
+      "attacker_revenue": 0.07875,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-small-a10__seed-1/stdout.txt",
+      "raw/f-small-a10__seed-1/stderr.txt",
+      "raw/f-small-a10__seed-1/blockList.txt",
+      "raw/f-small-a10__seed-1/static.json"
+    ],
+    "diff_file": "changes/f-small-a10__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-small-a10__seed-2",
+    "configuration": "f-small-a10",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 111111,
+      "CBR_USAGE_RATE": 0.11,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.468,
+    "metrics": {
+      "orphan_rate": 0.10502793296089385,
+      "attacker_revenue": 0.08875,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-small-a10__seed-2/stdout.txt",
+      "raw/f-small-a10__seed-2/stderr.txt",
+      "raw/f-small-a10__seed-2/blockList.txt",
+      "raw/f-small-a10__seed-2/static.json"
+    ],
+    "diff_file": "changes/f-small-a10__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-small-a10__seed-3",
+    "configuration": "f-small-a10",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 111111,
+      "CBR_USAGE_RATE": 0.11,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.49,
+    "metrics": {
+      "orphan_rate": 0.09491525423728814,
+      "attacker_revenue": 0.05875,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-small-a10__seed-3/stdout.txt",
+      "raw/f-small-a10__seed-3/stderr.txt",
+      "raw/f-small-a10__seed-3/blockList.txt",
+      "raw/f-small-a10__seed-3/static.json"
+    ],
+    "diff_file": "changes/f-small-a10__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-small-a15__seed-1",
+    "configuration": "f-small-a15",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 176471,
+      "CBR_USAGE_RATE": 0.11,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.684,
+    "metrics": {
+      "orphan_rate": 0.15861344537815125,
+      "attacker_revenue": 0.12,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-small-a15__seed-1/stdout.txt",
+      "raw/f-small-a15__seed-1/stderr.txt",
+      "raw/f-small-a15__seed-1/blockList.txt",
+      "raw/f-small-a15__seed-1/static.json"
+    ],
+    "diff_file": "changes/f-small-a15__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-small-a15__seed-2",
+    "configuration": "f-small-a15",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 176471,
+      "CBR_USAGE_RATE": 0.11,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.526,
+    "metrics": {
+      "orphan_rate": 0.13217768147345613,
+      "attacker_revenue": 0.11125,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-small-a15__seed-2/stdout.txt",
+      "raw/f-small-a15__seed-2/stderr.txt",
+      "raw/f-small-a15__seed-2/blockList.txt",
+      "raw/f-small-a15__seed-2/static.json"
+    ],
+    "diff_file": "changes/f-small-a15__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-small-a15__seed-3",
+    "configuration": "f-small-a15",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 176471,
+      "CBR_USAGE_RATE": 0.11,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.429,
+    "metrics": {
+      "orphan_rate": 0.13123644251626898,
+      "attacker_revenue": 0.13375,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-small-a15__seed-3/stdout.txt",
+      "raw/f-small-a15__seed-3/stderr.txt",
+      "raw/f-small-a15__seed-3/blockList.txt",
+      "raw/f-small-a15__seed-3/static.json"
+    ],
+    "diff_file": "changes/f-small-a15__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-small-a20__seed-1",
+    "configuration": "f-small-a20",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 250000,
+      "CBR_USAGE_RATE": 0.11,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.615,
+    "metrics": {
+      "orphan_rate": 0.18927125506072875,
+      "attacker_revenue": 0.19,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-small-a20__seed-1/stdout.txt",
+      "raw/f-small-a20__seed-1/stderr.txt",
+      "raw/f-small-a20__seed-1/blockList.txt",
+      "raw/f-small-a20__seed-1/static.json"
+    ],
+    "diff_file": "changes/f-small-a20__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-small-a20__seed-2",
+    "configuration": "f-small-a20",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 250000,
+      "CBR_USAGE_RATE": 0.11,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.041,
+    "metrics": {
+      "orphan_rate": 0.18514750762970497,
+      "attacker_revenue": 0.17625,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-small-a20__seed-2/stdout.txt",
+      "raw/f-small-a20__seed-2/stderr.txt",
+      "raw/f-small-a20__seed-2/blockList.txt",
+      "raw/f-small-a20__seed-2/static.json"
+    ],
+    "diff_file": "changes/f-small-a20__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-small-a20__seed-3",
+    "configuration": "f-small-a20",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 250000,
+      "CBR_USAGE_RATE": 0.11,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.942,
+    "metrics": {
+      "orphan_rate": 0.1725206611570248,
+      "attacker_revenue": 0.1675,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-small-a20__seed-3/stdout.txt",
+      "raw/f-small-a20__seed-3/stderr.txt",
+      "raw/f-small-a20__seed-3/blockList.txt",
+      "raw/f-small-a20__seed-3/static.json"
+    ],
+    "diff_file": "changes/f-small-a20__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-small-a25__seed-1",
+    "configuration": "f-small-a25",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 333333,
+      "CBR_USAGE_RATE": 0.11,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.686,
+    "metrics": {
+      "orphan_rate": 0.23859315589353614,
+      "attacker_revenue": 0.30125,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-small-a25__seed-1/stdout.txt",
+      "raw/f-small-a25__seed-1/stderr.txt",
+      "raw/f-small-a25__seed-1/blockList.txt",
+      "raw/f-small-a25__seed-1/static.json"
+    ],
+    "diff_file": "changes/f-small-a25__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-small-a25__seed-2",
+    "configuration": "f-small-a25",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 333333,
+      "CBR_USAGE_RATE": 0.11,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.793,
+    "metrics": {
+      "orphan_rate": 0.2245885769603098,
+      "attacker_revenue": 0.26375,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-small-a25__seed-2/stdout.txt",
+      "raw/f-small-a25__seed-2/stderr.txt",
+      "raw/f-small-a25__seed-2/blockList.txt",
+      "raw/f-small-a25__seed-2/static.json"
+    ],
+    "diff_file": "changes/f-small-a25__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-small-a25__seed-3",
+    "configuration": "f-small-a25",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 333333,
+      "CBR_USAGE_RATE": 0.11,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.75,
+    "metrics": {
+      "orphan_rate": 0.2131630648330059,
+      "attacker_revenue": 0.2525,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-small-a25__seed-3/stdout.txt",
+      "raw/f-small-a25__seed-3/stderr.txt",
+      "raw/f-small-a25__seed-3/blockList.txt",
+      "raw/f-small-a25__seed-3/static.json"
+    ],
+    "diff_file": "changes/f-small-a25__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-small-a30__seed-1",
+    "configuration": "f-small-a30",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 428571,
+      "CBR_USAGE_RATE": 0.11,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.777,
+    "metrics": {
+      "orphan_rate": 0.23786869647954328,
+      "attacker_revenue": 0.29625,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-small-a30__seed-1/stdout.txt",
+      "raw/f-small-a30__seed-1/stderr.txt",
+      "raw/f-small-a30__seed-1/blockList.txt",
+      "raw/f-small-a30__seed-1/static.json"
+    ],
+    "diff_file": "changes/f-small-a30__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-small-a30__seed-2",
+    "configuration": "f-small-a30",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 428571,
+      "CBR_USAGE_RATE": 0.11,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.892,
+    "metrics": {
+      "orphan_rate": 0.2492970946579194,
+      "attacker_revenue": 0.3425,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-small-a30__seed-2/stdout.txt",
+      "raw/f-small-a30__seed-2/stderr.txt",
+      "raw/f-small-a30__seed-2/blockList.txt",
+      "raw/f-small-a30__seed-2/static.json"
+    ],
+    "diff_file": "changes/f-small-a30__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-small-a30__seed-3",
+    "configuration": "f-small-a30",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 428571,
+      "CBR_USAGE_RATE": 0.11,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.833,
+    "metrics": {
+      "orphan_rate": 0.23568702290076335,
+      "attacker_revenue": 0.31375,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-small-a30__seed-3/stdout.txt",
+      "raw/f-small-a30__seed-3/stderr.txt",
+      "raw/f-small-a30__seed-3/blockList.txt",
+      "raw/f-small-a30__seed-3/static.json"
+    ],
+    "diff_file": "changes/f-small-a30__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-small-a35__seed-1",
+    "configuration": "f-small-a35",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 538462,
+      "CBR_USAGE_RATE": 0.11,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.008,
+    "metrics": {
+      "orphan_rate": 0.27967625899280574,
+      "attacker_revenue": 0.42375,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-small-a35__seed-1/stdout.txt",
+      "raw/f-small-a35__seed-1/stderr.txt",
+      "raw/f-small-a35__seed-1/blockList.txt",
+      "raw/f-small-a35__seed-1/static.json"
+    ],
+    "diff_file": "changes/f-small-a35__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-small-a35__seed-2",
+    "configuration": "f-small-a35",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 538462,
+      "CBR_USAGE_RATE": 0.11,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.852,
+    "metrics": {
+      "orphan_rate": 0.28225806451612906,
+      "attacker_revenue": 0.43375,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-small-a35__seed-2/stdout.txt",
+      "raw/f-small-a35__seed-2/stderr.txt",
+      "raw/f-small-a35__seed-2/blockList.txt",
+      "raw/f-small-a35__seed-2/static.json"
+    ],
+    "diff_file": "changes/f-small-a35__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-small-a35__seed-3",
+    "configuration": "f-small-a35",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 538462,
+      "CBR_USAGE_RATE": 0.11,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.816,
+    "metrics": {
+      "orphan_rate": 0.2764227642276423,
+      "attacker_revenue": 0.42125,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-small-a35__seed-3/stdout.txt",
+      "raw/f-small-a35__seed-3/stderr.txt",
+      "raw/f-small-a35__seed-3/blockList.txt",
+      "raw/f-small-a35__seed-3/static.json"
+    ],
+    "diff_file": "changes/f-small-a35__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-small-a40__seed-1",
+    "configuration": "f-small-a40",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 666667,
+      "CBR_USAGE_RATE": 0.11,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.007,
+    "metrics": {
+      "orphan_rate": 0.3313856427378965,
+      "attacker_revenue": 0.55375,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-small-a40__seed-1/stdout.txt",
+      "raw/f-small-a40__seed-1/stderr.txt",
+      "raw/f-small-a40__seed-1/blockList.txt",
+      "raw/f-small-a40__seed-1/static.json"
+    ],
+    "diff_file": "changes/f-small-a40__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-small-a40__seed-2",
+    "configuration": "f-small-a40",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 666667,
+      "CBR_USAGE_RATE": 0.11,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.132,
+    "metrics": {
+      "orphan_rate": 0.3445171849427169,
+      "attacker_revenue": 0.575,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-small-a40__seed-2/stdout.txt",
+      "raw/f-small-a40__seed-2/stderr.txt",
+      "raw/f-small-a40__seed-2/blockList.txt",
+      "raw/f-small-a40__seed-2/static.json"
+    ],
+    "diff_file": "changes/f-small-a40__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-small-a40__seed-3",
+    "configuration": "f-small-a40",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 666667,
+      "CBR_USAGE_RATE": 0.11,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.99,
+    "metrics": {
+      "orphan_rate": 0.3070934256055363,
+      "attacker_revenue": 0.4975,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-small-a40__seed-3/stdout.txt",
+      "raw/f-small-a40__seed-3/stderr.txt",
+      "raw/f-small-a40__seed-3/blockList.txt",
+      "raw/f-small-a40__seed-3/static.json"
+    ],
+    "diff_file": "changes/f-small-a40__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-first-a05__seed-1",
+    "configuration": "f-first-a05",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 52632,
+      "CBR_USAGE_RATE": 0.12,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.503,
+    "metrics": {
+      "orphan_rate": 0.07076566125290024,
+      "attacker_revenue": 0.06875,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-first-a05__seed-1/stdout.txt",
+      "raw/f-first-a05__seed-1/stderr.txt",
+      "raw/f-first-a05__seed-1/blockList.txt",
+      "raw/f-first-a05__seed-1/static.json"
+    ],
+    "diff_file": "changes/f-first-a05__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-first-a05__seed-2",
+    "configuration": "f-first-a05",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 52632,
+      "CBR_USAGE_RATE": 0.12,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.411,
+    "metrics": {
+      "orphan_rate": 0.05764705882352941,
+      "attacker_revenue": 0.05125,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-first-a05__seed-2/stdout.txt",
+      "raw/f-first-a05__seed-2/stderr.txt",
+      "raw/f-first-a05__seed-2/blockList.txt",
+      "raw/f-first-a05__seed-2/static.json"
+    ],
+    "diff_file": "changes/f-first-a05__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-first-a05__seed-3",
+    "configuration": "f-first-a05",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 52632,
+      "CBR_USAGE_RATE": 0.12,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.407,
+    "metrics": {
+      "orphan_rate": 0.06425233644859812,
+      "attacker_revenue": 0.055,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-first-a05__seed-3/stdout.txt",
+      "raw/f-first-a05__seed-3/stderr.txt",
+      "raw/f-first-a05__seed-3/blockList.txt",
+      "raw/f-first-a05__seed-3/static.json"
+    ],
+    "diff_file": "changes/f-first-a05__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-first-a10__seed-1",
+    "configuration": "f-first-a10",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 111111,
+      "CBR_USAGE_RATE": 0.12,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.489,
+    "metrics": {
+      "orphan_rate": 0.10602678571428571,
+      "attacker_revenue": 0.11875,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-first-a10__seed-1/stdout.txt",
+      "raw/f-first-a10__seed-1/stderr.txt",
+      "raw/f-first-a10__seed-1/blockList.txt",
+      "raw/f-first-a10__seed-1/static.json"
+    ],
+    "diff_file": "changes/f-first-a10__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-first-a10__seed-2",
+    "configuration": "f-first-a10",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 111111,
+      "CBR_USAGE_RATE": 0.12,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.581,
+    "metrics": {
+      "orphan_rate": 0.0928652321630804,
+      "attacker_revenue": 0.10375,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-first-a10__seed-2/stdout.txt",
+      "raw/f-first-a10__seed-2/stderr.txt",
+      "raw/f-first-a10__seed-2/blockList.txt",
+      "raw/f-first-a10__seed-2/static.json"
+    ],
+    "diff_file": "changes/f-first-a10__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-first-a10__seed-3",
+    "configuration": "f-first-a10",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 111111,
+      "CBR_USAGE_RATE": 0.12,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.452,
+    "metrics": {
+      "orphan_rate": 0.0928652321630804,
+      "attacker_revenue": 0.0975,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-first-a10__seed-3/stdout.txt",
+      "raw/f-first-a10__seed-3/stderr.txt",
+      "raw/f-first-a10__seed-3/blockList.txt",
+      "raw/f-first-a10__seed-3/static.json"
+    ],
+    "diff_file": "changes/f-first-a10__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-first-a15__seed-1",
+    "configuration": "f-first-a15",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 176471,
+      "CBR_USAGE_RATE": 0.12,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.554,
+    "metrics": {
+      "orphan_rate": 0.1568421052631579,
+      "attacker_revenue": 0.21125,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-first-a15__seed-1/stdout.txt",
+      "raw/f-first-a15__seed-1/stderr.txt",
+      "raw/f-first-a15__seed-1/blockList.txt",
+      "raw/f-first-a15__seed-1/static.json"
+    ],
+    "diff_file": "changes/f-first-a15__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-first-a15__seed-2",
+    "configuration": "f-first-a15",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 176471,
+      "CBR_USAGE_RATE": 0.12,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.543,
+    "metrics": {
+      "orphan_rate": 0.14696485623003194,
+      "attacker_revenue": 0.19125,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-first-a15__seed-2/stdout.txt",
+      "raw/f-first-a15__seed-2/stderr.txt",
+      "raw/f-first-a15__seed-2/blockList.txt",
+      "raw/f-first-a15__seed-2/static.json"
+    ],
+    "diff_file": "changes/f-first-a15__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-first-a15__seed-3",
+    "configuration": "f-first-a15",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 176471,
+      "CBR_USAGE_RATE": 0.12,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.516,
+    "metrics": {
+      "orphan_rate": 0.14423076923076922,
+      "attacker_revenue": 0.17375,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-first-a15__seed-3/stdout.txt",
+      "raw/f-first-a15__seed-3/stderr.txt",
+      "raw/f-first-a15__seed-3/blockList.txt",
+      "raw/f-first-a15__seed-3/static.json"
+    ],
+    "diff_file": "changes/f-first-a15__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-first-a20__seed-1",
+    "configuration": "f-first-a20",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 250000,
+      "CBR_USAGE_RATE": 0.12,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.751,
+    "metrics": {
+      "orphan_rate": 0.19090909090909092,
+      "attacker_revenue": 0.25125,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-first-a20__seed-1/stdout.txt",
+      "raw/f-first-a20__seed-1/stderr.txt",
+      "raw/f-first-a20__seed-1/blockList.txt",
+      "raw/f-first-a20__seed-1/static.json"
+    ],
+    "diff_file": "changes/f-first-a20__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-first-a20__seed-2",
+    "configuration": "f-first-a20",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 250000,
+      "CBR_USAGE_RATE": 0.12,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.717,
+    "metrics": {
+      "orphan_rate": 0.18927125506072875,
+      "attacker_revenue": 0.265,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-first-a20__seed-2/stdout.txt",
+      "raw/f-first-a20__seed-2/stderr.txt",
+      "raw/f-first-a20__seed-2/blockList.txt",
+      "raw/f-first-a20__seed-2/static.json"
+    ],
+    "diff_file": "changes/f-first-a20__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-first-a20__seed-3",
+    "configuration": "f-first-a20",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 250000,
+      "CBR_USAGE_RATE": 0.12,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.552,
+    "metrics": {
+      "orphan_rate": 0.16822429906542055,
+      "attacker_revenue": 0.22375,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-first-a20__seed-3/stdout.txt",
+      "raw/f-first-a20__seed-3/stderr.txt",
+      "raw/f-first-a20__seed-3/blockList.txt",
+      "raw/f-first-a20__seed-3/static.json"
+    ],
+    "diff_file": "changes/f-first-a20__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-first-a25__seed-1",
+    "configuration": "f-first-a25",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 333333,
+      "CBR_USAGE_RATE": 0.12,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.625,
+    "metrics": {
+      "orphan_rate": 0.22233009708737864,
+      "attacker_revenue": 0.33125,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-first-a25__seed-1/stdout.txt",
+      "raw/f-first-a25__seed-1/stderr.txt",
+      "raw/f-first-a25__seed-1/blockList.txt",
+      "raw/f-first-a25__seed-1/static.json"
+    ],
+    "diff_file": "changes/f-first-a25__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-first-a25__seed-2",
+    "configuration": "f-first-a25",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 333333,
+      "CBR_USAGE_RATE": 0.12,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.668,
+    "metrics": {
+      "orphan_rate": 0.2245885769603098,
+      "attacker_revenue": 0.35375,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-first-a25__seed-2/stdout.txt",
+      "raw/f-first-a25__seed-2/stderr.txt",
+      "raw/f-first-a25__seed-2/blockList.txt",
+      "raw/f-first-a25__seed-2/static.json"
+    ],
+    "diff_file": "changes/f-first-a25__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-first-a25__seed-3",
+    "configuration": "f-first-a25",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 333333,
+      "CBR_USAGE_RATE": 0.12,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.67,
+    "metrics": {
+      "orphan_rate": 0.20535714285714285,
+      "attacker_revenue": 0.315,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-first-a25__seed-3/stdout.txt",
+      "raw/f-first-a25__seed-3/stderr.txt",
+      "raw/f-first-a25__seed-3/blockList.txt",
+      "raw/f-first-a25__seed-3/static.json"
+    ],
+    "diff_file": "changes/f-first-a25__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-first-a30__seed-1",
+    "configuration": "f-first-a30",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 428571,
+      "CBR_USAGE_RATE": 0.12,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.727,
+    "metrics": {
+      "orphan_rate": 0.2457627118644068,
+      "attacker_revenue": 0.405,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-first-a30__seed-1/stdout.txt",
+      "raw/f-first-a30__seed-1/stderr.txt",
+      "raw/f-first-a30__seed-1/blockList.txt",
+      "raw/f-first-a30__seed-1/static.json"
+    ],
+    "diff_file": "changes/f-first-a30__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-first-a30__seed-2",
+    "configuration": "f-first-a30",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 428571,
+      "CBR_USAGE_RATE": 0.12,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.697,
+    "metrics": {
+      "orphan_rate": 0.25488372093023254,
+      "attacker_revenue": 0.41625,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-first-a30__seed-2/stdout.txt",
+      "raw/f-first-a30__seed-2/stderr.txt",
+      "raw/f-first-a30__seed-2/blockList.txt",
+      "raw/f-first-a30__seed-2/static.json"
+    ],
+    "diff_file": "changes/f-first-a30__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-first-a30__seed-3",
+    "configuration": "f-first-a30",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 428571,
+      "CBR_USAGE_RATE": 0.12,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.629,
+    "metrics": {
+      "orphan_rate": 0.24505183788878418,
+      "attacker_revenue": 0.40125,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-first-a30__seed-3/stdout.txt",
+      "raw/f-first-a30__seed-3/stderr.txt",
+      "raw/f-first-a30__seed-3/blockList.txt",
+      "raw/f-first-a30__seed-3/static.json"
+    ],
+    "diff_file": "changes/f-first-a30__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-first-a35__seed-1",
+    "configuration": "f-first-a35",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 538462,
+      "CBR_USAGE_RATE": 0.12,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.698,
+    "metrics": {
+      "orphan_rate": 0.2724795640326976,
+      "attacker_revenue": 0.45875,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-first-a35__seed-1/stdout.txt",
+      "raw/f-first-a35__seed-1/stderr.txt",
+      "raw/f-first-a35__seed-1/blockList.txt",
+      "raw/f-first-a35__seed-1/static.json"
+    ],
+    "diff_file": "changes/f-first-a35__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-first-a35__seed-2",
+    "configuration": "f-first-a35",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 538462,
+      "CBR_USAGE_RATE": 0.12,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.985,
+    "metrics": {
+      "orphan_rate": 0.28225806451612906,
+      "attacker_revenue": 0.49625,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-first-a35__seed-2/stdout.txt",
+      "raw/f-first-a35__seed-2/stderr.txt",
+      "raw/f-first-a35__seed-2/blockList.txt",
+      "raw/f-first-a35__seed-2/static.json"
+    ],
+    "diff_file": "changes/f-first-a35__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-first-a35__seed-3",
+    "configuration": "f-first-a35",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 538462,
+      "CBR_USAGE_RATE": 0.12,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.825,
+    "metrics": {
+      "orphan_rate": 0.2664835164835165,
+      "attacker_revenue": 0.44,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-first-a35__seed-3/stdout.txt",
+      "raw/f-first-a35__seed-3/stderr.txt",
+      "raw/f-first-a35__seed-3/blockList.txt",
+      "raw/f-first-a35__seed-3/static.json"
+    ],
+    "diff_file": "changes/f-first-a35__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-first-a40__seed-1",
+    "configuration": "f-first-a40",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 666667,
+      "CBR_USAGE_RATE": 0.12,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.332,
+    "metrics": {
+      "orphan_rate": 0.34983766233766234,
+      "attacker_revenue": 0.64375,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-first-a40__seed-1/stdout.txt",
+      "raw/f-first-a40__seed-1/stderr.txt",
+      "raw/f-first-a40__seed-1/blockList.txt",
+      "raw/f-first-a40__seed-1/static.json"
+    ],
+    "diff_file": "changes/f-first-a40__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-first-a40__seed-2",
+    "configuration": "f-first-a40",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 666667,
+      "CBR_USAGE_RATE": 0.12,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.493,
+    "metrics": {
+      "orphan_rate": 0.3581730769230769,
+      "attacker_revenue": 0.6575,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-first-a40__seed-2/stdout.txt",
+      "raw/f-first-a40__seed-2/stderr.txt",
+      "raw/f-first-a40__seed-2/blockList.txt",
+      "raw/f-first-a40__seed-2/static.json"
+    ],
+    "diff_file": "changes/f-first-a40__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-first-a40__seed-3",
+    "configuration": "f-first-a40",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 666667,
+      "CBR_USAGE_RATE": 0.12,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.036,
+    "metrics": {
+      "orphan_rate": 0.3200339558573854,
+      "attacker_revenue": 0.58125,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-first-a40__seed-3/stdout.txt",
+      "raw/f-first-a40__seed-3/stderr.txt",
+      "raw/f-first-a40__seed-3/blockList.txt",
+      "raw/f-first-a40__seed-3/static.json"
+    ],
+    "diff_file": "changes/f-first-a40__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-ca-a05__seed-1",
+    "configuration": "f-ca-a05",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 52632,
+      "CBR_USAGE_RATE": 0.13,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.752,
+    "metrics": {
+      "orphan_rate": 0.06425233644859812,
+      "attacker_revenue": 0.0325,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-ca-a05__seed-1/stdout.txt",
+      "raw/f-ca-a05__seed-1/stderr.txt",
+      "raw/f-ca-a05__seed-1/blockList.txt",
+      "raw/f-ca-a05__seed-1/static.json"
+    ],
+    "diff_file": "changes/f-ca-a05__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-ca-a05__seed-2",
+    "configuration": "f-ca-a05",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 52632,
+      "CBR_USAGE_RATE": 0.13,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.792,
+    "metrics": {
+      "orphan_rate": 0.06315789473684211,
+      "attacker_revenue": 0.0375,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-ca-a05__seed-2/stdout.txt",
+      "raw/f-ca-a05__seed-2/stderr.txt",
+      "raw/f-ca-a05__seed-2/blockList.txt",
+      "raw/f-ca-a05__seed-2/static.json"
+    ],
+    "diff_file": "changes/f-ca-a05__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-ca-a05__seed-3",
+    "configuration": "f-ca-a05",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 52632,
+      "CBR_USAGE_RATE": 0.13,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.897,
+    "metrics": {
+      "orphan_rate": 0.07291666666666667,
+      "attacker_revenue": 0.03875,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-ca-a05__seed-3/stdout.txt",
+      "raw/f-ca-a05__seed-3/stderr.txt",
+      "raw/f-ca-a05__seed-3/blockList.txt",
+      "raw/f-ca-a05__seed-3/static.json"
+    ],
+    "diff_file": "changes/f-ca-a05__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-ca-a10__seed-1",
+    "configuration": "f-ca-a10",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 111111,
+      "CBR_USAGE_RATE": 0.13,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.785,
+    "metrics": {
+      "orphan_rate": 0.11197339246119734,
+      "attacker_revenue": 0.07375,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-ca-a10__seed-1/stdout.txt",
+      "raw/f-ca-a10__seed-1/stderr.txt",
+      "raw/f-ca-a10__seed-1/blockList.txt",
+      "raw/f-ca-a10__seed-1/static.json"
+    ],
+    "diff_file": "changes/f-ca-a10__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-ca-a10__seed-2",
+    "configuration": "f-ca-a10",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 111111,
+      "CBR_USAGE_RATE": 0.13,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.714,
+    "metrics": {
+      "orphan_rate": 0.12363238512035012,
+      "attacker_revenue": 0.08625,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-ca-a10__seed-2/stdout.txt",
+      "raw/f-ca-a10__seed-2/stderr.txt",
+      "raw/f-ca-a10__seed-2/blockList.txt",
+      "raw/f-ca-a10__seed-2/static.json"
+    ],
+    "diff_file": "changes/f-ca-a10__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-ca-a10__seed-3",
+    "configuration": "f-ca-a10",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 111111,
+      "CBR_USAGE_RATE": 0.13,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.744,
+    "metrics": {
+      "orphan_rate": 0.10101010101010101,
+      "attacker_revenue": 0.0725,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-ca-a10__seed-3/stdout.txt",
+      "raw/f-ca-a10__seed-3/stderr.txt",
+      "raw/f-ca-a10__seed-3/blockList.txt",
+      "raw/f-ca-a10__seed-3/static.json"
+    ],
+    "diff_file": "changes/f-ca-a10__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-ca-a15__seed-1",
+    "configuration": "f-ca-a15",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 176471,
+      "CBR_USAGE_RATE": 0.13,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.789,
+    "metrics": {
+      "orphan_rate": 0.15949632738719832,
+      "attacker_revenue": 0.1275,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-ca-a15__seed-1/stdout.txt",
+      "raw/f-ca-a15__seed-1/stderr.txt",
+      "raw/f-ca-a15__seed-1/blockList.txt",
+      "raw/f-ca-a15__seed-1/static.json"
+    ],
+    "diff_file": "changes/f-ca-a15__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-ca-a15__seed-2",
+    "configuration": "f-ca-a15",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 176471,
+      "CBR_USAGE_RATE": 0.13,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.843,
+    "metrics": {
+      "orphan_rate": 0.13217768147345613,
+      "attacker_revenue": 0.10625,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-ca-a15__seed-2/stdout.txt",
+      "raw/f-ca-a15__seed-2/stderr.txt",
+      "raw/f-ca-a15__seed-2/blockList.txt",
+      "raw/f-ca-a15__seed-2/static.json"
+    ],
+    "diff_file": "changes/f-ca-a15__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-ca-a15__seed-3",
+    "configuration": "f-ca-a15",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 176471,
+      "CBR_USAGE_RATE": 0.13,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.078,
+    "metrics": {
+      "orphan_rate": 0.12840043525571274,
+      "attacker_revenue": 0.08375,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-ca-a15__seed-3/stdout.txt",
+      "raw/f-ca-a15__seed-3/stderr.txt",
+      "raw/f-ca-a15__seed-3/blockList.txt",
+      "raw/f-ca-a15__seed-3/static.json"
+    ],
+    "diff_file": "changes/f-ca-a15__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-ca-a20__seed-1",
+    "configuration": "f-ca-a20",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 250000,
+      "CBR_USAGE_RATE": 0.13,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.748,
+    "metrics": {
+      "orphan_rate": 0.1933534743202417,
+      "attacker_revenue": 0.21375,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-ca-a20__seed-1/stdout.txt",
+      "raw/f-ca-a20__seed-1/stderr.txt",
+      "raw/f-ca-a20__seed-1/blockList.txt",
+      "raw/f-ca-a20__seed-1/static.json"
+    ],
+    "diff_file": "changes/f-ca-a20__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-ca-a20__seed-2",
+    "configuration": "f-ca-a20",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 250000,
+      "CBR_USAGE_RATE": 0.13,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.668,
+    "metrics": {
+      "orphan_rate": 0.18098159509202455,
+      "attacker_revenue": 0.1825,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-ca-a20__seed-2/stdout.txt",
+      "raw/f-ca-a20__seed-2/stderr.txt",
+      "raw/f-ca-a20__seed-2/blockList.txt",
+      "raw/f-ca-a20__seed-2/static.json"
+    ],
+    "diff_file": "changes/f-ca-a20__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-ca-a20__seed-3",
+    "configuration": "f-ca-a20",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 250000,
+      "CBR_USAGE_RATE": 0.13,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.26,
+    "metrics": {
+      "orphan_rate": 0.1725206611570248,
+      "attacker_revenue": 0.14125,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-ca-a20__seed-3/stdout.txt",
+      "raw/f-ca-a20__seed-3/stderr.txt",
+      "raw/f-ca-a20__seed-3/blockList.txt",
+      "raw/f-ca-a20__seed-3/static.json"
+    ],
+    "diff_file": "changes/f-ca-a20__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-ca-a25__seed-1",
+    "configuration": "f-ca-a25",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 333333,
+      "CBR_USAGE_RATE": 0.13,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.577,
+    "metrics": {
+      "orphan_rate": 0.23128598848368523,
+      "attacker_revenue": 0.225,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-ca-a25__seed-1/stdout.txt",
+      "raw/f-ca-a25__seed-1/stderr.txt",
+      "raw/f-ca-a25__seed-1/blockList.txt",
+      "raw/f-ca-a25__seed-1/static.json"
+    ],
+    "diff_file": "changes/f-ca-a25__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-ca-a25__seed-2",
+    "configuration": "f-ca-a25",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 333333,
+      "CBR_USAGE_RATE": 0.13,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.239,
+    "metrics": {
+      "orphan_rate": 0.23349282296650717,
+      "attacker_revenue": 0.29,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-ca-a25__seed-2/stdout.txt",
+      "raw/f-ca-a25__seed-2/stderr.txt",
+      "raw/f-ca-a25__seed-2/blockList.txt",
+      "raw/f-ca-a25__seed-2/static.json"
+    ],
+    "diff_file": "changes/f-ca-a25__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-ca-a25__seed-3",
+    "configuration": "f-ca-a25",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 333333,
+      "CBR_USAGE_RATE": 0.13,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.638,
+    "metrics": {
+      "orphan_rate": 0.1834862385321101,
+      "attacker_revenue": 0.1825,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-ca-a25__seed-3/stdout.txt",
+      "raw/f-ca-a25__seed-3/stderr.txt",
+      "raw/f-ca-a25__seed-3/blockList.txt",
+      "raw/f-ca-a25__seed-3/static.json"
+    ],
+    "diff_file": "changes/f-ca-a25__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-ca-a30__seed-1",
+    "configuration": "f-ca-a30",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 428571,
+      "CBR_USAGE_RATE": 0.13,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.424,
+    "metrics": {
+      "orphan_rate": 0.25,
+      "attacker_revenue": 0.3075,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-ca-a30__seed-1/stdout.txt",
+      "raw/f-ca-a30__seed-1/stderr.txt",
+      "raw/f-ca-a30__seed-1/blockList.txt",
+      "raw/f-ca-a30__seed-1/static.json"
+    ],
+    "diff_file": "changes/f-ca-a30__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-ca-a30__seed-2",
+    "configuration": "f-ca-a30",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 428571,
+      "CBR_USAGE_RATE": 0.13,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.542,
+    "metrics": {
+      "orphan_rate": 0.24291115311909262,
+      "attacker_revenue": 0.3125,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-ca-a30__seed-2/stdout.txt",
+      "raw/f-ca-a30__seed-2/stderr.txt",
+      "raw/f-ca-a30__seed-2/blockList.txt",
+      "raw/f-ca-a30__seed-2/static.json"
+    ],
+    "diff_file": "changes/f-ca-a30__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-ca-a30__seed-3",
+    "configuration": "f-ca-a30",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 428571,
+      "CBR_USAGE_RATE": 0.13,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.206,
+    "metrics": {
+      "orphan_rate": 0.23641563393708293,
+      "attacker_revenue": 0.29875,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-ca-a30__seed-3/stdout.txt",
+      "raw/f-ca-a30__seed-3/stderr.txt",
+      "raw/f-ca-a30__seed-3/blockList.txt",
+      "raw/f-ca-a30__seed-3/static.json"
+    ],
+    "diff_file": "changes/f-ca-a30__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-ca-a35__seed-1",
+    "configuration": "f-ca-a35",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 538462,
+      "CBR_USAGE_RATE": 0.13,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.097,
+    "metrics": {
+      "orphan_rate": 0.2917771883289125,
+      "attacker_revenue": 0.4375,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-ca-a35__seed-1/stdout.txt",
+      "raw/f-ca-a35__seed-1/stderr.txt",
+      "raw/f-ca-a35__seed-1/blockList.txt",
+      "raw/f-ca-a35__seed-1/static.json"
+    ],
+    "diff_file": "changes/f-ca-a35__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-ca-a35__seed-2",
+    "configuration": "f-ca-a35",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 538462,
+      "CBR_USAGE_RATE": 0.13,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.043,
+    "metrics": {
+      "orphan_rate": 0.26916058394160586,
+      "attacker_revenue": 0.38,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-ca-a35__seed-2/stdout.txt",
+      "raw/f-ca-a35__seed-2/stderr.txt",
+      "raw/f-ca-a35__seed-2/blockList.txt",
+      "raw/f-ca-a35__seed-2/static.json"
+    ],
+    "diff_file": "changes/f-ca-a35__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-ca-a35__seed-3",
+    "configuration": "f-ca-a35",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 538462,
+      "CBR_USAGE_RATE": 0.13,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.48,
+    "metrics": {
+      "orphan_rate": 0.27445652173913043,
+      "attacker_revenue": 0.365,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-ca-a35__seed-3/stdout.txt",
+      "raw/f-ca-a35__seed-3/stderr.txt",
+      "raw/f-ca-a35__seed-3/blockList.txt",
+      "raw/f-ca-a35__seed-3/static.json"
+    ],
+    "diff_file": "changes/f-ca-a35__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-ca-a40__seed-1",
+    "configuration": "f-ca-a40",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 666667,
+      "CBR_USAGE_RATE": 0.13,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.771,
+    "metrics": {
+      "orphan_rate": 0.337468982630273,
+      "attacker_revenue": 0.56,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-ca-a40__seed-1/stdout.txt",
+      "raw/f-ca-a40__seed-1/stderr.txt",
+      "raw/f-ca-a40__seed-1/blockList.txt",
+      "raw/f-ca-a40__seed-1/static.json"
+    ],
+    "diff_file": "changes/f-ca-a40__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-ca-a40__seed-2",
+    "configuration": "f-ca-a40",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 666667,
+      "CBR_USAGE_RATE": 0.13,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.359,
+    "metrics": {
+      "orphan_rate": 0.34558823529411764,
+      "attacker_revenue": 0.55,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-ca-a40__seed-2/stdout.txt",
+      "raw/f-ca-a40__seed-2/stderr.txt",
+      "raw/f-ca-a40__seed-2/blockList.txt",
+      "raw/f-ca-a40__seed-2/static.json"
+    ],
+    "diff_file": "changes/f-ca-a40__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "f-ca-a40__seed-3",
+    "configuration": "f-ca-a40",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 666667,
+      "CBR_USAGE_RATE": 0.13,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.859,
+    "metrics": {
+      "orphan_rate": 0.3396537510305029,
+      "attacker_revenue": 0.54875,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/f-ca-a40__seed-3/stdout.txt",
+      "raw/f-ca-a40__seed-3/stderr.txt",
+      "raw/f-ca-a40__seed-3/blockList.txt",
+      "raw/f-ca-a40__seed-3/static.json"
+    ],
+    "diff_file": "changes/f-ca-a40__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-small-a05__seed-1",
+    "configuration": "l-small-a05",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 52632,
+      "CBR_USAGE_RATE": 0.21,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.782,
+    "metrics": {
+      "orphan_rate": 0.06096131301289566,
+      "attacker_revenue": 0.02875,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-small-a05__seed-1/stdout.txt",
+      "raw/l-small-a05__seed-1/stderr.txt",
+      "raw/l-small-a05__seed-1/blockList.txt",
+      "raw/l-small-a05__seed-1/static.json"
+    ],
+    "diff_file": "changes/l-small-a05__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-small-a05__seed-2",
+    "configuration": "l-small-a05",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 52632,
+      "CBR_USAGE_RATE": 0.21,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.532,
+    "metrics": {
+      "orphan_rate": 0.06206088992974239,
+      "attacker_revenue": 0.03625,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-small-a05__seed-2/stdout.txt",
+      "raw/l-small-a05__seed-2/stderr.txt",
+      "raw/l-small-a05__seed-2/blockList.txt",
+      "raw/l-small-a05__seed-2/static.json"
+    ],
+    "diff_file": "changes/l-small-a05__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-small-a05__seed-3",
+    "configuration": "l-small-a05",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 52632,
+      "CBR_USAGE_RATE": 0.21,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.981,
+    "metrics": {
+      "orphan_rate": 0.07184241019698726,
+      "attacker_revenue": 0.03625,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-small-a05__seed-3/stdout.txt",
+      "raw/l-small-a05__seed-3/stderr.txt",
+      "raw/l-small-a05__seed-3/blockList.txt",
+      "raw/l-small-a05__seed-3/static.json"
+    ],
+    "diff_file": "changes/l-small-a05__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-small-a10__seed-1",
+    "configuration": "l-small-a10",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 111111,
+      "CBR_USAGE_RATE": 0.21,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.622,
+    "metrics": {
+      "orphan_rate": 0.11098779134295228,
+      "attacker_revenue": 0.07,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-small-a10__seed-1/stdout.txt",
+      "raw/l-small-a10__seed-1/stderr.txt",
+      "raw/l-small-a10__seed-1/blockList.txt",
+      "raw/l-small-a10__seed-1/static.json"
+    ],
+    "diff_file": "changes/l-small-a10__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-small-a10__seed-2",
+    "configuration": "l-small-a10",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 111111,
+      "CBR_USAGE_RATE": 0.21,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.493,
+    "metrics": {
+      "orphan_rate": 0.10302351623740201,
+      "attacker_revenue": 0.06875,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-small-a10__seed-2/stdout.txt",
+      "raw/l-small-a10__seed-2/stderr.txt",
+      "raw/l-small-a10__seed-2/blockList.txt",
+      "raw/l-small-a10__seed-2/static.json"
+    ],
+    "diff_file": "changes/l-small-a10__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-small-a10__seed-3",
+    "configuration": "l-small-a10",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 111111,
+      "CBR_USAGE_RATE": 0.21,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.495,
+    "metrics": {
+      "orphan_rate": 0.09898762654668167,
+      "attacker_revenue": 0.06625,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-small-a10__seed-3/stdout.txt",
+      "raw/l-small-a10__seed-3/stderr.txt",
+      "raw/l-small-a10__seed-3/blockList.txt",
+      "raw/l-small-a10__seed-3/static.json"
+    ],
+    "diff_file": "changes/l-small-a10__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-small-a15__seed-1",
+    "configuration": "l-small-a15",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 176471,
+      "CBR_USAGE_RATE": 0.21,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.752,
+    "metrics": {
+      "orphan_rate": 0.16822429906542055,
+      "attacker_revenue": 0.12125,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-small-a15__seed-1/stdout.txt",
+      "raw/l-small-a15__seed-1/stderr.txt",
+      "raw/l-small-a15__seed-1/blockList.txt",
+      "raw/l-small-a15__seed-1/static.json"
+    ],
+    "diff_file": "changes/l-small-a15__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-small-a15__seed-2",
+    "configuration": "l-small-a15",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 176471,
+      "CBR_USAGE_RATE": 0.21,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.81,
+    "metrics": {
+      "orphan_rate": 0.13217768147345613,
+      "attacker_revenue": 0.0925,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-small-a15__seed-2/stdout.txt",
+      "raw/l-small-a15__seed-2/stderr.txt",
+      "raw/l-small-a15__seed-2/blockList.txt",
+      "raw/l-small-a15__seed-2/static.json"
+    ],
+    "diff_file": "changes/l-small-a15__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-small-a15__seed-3",
+    "configuration": "l-small-a15",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 176471,
+      "CBR_USAGE_RATE": 0.21,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.866,
+    "metrics": {
+      "orphan_rate": 0.13870967741935483,
+      "attacker_revenue": 0.10125,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-small-a15__seed-3/stdout.txt",
+      "raw/l-small-a15__seed-3/stderr.txt",
+      "raw/l-small-a15__seed-3/blockList.txt",
+      "raw/l-small-a15__seed-3/static.json"
+    ],
+    "diff_file": "changes/l-small-a15__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-small-a20__seed-1",
+    "configuration": "l-small-a20",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 250000,
+      "CBR_USAGE_RATE": 0.21,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.178,
+    "metrics": {
+      "orphan_rate": 0.18927125506072875,
+      "attacker_revenue": 0.175,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-small-a20__seed-1/stdout.txt",
+      "raw/l-small-a20__seed-1/stderr.txt",
+      "raw/l-small-a20__seed-1/blockList.txt",
+      "raw/l-small-a20__seed-1/static.json"
+    ],
+    "diff_file": "changes/l-small-a20__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-small-a20__seed-2",
+    "configuration": "l-small-a20",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 250000,
+      "CBR_USAGE_RATE": 0.21,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.42,
+    "metrics": {
+      "orphan_rate": 0.19254032258064516,
+      "attacker_revenue": 0.18,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-small-a20__seed-2/stdout.txt",
+      "raw/l-small-a20__seed-2/stderr.txt",
+      "raw/l-small-a20__seed-2/blockList.txt",
+      "raw/l-small-a20__seed-2/static.json"
+    ],
+    "diff_file": "changes/l-small-a20__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-small-a20__seed-3",
+    "configuration": "l-small-a20",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 250000,
+      "CBR_USAGE_RATE": 0.21,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.206,
+    "metrics": {
+      "orphan_rate": 0.18597560975609756,
+      "attacker_revenue": 0.155,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-small-a20__seed-3/stdout.txt",
+      "raw/l-small-a20__seed-3/stderr.txt",
+      "raw/l-small-a20__seed-3/blockList.txt",
+      "raw/l-small-a20__seed-3/static.json"
+    ],
+    "diff_file": "changes/l-small-a20__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-small-a25__seed-1",
+    "configuration": "l-small-a25",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 333333,
+      "CBR_USAGE_RATE": 0.21,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.72,
+    "metrics": {
+      "orphan_rate": 0.23931623931623933,
+      "attacker_revenue": 0.265,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-small-a25__seed-1/stdout.txt",
+      "raw/l-small-a25__seed-1/stderr.txt",
+      "raw/l-small-a25__seed-1/blockList.txt",
+      "raw/l-small-a25__seed-1/static.json"
+    ],
+    "diff_file": "changes/l-small-a25__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-small-a25__seed-2",
+    "configuration": "l-small-a25",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 333333,
+      "CBR_USAGE_RATE": 0.21,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.316,
+    "metrics": {
+      "orphan_rate": 0.26513761467889907,
+      "attacker_revenue": 0.32375,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-small-a25__seed-2/stdout.txt",
+      "raw/l-small-a25__seed-2/stderr.txt",
+      "raw/l-small-a25__seed-2/blockList.txt",
+      "raw/l-small-a25__seed-2/static.json"
+    ],
+    "diff_file": "changes/l-small-a25__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-small-a25__seed-3",
+    "configuration": "l-small-a25",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 333333,
+      "CBR_USAGE_RATE": 0.21,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.437,
+    "metrics": {
+      "orphan_rate": 0.23641563393708293,
+      "attacker_revenue": 0.26,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-small-a25__seed-3/stdout.txt",
+      "raw/l-small-a25__seed-3/stderr.txt",
+      "raw/l-small-a25__seed-3/blockList.txt",
+      "raw/l-small-a25__seed-3/static.json"
+    ],
+    "diff_file": "changes/l-small-a25__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-small-a30__seed-1",
+    "configuration": "l-small-a30",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 428571,
+      "CBR_USAGE_RATE": 0.21,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.488,
+    "metrics": {
+      "orphan_rate": 0.2492970946579194,
+      "attacker_revenue": 0.2725,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-small-a30__seed-1/stdout.txt",
+      "raw/l-small-a30__seed-1/stderr.txt",
+      "raw/l-small-a30__seed-1/blockList.txt",
+      "raw/l-small-a30__seed-1/static.json"
+    ],
+    "diff_file": "changes/l-small-a30__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-small-a30__seed-2",
+    "configuration": "l-small-a30",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 428571,
+      "CBR_USAGE_RATE": 0.21,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.833,
+    "metrics": {
+      "orphan_rate": 0.2724795640326976,
+      "attacker_revenue": 0.335,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-small-a30__seed-2/stdout.txt",
+      "raw/l-small-a30__seed-2/stderr.txt",
+      "raw/l-small-a30__seed-2/blockList.txt",
+      "raw/l-small-a30__seed-2/static.json"
+    ],
+    "diff_file": "changes/l-small-a30__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-small-a30__seed-3",
+    "configuration": "l-small-a30",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 428571,
+      "CBR_USAGE_RATE": 0.21,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.088,
+    "metrics": {
+      "orphan_rate": 0.2464722483537159,
+      "attacker_revenue": 0.26125,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-small-a30__seed-3/stdout.txt",
+      "raw/l-small-a30__seed-3/stderr.txt",
+      "raw/l-small-a30__seed-3/blockList.txt",
+      "raw/l-small-a30__seed-3/static.json"
+    ],
+    "diff_file": "changes/l-small-a30__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-small-a35__seed-1",
+    "configuration": "l-small-a35",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 538462,
+      "CBR_USAGE_RATE": 0.21,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.355,
+    "metrics": {
+      "orphan_rate": 0.30948275862068964,
+      "attacker_revenue": 0.47875,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-small-a35__seed-1/stdout.txt",
+      "raw/l-small-a35__seed-1/stderr.txt",
+      "raw/l-small-a35__seed-1/blockList.txt",
+      "raw/l-small-a35__seed-1/static.json"
+    ],
+    "diff_file": "changes/l-small-a35__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-small-a35__seed-2",
+    "configuration": "l-small-a35",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 538462,
+      "CBR_USAGE_RATE": 0.21,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.009,
+    "metrics": {
+      "orphan_rate": 0.3070934256055363,
+      "attacker_revenue": 0.43875,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-small-a35__seed-2/stdout.txt",
+      "raw/l-small-a35__seed-2/stderr.txt",
+      "raw/l-small-a35__seed-2/blockList.txt",
+      "raw/l-small-a35__seed-2/static.json"
+    ],
+    "diff_file": "changes/l-small-a35__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-small-a35__seed-3",
+    "configuration": "l-small-a35",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 538462,
+      "CBR_USAGE_RATE": 0.21,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.325,
+    "metrics": {
+      "orphan_rate": 0.3142123287671233,
+      "attacker_revenue": 0.44,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-small-a35__seed-3/stdout.txt",
+      "raw/l-small-a35__seed-3/stderr.txt",
+      "raw/l-small-a35__seed-3/blockList.txt",
+      "raw/l-small-a35__seed-3/static.json"
+    ],
+    "diff_file": "changes/l-small-a35__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-small-a40__seed-1",
+    "configuration": "l-small-a40",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 666667,
+      "CBR_USAGE_RATE": 0.21,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.747,
+    "metrics": {
+      "orphan_rate": 0.351417004048583,
+      "attacker_revenue": 0.5775,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-small-a40__seed-1/stdout.txt",
+      "raw/l-small-a40__seed-1/stderr.txt",
+      "raw/l-small-a40__seed-1/blockList.txt",
+      "raw/l-small-a40__seed-1/static.json"
+    ],
+    "diff_file": "changes/l-small-a40__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-small-a40__seed-2",
+    "configuration": "l-small-a40",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 666667,
+      "CBR_USAGE_RATE": 0.21,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.325,
+    "metrics": {
+      "orphan_rate": 0.3466557911908646,
+      "attacker_revenue": 0.575,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-small-a40__seed-2/stdout.txt",
+      "raw/l-small-a40__seed-2/stderr.txt",
+      "raw/l-small-a40__seed-2/blockList.txt",
+      "raw/l-small-a40__seed-2/static.json"
+    ],
+    "diff_file": "changes/l-small-a40__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-small-a40__seed-3",
+    "configuration": "l-small-a40",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 666667,
+      "CBR_USAGE_RATE": 0.21,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.416,
+    "metrics": {
+      "orphan_rate": 0.34074074074074073,
+      "attacker_revenue": 0.53125,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-small-a40__seed-3/stdout.txt",
+      "raw/l-small-a40__seed-3/stderr.txt",
+      "raw/l-small-a40__seed-3/blockList.txt",
+      "raw/l-small-a40__seed-3/static.json"
+    ],
+    "diff_file": "changes/l-small-a40__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-first-a05__seed-1",
+    "configuration": "l-first-a05",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 52632,
+      "CBR_USAGE_RATE": 0.22,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.905,
+    "metrics": {
+      "orphan_rate": 0.05985915492957746,
+      "attacker_revenue": 0.05125,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-first-a05__seed-1/stdout.txt",
+      "raw/l-first-a05__seed-1/stderr.txt",
+      "raw/l-first-a05__seed-1/blockList.txt",
+      "raw/l-first-a05__seed-1/static.json"
+    ],
+    "diff_file": "changes/l-first-a05__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-first-a05__seed-2",
+    "configuration": "l-first-a05",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 52632,
+      "CBR_USAGE_RATE": 0.22,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.039,
+    "metrics": {
+      "orphan_rate": 0.05653710247349823,
+      "attacker_revenue": 0.05125,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-first-a05__seed-2/stdout.txt",
+      "raw/l-first-a05__seed-2/stderr.txt",
+      "raw/l-first-a05__seed-2/blockList.txt",
+      "raw/l-first-a05__seed-2/static.json"
+    ],
+    "diff_file": "changes/l-first-a05__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-first-a05__seed-3",
+    "configuration": "l-first-a05",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 52632,
+      "CBR_USAGE_RATE": 0.22,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.463,
+    "metrics": {
+      "orphan_rate": 0.05653710247349823,
+      "attacker_revenue": 0.0525,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-first-a05__seed-3/stdout.txt",
+      "raw/l-first-a05__seed-3/stderr.txt",
+      "raw/l-first-a05__seed-3/blockList.txt",
+      "raw/l-first-a05__seed-3/static.json"
+    ],
+    "diff_file": "changes/l-first-a05__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-first-a10__seed-1",
+    "configuration": "l-first-a10",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 111111,
+      "CBR_USAGE_RATE": 0.22,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.474,
+    "metrics": {
+      "orphan_rate": 0.11589403973509933,
+      "attacker_revenue": 0.12875,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-first-a10__seed-1/stdout.txt",
+      "raw/l-first-a10__seed-1/stderr.txt",
+      "raw/l-first-a10__seed-1/blockList.txt",
+      "raw/l-first-a10__seed-1/static.json"
+    ],
+    "diff_file": "changes/l-first-a10__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-first-a10__seed-2",
+    "configuration": "l-first-a10",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 111111,
+      "CBR_USAGE_RATE": 0.22,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.456,
+    "metrics": {
+      "orphan_rate": 0.11098779134295228,
+      "attacker_revenue": 0.12,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-first-a10__seed-2/stdout.txt",
+      "raw/l-first-a10__seed-2/stderr.txt",
+      "raw/l-first-a10__seed-2/blockList.txt",
+      "raw/l-first-a10__seed-2/static.json"
+    ],
+    "diff_file": "changes/l-first-a10__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-first-a10__seed-3",
+    "configuration": "l-first-a10",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 111111,
+      "CBR_USAGE_RATE": 0.22,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.475,
+    "metrics": {
+      "orphan_rate": 0.0928652321630804,
+      "attacker_revenue": 0.1025,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-first-a10__seed-3/stdout.txt",
+      "raw/l-first-a10__seed-3/stderr.txt",
+      "raw/l-first-a10__seed-3/blockList.txt",
+      "raw/l-first-a10__seed-3/static.json"
+    ],
+    "diff_file": "changes/l-first-a10__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-first-a15__seed-1",
+    "configuration": "l-first-a15",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 176471,
+      "CBR_USAGE_RATE": 0.22,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.678,
+    "metrics": {
+      "orphan_rate": 0.14696485623003194,
+      "attacker_revenue": 0.19625,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-first-a15__seed-1/stdout.txt",
+      "raw/l-first-a15__seed-1/stderr.txt",
+      "raw/l-first-a15__seed-1/blockList.txt",
+      "raw/l-first-a15__seed-1/static.json"
+    ],
+    "diff_file": "changes/l-first-a15__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-first-a15__seed-2",
+    "configuration": "l-first-a15",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 176471,
+      "CBR_USAGE_RATE": 0.22,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.468,
+    "metrics": {
+      "orphan_rate": 0.14696485623003194,
+      "attacker_revenue": 0.1925,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-first-a15__seed-2/stdout.txt",
+      "raw/l-first-a15__seed-2/stderr.txt",
+      "raw/l-first-a15__seed-2/blockList.txt",
+      "raw/l-first-a15__seed-2/static.json"
+    ],
+    "diff_file": "changes/l-first-a15__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-first-a15__seed-3",
+    "configuration": "l-first-a15",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 176471,
+      "CBR_USAGE_RATE": 0.22,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.723,
+    "metrics": {
+      "orphan_rate": 0.13217768147345613,
+      "attacker_revenue": 0.15125,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-first-a15__seed-3/stdout.txt",
+      "raw/l-first-a15__seed-3/stderr.txt",
+      "raw/l-first-a15__seed-3/blockList.txt",
+      "raw/l-first-a15__seed-3/static.json"
+    ],
+    "diff_file": "changes/l-first-a15__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-first-a20__seed-1",
+    "configuration": "l-first-a20",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 250000,
+      "CBR_USAGE_RATE": 0.22,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.841,
+    "metrics": {
+      "orphan_rate": 0.20139581256231306,
+      "attacker_revenue": 0.29625,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-first-a20__seed-1/stdout.txt",
+      "raw/l-first-a20__seed-1/stderr.txt",
+      "raw/l-first-a20__seed-1/blockList.txt",
+      "raw/l-first-a20__seed-1/static.json"
+    ],
+    "diff_file": "changes/l-first-a20__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-first-a20__seed-2",
+    "configuration": "l-first-a20",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 250000,
+      "CBR_USAGE_RATE": 0.22,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.464,
+    "metrics": {
+      "orphan_rate": 0.16037735849056603,
+      "attacker_revenue": 0.22375,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-first-a20__seed-2/stdout.txt",
+      "raw/l-first-a20__seed-2/stderr.txt",
+      "raw/l-first-a20__seed-2/blockList.txt",
+      "raw/l-first-a20__seed-2/static.json"
+    ],
+    "diff_file": "changes/l-first-a20__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-first-a20__seed-3",
+    "configuration": "l-first-a20",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 250000,
+      "CBR_USAGE_RATE": 0.22,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.542,
+    "metrics": {
+      "orphan_rate": 0.1699481865284974,
+      "attacker_revenue": 0.24875,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-first-a20__seed-3/stdout.txt",
+      "raw/l-first-a20__seed-3/stderr.txt",
+      "raw/l-first-a20__seed-3/blockList.txt",
+      "raw/l-first-a20__seed-3/static.json"
+    ],
+    "diff_file": "changes/l-first-a20__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-first-a25__seed-1",
+    "configuration": "l-first-a25",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 333333,
+      "CBR_USAGE_RATE": 0.22,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.777,
+    "metrics": {
+      "orphan_rate": 0.22081712062256809,
+      "attacker_revenue": 0.34875,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-first-a25__seed-1/stdout.txt",
+      "raw/l-first-a25__seed-1/stderr.txt",
+      "raw/l-first-a25__seed-1/blockList.txt",
+      "raw/l-first-a25__seed-1/static.json"
+    ],
+    "diff_file": "changes/l-first-a25__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-first-a25__seed-2",
+    "configuration": "l-first-a25",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 333333,
+      "CBR_USAGE_RATE": 0.22,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.552,
+    "metrics": {
+      "orphan_rate": 0.22233009708737864,
+      "attacker_revenue": 0.3725,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-first-a25__seed-2/stdout.txt",
+      "raw/l-first-a25__seed-2/stderr.txt",
+      "raw/l-first-a25__seed-2/blockList.txt",
+      "raw/l-first-a25__seed-2/static.json"
+    ],
+    "diff_file": "changes/l-first-a25__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-first-a25__seed-3",
+    "configuration": "l-first-a25",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 333333,
+      "CBR_USAGE_RATE": 0.22,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.607,
+    "metrics": {
+      "orphan_rate": 0.18680203045685279,
+      "attacker_revenue": 0.28,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-first-a25__seed-3/stdout.txt",
+      "raw/l-first-a25__seed-3/stderr.txt",
+      "raw/l-first-a25__seed-3/blockList.txt",
+      "raw/l-first-a25__seed-3/static.json"
+    ],
+    "diff_file": "changes/l-first-a25__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-first-a30__seed-1",
+    "configuration": "l-first-a30",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 428571,
+      "CBR_USAGE_RATE": 0.22,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.722,
+    "metrics": {
+      "orphan_rate": 0.24219489120151372,
+      "attacker_revenue": 0.4075,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-first-a30__seed-1/stdout.txt",
+      "raw/l-first-a30__seed-1/stderr.txt",
+      "raw/l-first-a30__seed-1/blockList.txt",
+      "raw/l-first-a30__seed-1/static.json"
+    ],
+    "diff_file": "changes/l-first-a30__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-first-a30__seed-2",
+    "configuration": "l-first-a30",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 428571,
+      "CBR_USAGE_RATE": 0.22,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.736,
+    "metrics": {
+      "orphan_rate": 0.25764596848934196,
+      "attacker_revenue": 0.44625,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-first-a30__seed-2/stdout.txt",
+      "raw/l-first-a30__seed-2/stderr.txt",
+      "raw/l-first-a30__seed-2/blockList.txt",
+      "raw/l-first-a30__seed-2/static.json"
+    ],
+    "diff_file": "changes/l-first-a30__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-first-a30__seed-3",
+    "configuration": "l-first-a30",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 428571,
+      "CBR_USAGE_RATE": 0.22,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.045,
+    "metrics": {
+      "orphan_rate": 0.2177734375,
+      "attacker_revenue": 0.33625,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-first-a30__seed-3/stdout.txt",
+      "raw/l-first-a30__seed-3/stderr.txt",
+      "raw/l-first-a30__seed-3/blockList.txt",
+      "raw/l-first-a30__seed-3/static.json"
+    ],
+    "diff_file": "changes/l-first-a30__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-first-a35__seed-1",
+    "configuration": "l-first-a35",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 538462,
+      "CBR_USAGE_RATE": 0.22,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.903,
+    "metrics": {
+      "orphan_rate": 0.28161434977578476,
+      "attacker_revenue": 0.53125,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-first-a35__seed-1/stdout.txt",
+      "raw/l-first-a35__seed-1/stderr.txt",
+      "raw/l-first-a35__seed-1/blockList.txt",
+      "raw/l-first-a35__seed-1/static.json"
+    ],
+    "diff_file": "changes/l-first-a35__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-first-a35__seed-2",
+    "configuration": "l-first-a35",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 538462,
+      "CBR_USAGE_RATE": 0.22,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.795,
+    "metrics": {
+      "orphan_rate": 0.26916058394160586,
+      "attacker_revenue": 0.4975,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-first-a35__seed-2/stdout.txt",
+      "raw/l-first-a35__seed-2/stderr.txt",
+      "raw/l-first-a35__seed-2/blockList.txt",
+      "raw/l-first-a35__seed-2/static.json"
+    ],
+    "diff_file": "changes/l-first-a35__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-first-a35__seed-3",
+    "configuration": "l-first-a35",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 538462,
+      "CBR_USAGE_RATE": 0.22,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.718,
+    "metrics": {
+      "orphan_rate": 0.26916058394160586,
+      "attacker_revenue": 0.48625,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-first-a35__seed-3/stdout.txt",
+      "raw/l-first-a35__seed-3/stderr.txt",
+      "raw/l-first-a35__seed-3/blockList.txt",
+      "raw/l-first-a35__seed-3/static.json"
+    ],
+    "diff_file": "changes/l-first-a35__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-first-a40__seed-1",
+    "configuration": "l-first-a40",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 666667,
+      "CBR_USAGE_RATE": 0.22,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.873,
+    "metrics": {
+      "orphan_rate": 0.2967515364354697,
+      "attacker_revenue": 0.59375,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-first-a40__seed-1/stdout.txt",
+      "raw/l-first-a40__seed-1/stderr.txt",
+      "raw/l-first-a40__seed-1/blockList.txt",
+      "raw/l-first-a40__seed-1/static.json"
+    ],
+    "diff_file": "changes/l-first-a40__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-first-a40__seed-2",
+    "configuration": "l-first-a40",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 666667,
+      "CBR_USAGE_RATE": 0.22,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.826,
+    "metrics": {
+      "orphan_rate": 0.2770758122743682,
+      "attacker_revenue": 0.545,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-first-a40__seed-2/stdout.txt",
+      "raw/l-first-a40__seed-2/stderr.txt",
+      "raw/l-first-a40__seed-2/blockList.txt",
+      "raw/l-first-a40__seed-2/static.json"
+    ],
+    "diff_file": "changes/l-first-a40__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-first-a40__seed-3",
+    "configuration": "l-first-a40",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 666667,
+      "CBR_USAGE_RATE": 0.22,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 4.009,
+    "metrics": {
+      "orphan_rate": 0.28418230563002683,
+      "attacker_revenue": 0.53875,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-first-a40__seed-3/stdout.txt",
+      "raw/l-first-a40__seed-3/stderr.txt",
+      "raw/l-first-a40__seed-3/blockList.txt",
+      "raw/l-first-a40__seed-3/static.json"
+    ],
+    "diff_file": "changes/l-first-a40__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-ca-a05__seed-1",
+    "configuration": "l-ca-a05",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 52632,
+      "CBR_USAGE_RATE": 0.23,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.535,
+    "metrics": {
+      "orphan_rate": 0.06096131301289566,
+      "attacker_revenue": 0.02875,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-ca-a05__seed-1/stdout.txt",
+      "raw/l-ca-a05__seed-1/stderr.txt",
+      "raw/l-ca-a05__seed-1/blockList.txt",
+      "raw/l-ca-a05__seed-1/static.json"
+    ],
+    "diff_file": "changes/l-ca-a05__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-ca-a05__seed-2",
+    "configuration": "l-ca-a05",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 52632,
+      "CBR_USAGE_RATE": 0.23,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.468,
+    "metrics": {
+      "orphan_rate": 0.06643356643356643,
+      "attacker_revenue": 0.03625,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-ca-a05__seed-2/stdout.txt",
+      "raw/l-ca-a05__seed-2/stderr.txt",
+      "raw/l-ca-a05__seed-2/blockList.txt",
+      "raw/l-ca-a05__seed-2/static.json"
+    ],
+    "diff_file": "changes/l-ca-a05__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-ca-a05__seed-3",
+    "configuration": "l-ca-a05",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 52632,
+      "CBR_USAGE_RATE": 0.23,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.537,
+    "metrics": {
+      "orphan_rate": 0.07291666666666667,
+      "attacker_revenue": 0.03625,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-ca-a05__seed-3/stdout.txt",
+      "raw/l-ca-a05__seed-3/stderr.txt",
+      "raw/l-ca-a05__seed-3/blockList.txt",
+      "raw/l-ca-a05__seed-3/static.json"
+    ],
+    "diff_file": "changes/l-ca-a05__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-ca-a10__seed-1",
+    "configuration": "l-ca-a10",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 111111,
+      "CBR_USAGE_RATE": 0.23,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.589,
+    "metrics": {
+      "orphan_rate": 0.10602678571428571,
+      "attacker_revenue": 0.05875,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-ca-a10__seed-1/stdout.txt",
+      "raw/l-ca-a10__seed-1/stderr.txt",
+      "raw/l-ca-a10__seed-1/blockList.txt",
+      "raw/l-ca-a10__seed-1/static.json"
+    ],
+    "diff_file": "changes/l-ca-a10__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-ca-a10__seed-2",
+    "configuration": "l-ca-a10",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 111111,
+      "CBR_USAGE_RATE": 0.23,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.61,
+    "metrics": {
+      "orphan_rate": 0.10502793296089385,
+      "attacker_revenue": 0.07375,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-ca-a10__seed-2/stdout.txt",
+      "raw/l-ca-a10__seed-2/stderr.txt",
+      "raw/l-ca-a10__seed-2/blockList.txt",
+      "raw/l-ca-a10__seed-2/static.json"
+    ],
+    "diff_file": "changes/l-ca-a10__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-ca-a10__seed-3",
+    "configuration": "l-ca-a10",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 111111,
+      "CBR_USAGE_RATE": 0.23,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.48,
+    "metrics": {
+      "orphan_rate": 0.10101010101010101,
+      "attacker_revenue": 0.05125,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-ca-a10__seed-3/stdout.txt",
+      "raw/l-ca-a10__seed-3/stderr.txt",
+      "raw/l-ca-a10__seed-3/blockList.txt",
+      "raw/l-ca-a10__seed-3/static.json"
+    ],
+    "diff_file": "changes/l-ca-a10__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-ca-a15__seed-1",
+    "configuration": "l-ca-a15",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 176471,
+      "CBR_USAGE_RATE": 0.23,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.573,
+    "metrics": {
+      "orphan_rate": 0.15949632738719832,
+      "attacker_revenue": 0.1075,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-ca-a15__seed-1/stdout.txt",
+      "raw/l-ca-a15__seed-1/stderr.txt",
+      "raw/l-ca-a15__seed-1/blockList.txt",
+      "raw/l-ca-a15__seed-1/static.json"
+    ],
+    "diff_file": "changes/l-ca-a15__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-ca-a15__seed-2",
+    "configuration": "l-ca-a15",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 176471,
+      "CBR_USAGE_RATE": 0.23,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.508,
+    "metrics": {
+      "orphan_rate": 0.13123644251626898,
+      "attacker_revenue": 0.0925,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-ca-a15__seed-2/stdout.txt",
+      "raw/l-ca-a15__seed-2/stderr.txt",
+      "raw/l-ca-a15__seed-2/blockList.txt",
+      "raw/l-ca-a15__seed-2/static.json"
+    ],
+    "diff_file": "changes/l-ca-a15__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-ca-a15__seed-3",
+    "configuration": "l-ca-a15",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 176471,
+      "CBR_USAGE_RATE": 0.23,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.638,
+    "metrics": {
+      "orphan_rate": 0.15058324496288442,
+      "attacker_revenue": 0.10625,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-ca-a15__seed-3/stdout.txt",
+      "raw/l-ca-a15__seed-3/stderr.txt",
+      "raw/l-ca-a15__seed-3/blockList.txt",
+      "raw/l-ca-a15__seed-3/static.json"
+    ],
+    "diff_file": "changes/l-ca-a15__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-ca-a20__seed-1",
+    "configuration": "l-ca-a20",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 250000,
+      "CBR_USAGE_RATE": 0.23,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.963,
+    "metrics": {
+      "orphan_rate": 0.18927125506072875,
+      "attacker_revenue": 0.14125,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-ca-a20__seed-1/stdout.txt",
+      "raw/l-ca-a20__seed-1/stderr.txt",
+      "raw/l-ca-a20__seed-1/blockList.txt",
+      "raw/l-ca-a20__seed-1/static.json"
+    ],
+    "diff_file": "changes/l-ca-a20__seed-1.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-ca-a20__seed-2",
+    "configuration": "l-ca-a20",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 250000,
+      "CBR_USAGE_RATE": 0.23,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.855,
+    "metrics": {
+      "orphan_rate": 0.18014329580348004,
+      "attacker_revenue": 0.16,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-ca-a20__seed-2/stdout.txt",
+      "raw/l-ca-a20__seed-2/stderr.txt",
+      "raw/l-ca-a20__seed-2/blockList.txt",
+      "raw/l-ca-a20__seed-2/static.json"
+    ],
+    "diff_file": "changes/l-ca-a20__seed-2.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-ca-a20__seed-3",
+    "configuration": "l-ca-a20",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 250000,
+      "CBR_USAGE_RATE": 0.23,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "completed",
+    "exit_code": 0,
+    "duration_seconds": 3.947,
+    "metrics": {
+      "orphan_rate": 0.1917255297679112,
+      "attacker_revenue": 0.15375,
+      "honest_t90_ms": 10000.0,
+      "main_chain_blocks": 800.0
+    },
+    "raw_files": [
+      "raw/l-ca-a20__seed-3/stdout.txt",
+      "raw/l-ca-a20__seed-3/stderr.txt",
+      "raw/l-ca-a20__seed-3/blockList.txt",
+      "raw/l-ca-a20__seed-3/static.json"
+    ],
+    "diff_file": "changes/l-ca-a20__seed-3.diff",
+    "error": null
+  },
+  {
+    "run_id": "l-ca-a25__seed-1",
+    "configuration": "l-ca-a25",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 333333,
+      "CBR_USAGE_RATE": 0.23,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "timeout",
+    "exit_code": null,
+    "duration_seconds": 2.435,
+    "metrics": {},
+    "raw_files": [
+      "raw/l-ca-a25__seed-1/stdout.txt",
+      "raw/l-ca-a25__seed-1/stderr.txt",
+      "raw/l-ca-a25__seed-1/static.json"
+    ],
+    "diff_file": "changes/l-ca-a25__seed-1.diff",
+    "error": "exceeded 2s"
+  },
+  {
+    "run_id": "l-ca-a25__seed-2",
+    "configuration": "l-ca-a25",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 333333,
+      "CBR_USAGE_RATE": 0.23,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "l-ca-a25__seed-3",
+    "configuration": "l-ca-a25",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 333333,
+      "CBR_USAGE_RATE": 0.23,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "l-ca-a30__seed-1",
+    "configuration": "l-ca-a30",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 428571,
+      "CBR_USAGE_RATE": 0.23,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "l-ca-a30__seed-2",
+    "configuration": "l-ca-a30",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 428571,
+      "CBR_USAGE_RATE": 0.23,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "l-ca-a30__seed-3",
+    "configuration": "l-ca-a30",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 428571,
+      "CBR_USAGE_RATE": 0.23,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "l-ca-a35__seed-1",
+    "configuration": "l-ca-a35",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 538462,
+      "CBR_USAGE_RATE": 0.23,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "l-ca-a35__seed-2",
+    "configuration": "l-ca-a35",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 538462,
+      "CBR_USAGE_RATE": 0.23,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "l-ca-a35__seed-3",
+    "configuration": "l-ca-a35",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 538462,
+      "CBR_USAGE_RATE": 0.23,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "l-ca-a40__seed-1",
+    "configuration": "l-ca-a40",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 666667,
+      "CBR_USAGE_RATE": 0.23,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "l-ca-a40__seed-2",
+    "configuration": "l-ca-a40",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 666667,
+      "CBR_USAGE_RATE": 0.23,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "l-ca-a40__seed-3",
+    "configuration": "l-ca-a40",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 666667,
+      "CBR_USAGE_RATE": 0.23,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-small-a05__seed-1",
+    "configuration": "t1-small-a05",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 52632,
+      "CBR_USAGE_RATE": 0.31,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-small-a05__seed-2",
+    "configuration": "t1-small-a05",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 52632,
+      "CBR_USAGE_RATE": 0.31,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-small-a05__seed-3",
+    "configuration": "t1-small-a05",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 52632,
+      "CBR_USAGE_RATE": 0.31,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-small-a10__seed-1",
+    "configuration": "t1-small-a10",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 111111,
+      "CBR_USAGE_RATE": 0.31,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-small-a10__seed-2",
+    "configuration": "t1-small-a10",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 111111,
+      "CBR_USAGE_RATE": 0.31,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-small-a10__seed-3",
+    "configuration": "t1-small-a10",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 111111,
+      "CBR_USAGE_RATE": 0.31,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-small-a15__seed-1",
+    "configuration": "t1-small-a15",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 176471,
+      "CBR_USAGE_RATE": 0.31,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-small-a15__seed-2",
+    "configuration": "t1-small-a15",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 176471,
+      "CBR_USAGE_RATE": 0.31,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-small-a15__seed-3",
+    "configuration": "t1-small-a15",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 176471,
+      "CBR_USAGE_RATE": 0.31,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-small-a20__seed-1",
+    "configuration": "t1-small-a20",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 250000,
+      "CBR_USAGE_RATE": 0.31,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-small-a20__seed-2",
+    "configuration": "t1-small-a20",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 250000,
+      "CBR_USAGE_RATE": 0.31,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-small-a20__seed-3",
+    "configuration": "t1-small-a20",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 250000,
+      "CBR_USAGE_RATE": 0.31,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-small-a25__seed-1",
+    "configuration": "t1-small-a25",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 333333,
+      "CBR_USAGE_RATE": 0.31,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-small-a25__seed-2",
+    "configuration": "t1-small-a25",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 333333,
+      "CBR_USAGE_RATE": 0.31,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-small-a25__seed-3",
+    "configuration": "t1-small-a25",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 333333,
+      "CBR_USAGE_RATE": 0.31,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-small-a30__seed-1",
+    "configuration": "t1-small-a30",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 428571,
+      "CBR_USAGE_RATE": 0.31,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-small-a30__seed-2",
+    "configuration": "t1-small-a30",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 428571,
+      "CBR_USAGE_RATE": 0.31,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-small-a30__seed-3",
+    "configuration": "t1-small-a30",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 428571,
+      "CBR_USAGE_RATE": 0.31,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-small-a35__seed-1",
+    "configuration": "t1-small-a35",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 538462,
+      "CBR_USAGE_RATE": 0.31,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-small-a35__seed-2",
+    "configuration": "t1-small-a35",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 538462,
+      "CBR_USAGE_RATE": 0.31,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-small-a35__seed-3",
+    "configuration": "t1-small-a35",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 538462,
+      "CBR_USAGE_RATE": 0.31,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-small-a40__seed-1",
+    "configuration": "t1-small-a40",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 666667,
+      "CBR_USAGE_RATE": 0.31,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-small-a40__seed-2",
+    "configuration": "t1-small-a40",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 666667,
+      "CBR_USAGE_RATE": 0.31,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-small-a40__seed-3",
+    "configuration": "t1-small-a40",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 666667,
+      "CBR_USAGE_RATE": 0.31,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-first-a05__seed-1",
+    "configuration": "t1-first-a05",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 52632,
+      "CBR_USAGE_RATE": 0.32,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-first-a05__seed-2",
+    "configuration": "t1-first-a05",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 52632,
+      "CBR_USAGE_RATE": 0.32,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-first-a05__seed-3",
+    "configuration": "t1-first-a05",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 52632,
+      "CBR_USAGE_RATE": 0.32,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-first-a10__seed-1",
+    "configuration": "t1-first-a10",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 111111,
+      "CBR_USAGE_RATE": 0.32,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-first-a10__seed-2",
+    "configuration": "t1-first-a10",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 111111,
+      "CBR_USAGE_RATE": 0.32,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-first-a10__seed-3",
+    "configuration": "t1-first-a10",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 111111,
+      "CBR_USAGE_RATE": 0.32,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-first-a15__seed-1",
+    "configuration": "t1-first-a15",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 176471,
+      "CBR_USAGE_RATE": 0.32,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-first-a15__seed-2",
+    "configuration": "t1-first-a15",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 176471,
+      "CBR_USAGE_RATE": 0.32,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-first-a15__seed-3",
+    "configuration": "t1-first-a15",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 176471,
+      "CBR_USAGE_RATE": 0.32,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-first-a20__seed-1",
+    "configuration": "t1-first-a20",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 250000,
+      "CBR_USAGE_RATE": 0.32,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-first-a20__seed-2",
+    "configuration": "t1-first-a20",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 250000,
+      "CBR_USAGE_RATE": 0.32,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-first-a20__seed-3",
+    "configuration": "t1-first-a20",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 250000,
+      "CBR_USAGE_RATE": 0.32,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-first-a25__seed-1",
+    "configuration": "t1-first-a25",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 333333,
+      "CBR_USAGE_RATE": 0.32,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-first-a25__seed-2",
+    "configuration": "t1-first-a25",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 333333,
+      "CBR_USAGE_RATE": 0.32,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-first-a25__seed-3",
+    "configuration": "t1-first-a25",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 333333,
+      "CBR_USAGE_RATE": 0.32,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-first-a30__seed-1",
+    "configuration": "t1-first-a30",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 428571,
+      "CBR_USAGE_RATE": 0.32,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-first-a30__seed-2",
+    "configuration": "t1-first-a30",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 428571,
+      "CBR_USAGE_RATE": 0.32,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-first-a30__seed-3",
+    "configuration": "t1-first-a30",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 428571,
+      "CBR_USAGE_RATE": 0.32,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-first-a35__seed-1",
+    "configuration": "t1-first-a35",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 538462,
+      "CBR_USAGE_RATE": 0.32,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-first-a35__seed-2",
+    "configuration": "t1-first-a35",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 538462,
+      "CBR_USAGE_RATE": 0.32,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-first-a35__seed-3",
+    "configuration": "t1-first-a35",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 538462,
+      "CBR_USAGE_RATE": 0.32,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-first-a40__seed-1",
+    "configuration": "t1-first-a40",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 666667,
+      "CBR_USAGE_RATE": 0.32,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-first-a40__seed-2",
+    "configuration": "t1-first-a40",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 666667,
+      "CBR_USAGE_RATE": 0.32,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-first-a40__seed-3",
+    "configuration": "t1-first-a40",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 666667,
+      "CBR_USAGE_RATE": 0.32,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-ca-a05__seed-1",
+    "configuration": "t1-ca-a05",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 52632,
+      "CBR_USAGE_RATE": 0.33,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-ca-a05__seed-2",
+    "configuration": "t1-ca-a05",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 52632,
+      "CBR_USAGE_RATE": 0.33,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-ca-a05__seed-3",
+    "configuration": "t1-ca-a05",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 52632,
+      "CBR_USAGE_RATE": 0.33,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-ca-a10__seed-1",
+    "configuration": "t1-ca-a10",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 111111,
+      "CBR_USAGE_RATE": 0.33,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-ca-a10__seed-2",
+    "configuration": "t1-ca-a10",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 111111,
+      "CBR_USAGE_RATE": 0.33,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-ca-a10__seed-3",
+    "configuration": "t1-ca-a10",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 111111,
+      "CBR_USAGE_RATE": 0.33,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-ca-a15__seed-1",
+    "configuration": "t1-ca-a15",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 176471,
+      "CBR_USAGE_RATE": 0.33,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-ca-a15__seed-2",
+    "configuration": "t1-ca-a15",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 176471,
+      "CBR_USAGE_RATE": 0.33,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-ca-a15__seed-3",
+    "configuration": "t1-ca-a15",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 176471,
+      "CBR_USAGE_RATE": 0.33,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-ca-a20__seed-1",
+    "configuration": "t1-ca-a20",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 250000,
+      "CBR_USAGE_RATE": 0.33,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-ca-a20__seed-2",
+    "configuration": "t1-ca-a20",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 250000,
+      "CBR_USAGE_RATE": 0.33,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-ca-a20__seed-3",
+    "configuration": "t1-ca-a20",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 250000,
+      "CBR_USAGE_RATE": 0.33,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-ca-a25__seed-1",
+    "configuration": "t1-ca-a25",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 333333,
+      "CBR_USAGE_RATE": 0.33,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-ca-a25__seed-2",
+    "configuration": "t1-ca-a25",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 333333,
+      "CBR_USAGE_RATE": 0.33,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-ca-a25__seed-3",
+    "configuration": "t1-ca-a25",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 333333,
+      "CBR_USAGE_RATE": 0.33,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-ca-a30__seed-1",
+    "configuration": "t1-ca-a30",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 428571,
+      "CBR_USAGE_RATE": 0.33,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-ca-a30__seed-2",
+    "configuration": "t1-ca-a30",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 428571,
+      "CBR_USAGE_RATE": 0.33,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-ca-a30__seed-3",
+    "configuration": "t1-ca-a30",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 428571,
+      "CBR_USAGE_RATE": 0.33,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-ca-a35__seed-1",
+    "configuration": "t1-ca-a35",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 538462,
+      "CBR_USAGE_RATE": 0.33,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-ca-a35__seed-2",
+    "configuration": "t1-ca-a35",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 538462,
+      "CBR_USAGE_RATE": 0.33,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-ca-a35__seed-3",
+    "configuration": "t1-ca-a35",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 538462,
+      "CBR_USAGE_RATE": 0.33,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-ca-a40__seed-1",
+    "configuration": "t1-ca-a40",
+    "seed": 1,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 666667,
+      "CBR_USAGE_RATE": 0.33,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-ca-a40__seed-2",
+    "configuration": "t1-ca-a40",
+    "seed": 2,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 666667,
+      "CBR_USAGE_RATE": 0.33,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  },
+  {
+    "run_id": "t1-ca-a40__seed-3",
+    "configuration": "t1-ca-a40",
+    "seed": 3,
+    "params": {
+      "NUM_OF_NODES": 101,
+      "END_BLOCK_HEIGHT": 800,
+      "INTERVAL": 600000,
+      "BLOCK_SIZE": 535000,
+      "AVERAGE_MINING_POWER": 10000,
+      "STDEV_OF_MINING_POWER": 666667,
+      "CBR_USAGE_RATE": 0.33,
+      "CHURN_NODE_RATE": 0
+    },
+    "status": "missing",
+    "exit_code": null,
+    "duration_seconds": null,
+    "metrics": {},
+    "raw_files": [],
+    "diff_file": null,
+    "error": null
+  }
+]

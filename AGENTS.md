@@ -41,18 +41,22 @@ as defined there, and add a term there before using a new one.
 3. **Require approval before execution.** The agent may read files and search
    sources while drafting a plan. Before modifying experiment files or starting
    a simulation, the harness records approval for the specific plan version. A
-   change to the simulator, parameters, metrics, permitted edits, validation
-   check, or execution image requires a new plan version and fresh approval.
+   change to the simulator, parameters, metrics, permitted edits, or validation
+   check requires a new plan version and fresh approval. The execution image is
+   not part of the approval; the manifest records the one each task used.
+   Only `abc-harness tune` approves without the researcher, and its records
+   and reports say so ([tuning](docs/test/tuning.md)).
 4. **Enforce limits in code.** Write only inside the task workspace. There,
    change simulator source only in the files the approved plan permits, and
    put builds and tests in `scratch/`. The harness itself may save a paper the
    agent read to the local library through `save_paper`; the agent never
    writes there.
-   Enforce two limits per task, with the values in
+   Enforce three limits per task, with the values in
    [Limits](docs/project-spec.md#limits): active runtime, excluding time
    spent waiting for the researcher or parsing PDFs (the PDF parser has its
-   own timeout), and LLM calls. At either limit, stop active work, remove the
-   task's containers, and preserve partial results.
+   own timeout); LLM calls; and, on the Modal runner, estimated cloud spend.
+   At any limit, stop active work, remove the task's containers or sandboxes,
+   and preserve partial results.
 5. **Keep credentials private.** Every API key lives in `.env` (gitignored;
    `.env.example` lists the names). Pass each key only to the client that needs
    it, never through `os.environ`. Keep keys out of containers, traces,
@@ -81,12 +85,12 @@ fails on:
 | a failing test that needs neither Docker nor an API key | `pytest` |
 | this file over 100 lines, a broken relative link or heading anchor, an unindexed doc, a gotcha without `Retire when:`, an import from a higher layer, a module missing from the module map | `tests/test_rulebook.py` |
 
-Tests marked `docker` or `live` are skipped by `make check`. Run them with
-`make test-docker` and `make test-live` when a change touches the runner or the
-model client.
+Tests marked `docker`, `modal`, or `live` are skipped by `make check`. Run them
+with `make test-docker`, `make test-modal`, and `make test-live` when a change
+touches the runner or the model client.
 
 ## Commands
 
-`make check` (lint + offline tests) · `make test` · `make test-docker` · `make test-live` · `make eval-judge` · `make lint` · `make fmt`
-`make image` (build every image) · `make example` / `make example-blocksim` (review and run an example plan)
-`uv run abc-harness ask "<question>"` (agent drafts a plan) · `uv run abc-harness chat` (conversation, one task per request) · `uv run abc-harness trace summary runs/<task_id>` · `uv run abc-harness export runs/<task_id>` · `uv run abc-harness clean` (list removable sandbox files; `--yes` removes) · `uv run abc-harness judge runs/<task_id>`
+`make check` (lint + offline tests) · `make test` · `make test-docker` · `make test-modal` · `make test-live` · `make eval-judge` · `make lint` · `make fmt`
+`make image` (build every image) · `uv run abc-harness image versions` (refresh docs/image-versions.md) · `make example` / `make example-blocksim` (review and run an example plan)
+`uv run abc-harness ask "<question>"` (agent drafts a plan; `--skill <name>` pins a skill) · `uv run abc-harness chat` (conversation, one task per request) · `uv run abc-harness trace summary runs/<task_id>` · `uv run abc-harness export runs/<task_id>` · `uv run abc-harness tune --note "<change>"` (unattended tuning run) · `uv run abc-harness results` (rebuild `results/`) · `uv run abc-harness clean` (list removable sandbox files; `--yes` removes) · `uv run abc-harness judge runs/<task_id>`

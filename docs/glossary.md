@@ -14,6 +14,14 @@ _Avoid_: job, session, run (a run is a simulation run)
 One immutable revision of a plan, identified by its content hash. An approval applies to exactly one plan version.
 _Avoid_: plan draft, plan revision number
 
+**Skill**:
+The researcher's own instruction file, `skills/<name>/SKILL.md`, with a description saying when it applies. The agent reads it with `read_skill` when a request matches, or gets it whole when the researcher pins it. It guides the agent and never overrides the harness's rules.
+_Avoid_: plugin, prompt template, rule (rules.md is the harness's own)
+
+**Tuning run**:
+One unattended pass over the fixed tuning tasks (`abc-harness tune`) to measure the harness before and after a change: the tuning script approves each first plan, a judge scores each answer, and the trace gives the efficiency numbers. Recorded in [tuning](test/tuning.md).
+_Avoid_: benchmark (a comparison of models, which this is not), eval
+
 **Simulation run**:
 One simulator invocation for one configuration and one seed. A task usually contains many simulation runs.
 _Avoid_: experiment, trial, job
@@ -75,6 +83,10 @@ _Avoid_: plotting container, matplotlib sandbox
 **Judgment**:
 A model's score of whether a finished task's final answer is supported by its results, made only when the researcher asks (`abc-harness judge`, `/judge`) and recorded in `judge.jsonl`. It is advice labelled as model-assessed, never evidence, and never changes the task.
 _Avoid_: evaluation, grade, review (a review is the researcher's decision on a plan)
+
+**Results folder**:
+`results/` beside `runs/`: a copy of each executed task's answer, report, results, and figures in a folder named by date and plan title, with an index. For reading and sharing; it is not evidence, and a measurement's source is always the task's artifact directory.
+_Avoid_: output folder, artifacts (the artifact directory is `runs/<task_id>/`)
 
 **Grounded number**:
 A number in the agent's final answer that some number the task saw or produced rounds to: a tool result, the researcher's message, the plan, `results.json`, or a report table, never the agent's own words. `trace check` warns about each number that is not grounded; such a number is not a failure, since the agent may have derived it.

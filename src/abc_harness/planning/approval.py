@@ -2,7 +2,8 @@
 
 The harness, not the model, writes every decision to `approvals.jsonl` in the
 artifact directory. Code that modifies experiment files or starts a simulator
-calls `require_approval` first.
+calls `require_approval` first. Each record names who decided: the researcher,
+or in a tuning run the tuning script, which approves every first plan by itself.
 """
 
 from __future__ import annotations
@@ -26,12 +27,15 @@ class Decision:
     decision: str
     comment: str = ""
     decided_at: str = ""
+    decided_by: str = "researcher"
 
 
-def record_decision(artifact_dir: Path, plan_version: str, decision: str, comment: str = "") -> Decision:
+def record_decision(
+    artifact_dir: Path, plan_version: str, decision: str, comment: str = "", decided_by: str = "researcher"
+) -> Decision:
     if decision not in DECISIONS:
         raise ValueError(f"unknown decision: {decision}")
-    record = Decision(plan_version, decision, comment, datetime.now(UTC).isoformat(timespec="seconds"))
+    record = Decision(plan_version, decision, comment, datetime.now(UTC).isoformat(timespec="seconds"), decided_by)
     with (artifact_dir / APPROVALS_FILE).open("a", encoding="utf-8") as f:
         f.write(json.dumps(asdict(record), ensure_ascii=False) + "\n")
     return record

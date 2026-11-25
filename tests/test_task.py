@@ -15,7 +15,7 @@ from abc_harness.execution.task import run_task
 from abc_harness.execution.trace import read_trace
 from abc_harness.interfaces import cli
 from abc_harness.planning.approval import NotApproved, read_decisions, require_approval
-from abc_harness.planning.plan import Plan, load_plan
+from abc_harness.planning.plan import load_plan
 from abc_harness.simulators.simblock import SimBlock
 
 
@@ -55,16 +55,11 @@ def test_approving_runs_every_planned_run_and_writes_artifacts(write_plan, tmp_p
     assert read_trace(d / "trace.jsonl")[-1]["event"] == "task_finished"
 
 
-def pinned(plan, runner):
-    image_id = runner.image_info(SimBlock.image_tag)["image_id"]
-    return Plan({**plan.data, "execution_image": image_id})
-
-
 def test_approval_covers_only_the_approved_version(write_plan, tmp_path):
     runner = FakeRunner()
     result = run_task(write_plan(interval=30000, name="v1.toml"), runner, approve, runs_root=tmp_path / "runs")
-    v1 = pinned(load_plan(write_plan(interval=30000, name="v1.toml")), runner).version
-    v2 = pinned(load_plan(write_plan(interval=60000, name="v2.toml")), runner).version
+    v1 = load_plan(write_plan(interval=30000, name="v1.toml")).version
+    v2 = load_plan(write_plan(interval=60000, name="v2.toml")).version
     require_approval(result.artifact_dir, v1)
     with pytest.raises(NotApproved):
         require_approval(result.artifact_dir, v2)
@@ -166,26 +161,47 @@ def test_cli_rejection_starts_no_container(write_plan, tmp_path, monkeypatch, ca
     assert "Artifacts: " in out
 
 
-def test_plan_pins_the_image_id_and_runs_only_that_image(write_plan, tmp_path):
+def test_the_task_keeps_the_versions_file_of_each_image_it_ran(write_plan, tmp_path):
+    runner = FakeRunner()
+    result = run_task(write_plan(), runner, approve, runs_root=tmp_path / "runs")
+    images = json.loads((result.artifact_dir / "manifest.json").read_text())["images"]
+    assert images == {"simblock": {"image_id": runner.image_info(SimBlock.image_tag)["image_id"],
+                                   "versions": "images/simblock.txt"}}  # fmt: skip
+    assert "## python" in (result.artifact_dir / "images" / "simblock.txt").read_text()
+
+
+def test_an_image_without_a_versions_file_is_noted_not_fatal(write_plan, tmp_path):
+    class OldImages(FakeRunner):
+        def export(self, image, image_path, dest):
+            if image_path.endswith("versions.txt"):
+                raise RunnerError("no such file")
+            super().export(image, image_path, dest)
+
+    result = run_task(write_plan(), OldImages(), approve, runs_root=tmp_path / "runs")
+    assert result.status == "completed"
+    assert json.loads((result.artifact_dir / "manifest.json").read_text())["images"]["simblock"]["versions"] is None
+
+
+def test_a_plan_pins_no_image_and_the_manifest_records_the_one_used(write_plan, tmp_path):
     runner = FakeRunner()
     shown = []
     result = run_task(write_plan(), runner, lambda p: (shown.append(p.render()), ("approve", ""))[1],
                       runs_root=tmp_path / "runs")  # fmt: skip
     image_id = runner.image_info(SimBlock.image_tag)["image_id"]
     assert result.status == "completed"
-    assert f"Execution image: {image_id}" in shown[0]
-    assert json.loads((result.artifact_dir / "plan.json").read_text())["execution_image"] == image_id
+    assert "Execution image" not in shown[0]
+    assert "execution_image" not in json.loads((result.artifact_dir / "plan.json").read_text())
     assert set(runner.images) == {image_id}
     assert json.loads((result.artifact_dir / "manifest.json").read_text())["image_id"] == image_id
 
 
-def test_rebuilding_the_image_changes_the_plan_version(write_plan, tmp_path):
+def test_rebuilding_the_image_keeps_the_plan_version(write_plan, tmp_path):
     runner = FakeRunner()
     first = run_task(write_plan(), runner, approve, runs_root=tmp_path / "runs")
     runner.rebuild(SimBlock.image_tag)
     second = run_task(write_plan(), runner, approve, runs_root=tmp_path / "runs")
     v1, v2 = (read_decisions(r.artifact_dir)[0].plan_version for r in (first, second))
-    assert v1 != v2
+    assert v1 == v2
 
 
 def test_a_rebuild_after_approval_does_not_change_what_runs(write_plan, tmp_path):
@@ -201,27 +217,23 @@ def test_a_rebuild_after_approval_does_not_change_what_runs(write_plan, tmp_path
     assert set(runner.images) == {approved_id}
 
 
-def test_a_removed_approved_image_is_refused(write_plan, tmp_path):
-    runner = FakeRunner()
-
-    def approve_then_remove(plan):
-        runner.rebuild(SimBlock.image_tag, remove_old=True)
-        return "approve", ""
-
-    result = run_task(write_plan(), runner, approve_then_remove, runs_root=tmp_path / "runs")
-    assert result.status == "failed"
-    assert "no longer available" in result.stop_reason
-    assert runner.runs == [] and runner.exports == []
-
-
-def test_rerunning_a_saved_plan_reuses_its_version_and_image(write_plan, tmp_path):
+def test_rerunning_a_saved_plan_keeps_its_version_and_uses_the_current_image(write_plan, tmp_path):
     runner = FakeRunner()
     first = run_task(write_plan(), runner, approve, runs_root=tmp_path / "runs")
-    approved_id = runner.image_info(SimBlock.image_tag)["image_id"]
     runner.rebuild(SimBlock.image_tag)
+    current_id = runner.image_info(SimBlock.image_tag)["image_id"]
     again = run_task(first.artifact_dir / "plan.json", runner, approve, runs_root=tmp_path / "runs")
     assert read_decisions(again.artifact_dir)[0].plan_version == read_decisions(first.artifact_dir)[0].plan_version
-    assert runner.images[-1] == approved_id
+    assert runner.images[-1] == current_id
+
+
+def test_an_old_plan_that_pins_an_image_still_loads_and_runs_the_current_one(write_plan, tmp_path):
+    runner = FakeRunner()
+    old = tmp_path / "old-plan.json"
+    old.write_text(json.dumps({**load_plan(write_plan()).data, "execution_image": "sha256:" + "a" * 64}))
+    result = run_task(old, runner, approve, runs_root=tmp_path / "runs")
+    assert result.status == "completed"
+    assert set(runner.images) == {runner.image_info(SimBlock.image_tag)["image_id"]}
 
 
 def test_an_executed_task_is_checked_when_it_ends(write_plan, tmp_path):
@@ -254,3 +266,15 @@ def test_the_summary_shows_what_a_failed_check_found(write_plan, tmp_path):
     summary = task_summary(result.artifact_dir)
     assert "Evidence check: FAIL; details in trace_check.json" in summary
     assert "  FAIL: raw/base__seed-1/t90_ms: raw value 440.0 differs from results.json (441.0)" in summary
+
+
+def test_image_versions_writes_each_image_and_keeps_the_intro(tmp_path):
+    from abc_harness.interfaces.cli import write_image_versions
+
+    out = tmp_path / "image-versions.md"
+    out.write_text("# Image versions\n\nIntro for researchers.\n\nNot generated yet.\n")
+    assert write_image_versions(out, FakeRunner()) == 0
+    text = out.read_text()
+    assert text.startswith("# Image versions\n\nIntro for researchers.\n\nGenerated by `abc-harness image versions`")
+    assert "Not generated yet." not in text and "## simblock" in text and "## plot" in text and "fake==1.0" in text
+    assert write_image_versions(out, FakeRunner()) == 0 and out.read_text().count("Intro for researchers.") == 1

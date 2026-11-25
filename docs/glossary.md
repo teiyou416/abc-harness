@@ -26,7 +26,7 @@ _Avoid_: benchmark (a comparison of models, which this is not), eval
 The agent's `analysis/metrics.py`, which computes the plan's metrics from one run's raw output. Every metric value records the script's SHA-256.
 _Avoid_: analysis code, metric parser
 
-**Simulator entrypoint** (planned, M7):
+**Simulator entrypoint**:
 `/opt/abc-harness/run` in a simulator image: it applies `params.json` to the source, runs the simulator, and leaves the outputs to keep in `out/`.
 _Avoid_: wrapper, launcher
 

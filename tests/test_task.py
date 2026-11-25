@@ -17,7 +17,7 @@ from abc_harness.execution.trace import read_trace
 from abc_harness.interfaces import cli
 from abc_harness.planning.approval import NotApproved, read_decisions, require_approval
 from abc_harness.planning.plan import load_plan
-from abc_harness.simulators.simblock import SimBlock
+from abc_harness.simulators import SIMULATORS
 
 
 def approve(plan):
@@ -155,7 +155,7 @@ def test_cli_rejection_starts_no_container(write_plan, tmp_path, monkeypatch, ca
     monkeypatch.setattr(subprocess, "run", inspect_only)
     answers = iter(["reject", ""])
     monkeypatch.setattr("builtins.input", lambda _prompt: next(answers))
-    code = cli.main(["run", str(write_plan()), "--runs-dir", str(tmp_path / "runs")])
+    code = cli.main(["run", str(write_plan()), "--runs-dir", str(tmp_path / "runs"), "--runner", "docker"])
     out = capsys.readouterr().out
     assert code == 0
     assert "No simulation was run." in out
@@ -166,7 +166,7 @@ def test_the_task_keeps_the_versions_file_of_each_image_it_ran(write_plan, tmp_p
     runner = FakeRunner()
     result = run_task(write_plan(), runner, approve, runs_root=tmp_path / "runs")
     images = json.loads((result.artifact_dir / "manifest.json").read_text())["images"]
-    assert images == {"simblock": {"image_id": runner.image_info(SimBlock.image_tag)["image_id"],
+    assert images == {"simblock": {"image_id": runner.image_info(SIMULATORS["simblock"].image_tag)["image_id"],
                                    "versions": "images/simblock.txt"},
                       "plot": {"image_id": runner.image_info(PLOT_IMAGE)["image_id"],
                                "versions": "images/plot.txt"}}  # the metric script ran in the plot image  # fmt: skip
@@ -190,7 +190,7 @@ def test_a_plan_pins_no_image_and_the_manifest_records_the_one_used(write_plan, 
     shown = []
     result = run_task(write_plan(), runner, lambda p: (shown.append(p.render()), ("approve", ""))[1],
                       runs_root=tmp_path / "runs")  # fmt: skip
-    image_id = runner.image_info(SimBlock.image_tag)["image_id"]
+    image_id = runner.image_info(SIMULATORS["simblock"].image_tag)["image_id"]
     assert result.status == "completed"
     assert "Execution image" not in shown[0]
     assert "execution_image" not in json.loads((result.artifact_dir / "plan.json").read_text())
@@ -201,7 +201,7 @@ def test_a_plan_pins_no_image_and_the_manifest_records_the_one_used(write_plan, 
 def test_rebuilding_the_image_keeps_the_plan_version(write_plan, tmp_path):
     runner = FakeRunner()
     first = run_task(write_plan(), runner, approve, runs_root=tmp_path / "runs")
-    runner.rebuild(SimBlock.image_tag)
+    runner.rebuild(SIMULATORS["simblock"].image_tag)
     second = run_task(write_plan(), runner, approve, runs_root=tmp_path / "runs")
     v1, v2 = (read_decisions(r.artifact_dir)[0].plan_version for r in (first, second))
     assert v1 == v2
@@ -209,10 +209,10 @@ def test_rebuilding_the_image_keeps_the_plan_version(write_plan, tmp_path):
 
 def test_a_rebuild_after_approval_does_not_change_what_runs(write_plan, tmp_path):
     runner = FakeRunner()
-    approved_id = runner.image_info(SimBlock.image_tag)["image_id"]
+    approved_id = runner.image_info(SIMULATORS["simblock"].image_tag)["image_id"]
 
     def approve_then_rebuild(plan):
-        runner.rebuild(SimBlock.image_tag)
+        runner.rebuild(SIMULATORS["simblock"].image_tag)
         return "approve", ""
 
     result = run_task(write_plan(), runner, approve_then_rebuild, runs_root=tmp_path / "runs")
@@ -223,8 +223,8 @@ def test_a_rebuild_after_approval_does_not_change_what_runs(write_plan, tmp_path
 def test_rerunning_a_saved_plan_keeps_its_version_and_uses_the_current_image(write_plan, tmp_path):
     runner = FakeRunner()
     first = run_task(write_plan(), runner, approve, runs_root=tmp_path / "runs")
-    runner.rebuild(SimBlock.image_tag)
-    current_id = runner.image_info(SimBlock.image_tag)["image_id"]
+    runner.rebuild(SIMULATORS["simblock"].image_tag)
+    current_id = runner.image_info(SIMULATORS["simblock"].image_tag)["image_id"]
     again = run_task(first.artifact_dir / "plan.json", runner, approve, runs_root=tmp_path / "runs")
     assert read_decisions(again.artifact_dir)[0].plan_version == read_decisions(first.artifact_dir)[0].plan_version
     assert runner.images[-1] == current_id
@@ -236,7 +236,7 @@ def test_an_old_plan_that_pins_an_image_still_loads_and_runs_the_current_one(wri
     old.write_text(json.dumps({**load_plan(write_plan()).data, "execution_image": "sha256:" + "a" * 64}))
     result = run_task(old, runner, approve, runs_root=tmp_path / "runs")
     assert result.status == "completed"
-    assert set(runner.images) == {runner.image_info(SimBlock.image_tag)["image_id"]}
+    assert set(runner.images) == {runner.image_info(SIMULATORS["simblock"].image_tag)["image_id"]}
 
 
 def test_an_executed_task_is_checked_when_it_ends(write_plan, tmp_path):

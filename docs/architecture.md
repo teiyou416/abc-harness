@@ -30,7 +30,7 @@ flowchart TB
     end
 
     subgraph SIM["simulators/"]
-        ADAPTER["simblock.py, blocksim.py + capability cards<br/>parameter patch, seed, metrics"]
+        ADAPTER["simblock.toml, blocksim.toml + capability cards<br/>image, source path, card"]
     end
 
     subgraph DOCKER["Execution images, no network, no host env"]
@@ -78,7 +78,7 @@ flowchart TB
     LOOP -->|trace, history| FILES
 ```
 
-The [module map](#module-map) says what every file does. Each simulator adapter ships a capability card next to it,
+The [module map](#module-map) says what every file does. Each simulator's TOML file names its capability card,
 for example `simulators/simblock_card.md` and `simulators/blocksim_card.md`.
 The agent reads every card before choosing a simulator and cites entries of
 both in the plan's rationale.
@@ -149,10 +149,7 @@ checks that every module appears in this table.
 | Literature | `literature/figures.py` | The `Figure` record, and an image's format, size, and token cost read from its header. |
 | Literature | `literature/papers.py` | The `Paper` record, paper IDs, and the text normalisation used to match quotes. |
 | Literature | `literature/http.py` | HTTP requests with per-host pauses and retries that fit the task's remaining time. |
-| Simulators | `simulators/__init__.py` | The registry of supported simulators. |
-| Simulators | `simulators/base.py` | The interface every simulator adapter implements. |
-| Simulators | `simulators/simblock.py` | SimBlock adapter and `simblock_card.md`. |
-| Simulators | `simulators/blocksim.py` | BlockSim adapter (Bitcoin model) and `blocksim_card.md`. |
+| Simulators | `simulators/__init__.py` | Simulators as data: loads each `simulators/<name>.toml` (image tag, Docker context, source and revision paths in the image, capability card). A run calls the image's entrypoint `/opt/abc-harness/run` (`docker/<name>/abc_run.py`), which applies `params.json`, runs the simulator, and leaves the outputs in `out/`. |
 
 One `ask` passes through the layers in this order:
 
@@ -160,7 +157,7 @@ One `ask` passes through the layers in this order:
 interfaces/cli.py -> agent/loop.py <-> agent/model.py
             -> tools/propose_plan.py -> planning/plan.py -> execution/task.py (pin image)
                -> interfaces/cli.py (researcher decides) -> planning/approval.py
-            -> tools/run_plan.py -> execution/task.py -> simulators/<name>.py -> execution/runner.py
+            -> tools/run_plan.py -> execution/task.py -> execution/runner.py (the image's /opt/abc-harness/run)
           -> execution/task.py (close) -> execution/report.py, execution/trace.py
 ```
 
@@ -242,9 +239,9 @@ example scripts for the metrics that exist today (`t90_ms`, `orphan_rate`,
 `execution/recompute.py`, `scripts/recompute_metric.py`, the custom-metric
 rules, and `ABC_METRIC` parsing.
 
-**2. Parameters go through an entrypoint in the image.** Today each adapter
-validates a closed set of parameters and writes them into the simulator's
-source with simulator-specific code. Instead, every simulator image carries
+**2. Parameters go through an entrypoint in the image (built 2026-11-25).**
+Each adapter validated a closed set of parameters and wrote them into the
+simulator's source with simulator-specific code. Now every simulator image carries
 `/opt/abc-harness/run`, which reads `params.json` (the configuration's
 parameters and seed), writes them into its copy of the source, saves the
 change as `params.diff`, builds, runs, and copies the outputs worth keeping to
@@ -385,18 +382,18 @@ applies them.
 
 - Each simulator has its own image, built from `docker/<simulator>/Dockerfile`
   with `abc-harness image build`. The SimBlock image is a digest-pinned
-  `eclipse-temurin:21-jdk` plus the SimBlock source at a pinned commit, checked
+  `eclipse-temurin:21-jdk` plus Python 3 for the entrypoint and the SimBlock source at a pinned commit, checked
   by SHA-256. A task resolves the simulator's image tag to an ID the first time
   it needs it and uses that ID to the end; the manifest records the ID and the
   simulator commit. Plans do not pin an image, so rebuilding one changes no
   plan version.
 - SimBlock reads its parameters from Java constants and hard-codes its random
-  seed, so every simulation run gets its own source copy with the planned
-  constants and seed written in, and compiles it with `javac` in its container.
-  The upstream Gradle wrapper is not used.
+  seed, so every simulation run gets its own source copy, and the image's
+  entrypoint writes the planned constants and seed into it and compiles it
+  with `javac` in its container. The upstream Gradle wrapper is not used.
 - The BlockSim image is a digest-pinned `python:3.11-slim` with pandas 1.5.3
   (BlockSim calls `ExcelWriter.save()`, which pandas 2 removed) and the
-  BlockSim source at a pinned commit. The adapter selects the Bitcoin model,
+  BlockSim source at a pinned commit. Its entrypoint selects the Bitcoin model,
   writes planned values into its block of `InputsConfig.py`, forces one
   upstream run per simulation run, and seeds `random` and `numpy.random` in
   `Main.py`. `docker/blocksim/xlsx_to_csv.py` turns BlockSim's Excel result

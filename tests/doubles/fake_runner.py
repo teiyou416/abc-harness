@@ -17,12 +17,15 @@ matplotlib. For a metric script it runs the script with this Python, its
 
 from __future__ import annotations
 
+import functools
 import hashlib
+import importlib.util
 import json
 import shutil
 import subprocess
 import sys
 import tempfile
+import types
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -30,6 +33,17 @@ from pathlib import Path
 from abc_harness.execution.runner import RunnerError, RunOutcome
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+
+
+@functools.cache
+def _entrypoint(simulator: str) -> types.ModuleType:
+    """The image's entrypoint module, docker/<simulator>/abc_run.py, loaded from the repository."""
+    path = Path(__file__).resolve().parents[2] / "docker" / simulator / "abc_run.py"
+    spec = importlib.util.spec_from_file_location(f"abc_run_{simulator}", path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def _fixtures(tag: str) -> Path:
@@ -129,12 +143,11 @@ class FakeRunner:
             return RunOutcome(None, True, timeout_seconds)
         if behaviour == "fail":
             return RunOutcome(1, False, self.seconds_per_run)
-        if "blocksim" in self._tag(image):
-            self._write_blocksim(workdir, behaviour)
-        else:
-            self._write_simblock(workdir, behaviour)
+        code = self.entrypoint(workdir, "blocksim" if "blocksim" in self._tag(image) else "simblock", behaviour)
+        if code != 0:
+            return RunOutcome(code, False, self.seconds_per_run)
         if self.stdout_extra:
-            with (workdir / "stdout.txt").open("a") as f:
+            with (workdir / "out" / "stdout.txt").open("a") as f:
                 f.write(self.stdout_extra(run_id, workdir))
         return RunOutcome(0, False, self.seconds_per_run)
 
@@ -199,23 +212,32 @@ class FakeRunner:
             raise RunnerError(self.cleanup_error)
 
     @staticmethod
-    def _write_simblock(workdir: Path, behaviour: str) -> None:
-        output_dir = workdir / "src" / "dist" / "output"
-        output_dir.mkdir(parents=True, exist_ok=True)
+    def entrypoint(workdir: Path, simulator: str, behaviour: str = "complete") -> int:
+        """What the image's /opt/abc-harness/run does, with fixture output in place of a real simulation: the
+        image's own abc_run.py writes params.json into src/ (or refuses it), and the fixtures go to out/."""
+        module = _entrypoint(simulator)
+        out = workdir / "out"
+        out.mkdir(exist_ok=True)
+        try:
+            if (workdir / "params.json").exists():  # a bare run directory, as some runner tests use, has none
+                data = json.loads((workdir / "params.json").read_text())
+                module.apply(workdir / "src", data["params"], data["seed"])
+        except ValueError as e:
+            (out / "stderr.txt").write_text(f"params.json: {e}\n")
+            return 2
+        (out / "stderr.txt").write_text("")
+        if simulator == "blocksim":
+            (out / "stdout.txt").write_text("")
+            if behaviour == "garbage":
+                (out / "SimOutput.csv").write_text("Total Blocks,Stale Blocks\n")
+                return 0
+            for name in ("SimOutput.csv", "Chain.csv"):
+                shutil.copyfile(FIXTURES / "blocksim" / "output" / name, out / name)
+            return 0
         if behaviour == "garbage":
-            (workdir / "stdout.txt").write_text("not simblock output\n")
-            (output_dir / "blockList.txt").write_text("")
-            return
-        shutil.copyfile(FIXTURES / "simblock" / "stdout.txt", workdir / "stdout.txt")
-        shutil.copyfile(FIXTURES / "simblock" / "blockList.txt", output_dir / "blockList.txt")
-
-    @staticmethod
-    def _write_blocksim(workdir: Path, behaviour: str) -> None:
-        output_dir = workdir / "output"
-        output_dir.mkdir(parents=True, exist_ok=True)
-        (workdir / "stdout.txt").write_text("")
-        if behaviour == "garbage":
-            (output_dir / "SimOutput.csv").write_text("Total Blocks,Stale Blocks\n")
-            return
-        for name in ("SimOutput.csv", "Chain.csv"):
-            shutil.copyfile(FIXTURES / "blocksim" / "output" / name, output_dir / name)
+            (out / "stdout.txt").write_text("not simblock output\n")
+            (out / "blockList.txt").write_text("")
+            return 0
+        shutil.copyfile(FIXTURES / "simblock" / "stdout.txt", out / "stdout.txt")
+        shutil.copyfile(FIXTURES / "simblock" / "blockList.txt", out / "blockList.txt")
+        return 0

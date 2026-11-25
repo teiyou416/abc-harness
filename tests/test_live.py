@@ -18,6 +18,7 @@ from abc_harness.agent.model import AnthropicModel
 from abc_harness.agent.secrets import Secrets
 from abc_harness.execution.limits import Budget
 from abc_harness.execution.trace import read_trace
+from abc_harness.simulators import SIMULATORS
 
 pytestmark = pytest.mark.live
 ROOT = Path(__file__).resolve().parents[1]
@@ -124,13 +125,13 @@ def test_real_model_plans_code_for_a_missing_capability(tmp_path):
     secrets = Secrets.load(ROOT / ".env")
     if not secrets.has("ANTHROPIC_API_KEY"):
         pytest.skip("ANTHROPIC_API_KEY is not set in .env")
+
     from abc_harness.execution.runner import DockerRunner, RunnerError
     from abc_harness.literature import HttpFetcher, Literature
-    from abc_harness.simulators.blocksim import BlockSim
 
     runner = DockerRunner()  # for the real source; the review rejects, so no simulation or command runs
     try:
-        runner.image_info(BlockSim.image_tag)
+        runner.image_info(SIMULATORS["blocksim"].image_tag)
     except (RunnerError, FileNotFoundError):
         pytest.skip("execution images missing; run `uv run abc-harness image build`")
     reviewed = []

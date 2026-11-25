@@ -118,13 +118,13 @@ def test_rejection_ends_the_task_without_another_model_call(tmp_path):
 
 def test_invalid_plan_is_refused_before_the_researcher_sees_it(tmp_path):
     model = ScriptedModel([
-        tool_turn("propose_plan", plan_input(ALGO="pos")),
+        tool_turn("propose_plan", {**plan_input(), "seeds": [1, 1]}),
         text_turn("I could not build a valid plan."),
     ])  # fmt: skip
     review = decisions()
     result, _ = run(model, review, tmp_path)
     refused = last_tool_result(model.calls[1])
-    assert refused["is_error"] and "ALGO" in refused["content"]
+    assert refused["is_error"] and "seeds must be unique" in refused["content"]
     assert review.seen == []
     assert result.status == "not_executed"
 

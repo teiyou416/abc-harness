@@ -246,11 +246,12 @@ def validate_plan(data: dict[str, Any]) -> Plan:
             raise PlanError(f"a citation quote may be at most {MAX_QUOTE_CHARS} characters")
         if "reading" in citation and "±" not in citation["reading"]:
             raise PlanError("a figure reading must state its uncertainty with ±, for example '0.954 ± 0.003'")
-    simulator = get_simulator(data["simulator"])
+    get_simulator(data["simulator"])
     _validate_metrics(data["metrics"])
     for config in data["configurations"]:
-        simulator.validate_params({**data["baseline"], **config.get("params", {})})
-    _validate_edits(data, simulator)
+        if not isinstance(config.get("params", {}), dict):
+            raise PlanError(f"configuration {config['name']} params must be an object")
+    _validate_edits(data)
     return Plan(data)
 
 
@@ -271,7 +272,7 @@ def _validate_metrics(metrics: list[Any]) -> None:
         raise PlanError("metric names must be unique")
 
 
-def _validate_edits(data: dict[str, Any], simulator: Any) -> None:
+def _validate_edits(data: dict[str, Any]) -> None:
     """Permitted edits name plain relative files; a plan that edits code must state its validation check."""
     edits = data.get("permitted_edits", [])
     paths = []
@@ -310,7 +311,6 @@ def _validate_edits(data: dict[str, Any], simulator: Any) -> None:
         raise PlanError("validation expected must be a number and tolerance a positive number")
     if check["metric"] not in {m["name"] for m in data["metrics"]}:
         raise PlanError("the validation metric must be one of the plan's metrics")
-    simulator.validate_params({**data["baseline"], **check["params"]})
 
 
 def figure_image_glob(paper_id: str, label: str) -> str:

@@ -13,23 +13,22 @@ from doubles.metrics import metrics
 
 from abc_harness.execution.runner import DockerRunner, running_containers
 from abc_harness.execution.task import new_task_id, run_task
-from abc_harness.simulators.blocksim import BLOCKSIM_COMMIT, BlockSim
-from abc_harness.simulators.simblock import SimBlock
+from abc_harness.simulators import SIMULATORS
 
 pytestmark = pytest.mark.docker
 ROOT = Path(__file__).resolve().parents[1]
 SECRET = "sk-ant-test-secret-that-must-not-leak"
 
 
-IMAGE = SimBlock.image_tag
+IMAGE = SIMULATORS["simblock"].image_tag
 
 
 @pytest.fixture(scope="module")
 def runner() -> DockerRunner:
     runner = DockerRunner()
     try:
-        runner.image_info(SimBlock.image_tag)
-        runner.image_info(BlockSim.image_tag)
+        runner.image_info(SIMULATORS["simblock"].image_tag)
+        runner.image_info(SIMULATORS["blocksim"].image_tag)
     except (RuntimeError, FileNotFoundError):
         pytest.skip("execution images missing; run `uv run abc-harness image build`")
     return runner
@@ -58,6 +57,16 @@ def test_timeout_removes_the_container(runner, tmp_path):
     assert running_containers(task_id) == []
 
 
+def rerun_kept_script(result, raw, tmp_path):
+    """Run the task's kept metric script on the saved raw output with the host's Python, outside any container."""
+    script = result.artifact_dir / result.runs[0].metric_script
+    out = tmp_path / "recomputed"
+    out.mkdir()
+    code = script.read_text().replace('"/data"', repr(str(raw))).replace('"/out"', repr(str(out)))
+    subprocess.run([sys.executable, "-I", "-c", code], check=True)
+    return json.loads((out / "metrics.json").read_text())
+
+
 def test_real_simblock_run_matches_independent_recalculation(runner, tmp_path):
     plan = tmp_path / "plan.toml"
     plan.write_text(
@@ -84,11 +93,7 @@ name = "tiny"
     result = run_task(plan, runner, lambda p: ("approve", ""), runs_root=tmp_path / "runs")
     assert result.status == "completed", result.stop_reason
     raw = result.artifact_dir / "raw" / "tiny__seed-3"
-    recomputed = subprocess.run(
-        [sys.executable, "-I", str(ROOT / "scripts" / "recompute_metric.py"), str(raw), "--nodes", "50"],
-        capture_output=True, text=True, check=True,
-    )  # fmt: skip
-    assert json.loads(recomputed.stdout) == result.runs[0].metrics
+    assert rerun_kept_script(result, raw, tmp_path) == result.runs[0].metrics
     manifest = json.loads((result.artifact_dir / "manifest.json").read_text())
     assert manifest["simulator_revision"] == "8a1285aa37b832385b0be2ae6f804885a4a7031f"
     assert running_containers(result.task_id) == []
@@ -119,15 +124,11 @@ name = "tiny"
     result = run_task(plan, runner, lambda p: ("approve", ""), runs_root=tmp_path / "runs")
     assert result.status == "completed", result.stop_reason
     raw = result.artifact_dir / "raw" / "tiny__seed-4"
-    recomputed = subprocess.run(
-        [sys.executable, "-I", str(ROOT / "scripts" / "recompute_metric.py"), str(raw)],
-        capture_output=True, text=True, check=True,
-    )  # fmt: skip
-    assert json.loads(recomputed.stdout) == result.runs[0].metrics
+    assert rerun_kept_script(result, raw, tmp_path) == result.runs[0].metrics
     manifest = json.loads((result.artifact_dir / "manifest.json").read_text())
-    assert manifest["simulator_revision"] == BLOCKSIM_COMMIT
-    assert manifest["image"] == BlockSim.image_tag
-    assert manifest["image_id"] == runner.image_info(BlockSim.image_tag)["image_id"]
+    assert manifest["simulator_revision"] == SIMULATORS["blocksim"].commit
+    assert manifest["image"] == SIMULATORS["blocksim"].image_tag
+    assert manifest["image_id"] == runner.image_info(SIMULATORS["blocksim"].image_tag)["image_id"]
     assert "execution_image" not in json.loads((result.artifact_dir / "plan.json").read_text())
     assert running_containers(result.task_id) == []
 
@@ -144,7 +145,7 @@ def test_sandbox_source_is_read_only_and_scratch_is_writable(runner, tmp_path, m
         "echo test > /work/scratch/out.txt && echo SCRATCH-WRITABLE; "
         "cat /proc/net/route | wc -l; env | grep -c ANTHROPIC || true; pwd"
     )
-    outcome = runner.sandbox(BlockSim.image_tag, new_task_id(), "sandbox-1", source, scratch, command, 60)
+    outcome = runner.sandbox(SIMULATORS["blocksim"].image_tag, new_task_id(), "sandbox-1", source, scratch, command, 60)
     lines = outcome.output.split()
     assert outcome.exit_code == 0, outcome.output
     assert "SOURCE-READ-ONLY" in lines and "SOURCE-WRITABLE" not in lines

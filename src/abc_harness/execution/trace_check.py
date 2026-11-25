@@ -8,10 +8,10 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
-from abc_harness.execution.report import format_value
+from abc_harness.execution.report import executed_plans, format_value, metric_columns
 from abc_harness.execution.trace import read_trace
 from abc_harness.planning.approval import read_decisions
-from abc_harness.planning.plan import Plan, load_plan
+from abc_harness.planning.plan import Plan
 
 
 class Findings:
@@ -26,38 +26,41 @@ class Findings:
         self.lines.append(f"{status}: {message}")
 
 
-def _order(root: Path, plan: Plan | None, events: list[dict[str, Any]], findings: Findings) -> set[str]:
+def _order(root: Path, plans: list[Plan], events: list[dict[str, Any]], findings: Findings) -> set[str]:
+    by_version = {p.version: p for p in plans}
+    config_ids = {p.version: {s.run_id for s in p.runs()} for p in plans}
     decisions = [(d.plan_version, d.decision) for d in read_decisions(root)]
     traced: list[tuple[str, str]] = []
+    approved: dict[str, bool] = {}
+    passed: dict[str | None, bool] = {}  # plan version -> its latest validation verdict
     starts: set[str] = set()
     unversioned = 0
-    version = plan.version if plan else None
-    validation_ids = {s.run_id for s in plan.validation_runs()} if plan else set()
-    config_ids = {s.run_id for s in plan.runs()} if plan else set()
-    planned_ids = config_ids | validation_ids
-    passed = None
     issues_before = len(findings.lines)
     for i, event in enumerate(events, 1):
         kind = event["event"]
         if kind == "plan_decision":
             traced.append((event["plan_version"], event["decision"]))
-            passed = None
+            approved[event["plan_version"]] = event["decision"] == "approve"
         elif kind == "validation_finished":
-            passed = event["passed"]
+            version = event.get("plan_version") or (plans[0].version if len(plans) == 1 else None)
+            passed[version] = event["passed"]
         elif kind == "run_started":
-            rid = event["run_id"]
+            rid, version = event["run_id"], event.get("plan_version")
             where = f"trace.jsonl event {i} ({rid})"
             starts.add(rid)
             if not traced:
                 findings.add("INSUFFICIENT", f"{where}: no prior plan decision in trace")
-            elif traced[-1][1] != "approve" or (version and traced[-1][0] != version):
-                findings.add("FAIL", f"{where}: latest decision does not approve this plan")
-            if not event.get("plan_version") or not version:
+            if not version or not plans:
                 unversioned += 1
-            elif event["plan_version"] != version or rid not in planned_ids:
-                findings.add("FAIL", f"{where}: run does not match plan.json")
-            if plan and plan.validation and rid in config_ids and passed is not True:
-                findings.add("FAIL" if passed is False else "INSUFFICIENT", f"{where}: no prior passing validation")
+                continue
+            if not approved.get(version):
+                findings.add("FAIL", f"{where}: no decision before it approves this plan")
+            plan = by_version.get(version)
+            if plan is None or (rid not in config_ids[version] and not rid.startswith("validation")):
+                findings.add("FAIL", f"{where}: run does not match an executed plan")
+            elif plan.validation and rid in config_ids[version] and passed.get(version) is not True:
+                findings.add("FAIL" if passed.get(version) is False else "INSUFFICIENT",
+                             f"{where}: no prior passing validation")  # fmt: skip
     if unversioned:
         findings.add("INSUFFICIENT", f"trace.jsonl: {unversioned} run start(s) without a plan version, or no plan.json")
     if traced != decisions:
@@ -80,36 +83,38 @@ def _table(report: str, heading: str) -> list[list[str]]:
     return [[cell.strip() for cell in row] for row in rows]
 
 
-def _metrics(root: Path, plan: Plan, records: list[dict[str, Any]], starts: set[str], findings: Findings) -> None:
+def _metrics(root: Path, plans: list[Plan], records: list[dict[str, Any]], starts: set[str],
+             findings: Findings) -> None:  # fmt: skip
     """results.json against plan.json and report.md: every planned run, the kept metric script behind each value,
     and the report's tables. Values are not recomputed: that needs the plot image (see the report's Reproduce)."""
-    expected = {s.run_id: s for s in plan.runs()}
+    expected = {s.run_id: s for p in plans for s in p.runs()}
+    metrics = metric_columns(plans)
     rows = {r["run_id"]: r for r in records}
     if len(rows) != len(records) or rows.keys() != expected.keys():
-        findings.add("FAIL", "results.json: run IDs differ from plan.json")
+        findings.add("FAIL", "results.json: run IDs differ from the executed plans")
         return
     report = (root / "report.md").read_text(encoding="utf-8")
     detail = _table(report, "Simulation runs")
     totals = _table(report, "Results")
-    if (detail[0] != ["Run", "Status", *plan.metrics, "Raw output", "Changes"]
-            or totals[0] != ["Configuration", *plan.metrics]):
+    if (detail[0] != ["Run", "Status", *metrics, "Raw output", "Changes"]
+            or totals[0] != ["Configuration", *metrics]):
         findings.add("INSUFFICIENT", "report.md: unrecognized metric table columns")
         return
     cells = {r[0]: r[2:-2] for r in detail[2:]}
     if len(cells) != len(detail[2:]) or cells.keys() != expected.keys():
-        findings.add("FAIL", "report.md: simulation run rows differ from plan.json")
+        findings.add("FAIL", "report.md: simulation run rows differ from the executed plans")
         return
     values: defaultdict[tuple[str, str], list[float]] = defaultdict(list)
     count = 0
     before = len(findings.lines)
     for rid, spec in expected.items():
         row = rows[rid]
-        if len(cells[rid]) != len(plan.metrics):
+        if len(cells[rid]) != len(metrics):
             findings.add("INSUFFICIENT", f"report.md: malformed row for {rid}")
             continue
         if row["status"] not in {"missing", "completed", "timeout", "failed"}:
             findings.add("FAIL", f"results.json: invalid status for {rid}")
-        if set(row["metrics"]) - set(plan.metrics):
+        if set(row["metrics"]) - set(next(p for p in plans if spec in p.runs()).metrics):
             findings.add("FAIL", f"results.json: unplanned metrics for {rid}")
         if row["status"] == "missing" and rid in starts:
             findings.add("FAIL", f"results.json: {rid} marked missing after recorded start")
@@ -120,7 +125,7 @@ def _metrics(root: Path, plan: Plan, records: list[dict[str, Any]], starts: set[
             findings.add("INSUFFICIENT", f"raw/: {rid} lacks {', '.join(lost)}")
         if row["metrics"] and not (row.get("metric_script") and (root / row["metric_script"]).is_file()):
             findings.add("FAIL", f"results.json: {rid} has metrics but no kept metric script")
-        for idx, name in enumerate(plan.metrics):
+        for idx, name in enumerate(metrics):
             where = f"{rid}/{name}"
             value = row["metrics"].get(name)
             if row["status"] != "completed" or value is None:
@@ -134,11 +139,11 @@ def _metrics(root: Path, plan: Plan, records: list[dict[str, Any]], starts: set[
             values[spec.configuration, name].append(value)
             if cells[rid][idx] != format_value(value):
                 findings.add("FAIL", f"{where}: report.md differs from results.json ({value})")
-    groups = {c["name"] for c in plan.data["configurations"]}
+    groups = {c["name"] for p in plans for c in p.data["configurations"]}
     if {r[0] for r in totals[2:]} != groups or len(totals[2:]) != len(groups):
-        findings.add("FAIL", "report.md: Results configurations differ from plan.json")
+        findings.add("FAIL", "report.md: Results configurations differ from the executed plans")
     for row in totals[2:]:
-        for name, cell in zip(plan.metrics, row[1:], strict=True):
+        for name, cell in zip(metrics, row[1:], strict=True):
             vs = values[row[0], name]
             expected_cell = "no data"
             if vs:
@@ -157,13 +162,13 @@ def check_task(root: Path) -> tuple[int, list[str]]:
         events = read_trace(root / "trace.jsonl")
         if not events or events[-1]["event"] != "task_finished":
             findings.add("INSUFFICIENT", "trace.jsonl: no final task_finished event")
-        plan = load_plan(root / "plan.json") if (root / "plan.json").exists() else None
-        starts = _order(root, plan, events, findings)
+        plans = executed_plans(root)
+        starts = _order(root, plans, events, findings)
         records = json.loads((root / "results.json").read_text(encoding="utf-8"))
         manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
         if manifest.get("test_double"):
             findings.lines.append("NOTE: measurements come from a test double.")
-        if plan:
+        if plans:
             finished = {e["run_id"]: e["status"] for e in events if e["event"] in ("run_finished", "run_measured")
                         and e["status"] != "ran"}  # the last word on each run: its finish, or its latest measurement
             for row in records:
@@ -172,7 +177,7 @@ def check_task(root: Path) -> tuple[int, list[str]]:
                     findings.add("FAIL", f"{rid}: trace.jsonl and results.json disagree on run status")
                 elif rid not in finished and row["status"] != "missing":
                     findings.add("INSUFFICIENT", f"trace.jsonl: no finish for {rid}")
-            _metrics(root, plan, records, starts, findings)
+            _metrics(root, plans, records, starts, findings)
         elif starts or records or not events or events[-1].get("status") not in {"rejected", "not_executed"}:
             findings.add("INSUFFICIENT", "plan.json: no executed plan to verify")
         else:

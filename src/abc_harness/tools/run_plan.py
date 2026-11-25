@@ -7,21 +7,29 @@ import statistics
 from typing import Any
 
 from abc_harness.execution.metrics import NoMetricScript
-from abc_harness.execution.task import STOPPED, Task
+from abc_harness.execution.task import MAX_PLANS, STOPPED, RunRefused, Task
 from abc_harness.planning.approval import NotApproved
+from abc_harness.planning.plan import Plan
 from abc_harness.tools.base import EndTask, ToolContext, ToolError
 
 SPEC: dict[str, Any] = {
     "name": "run_plan",
-    "description": "Execute an approved plan version and return per-configuration results. Refused unless the "
-    "researcher approved exactly this plan_version, and until analysis/metrics.py exists: the harness runs that "
-    "metric script on each completed run's raw output to get the plan's metrics. A task runs at most one plan. "
-    "Calling it again for the same version runs no simulation twice: it measures every run again with the "
-    "current metric script and runs what has not run yet, so after a metric script error, fix the script and "
-    "call it again.",
+    "description": "Run simulation runs of an approved plan version and return its per-configuration results. "
+    "Refused unless the researcher approved exactly this plan_version, and until analysis/metrics.py exists: "
+    "the harness runs that metric script on each completed run's raw output to get the plan's metrics. Without "
+    "configurations and seeds it runs the whole plan; with them, their cross product, for example one seed of "
+    "each configuration as a pilot before the rest. No run ever runs twice: calling it again measures every "
+    "run with the current metric script and runs only what has not run. With permitted edits, the validation "
+    f"check runs first whenever the edited source differs from the one it last passed on. A task may run up "
+    f"to {MAX_PLANS} plan versions, each approved, with distinct configuration names; they share its limits.",
     "input_schema": {
         "type": "object",
-        "properties": {"plan_version": {"type": "string", "description": "The full plan_version string."}},
+        "properties": {
+            "plan_version": {"type": "string", "description": "The full plan_version string."},
+            "configurations": {"type": "array", "items": {"type": "string"},
+                               "description": "Only these configurations. Default: all."},
+            "seeds": {"type": "array", "items": {"type": "integer"}, "description": "Only these seeds. Default: all."},
+        },
         "required": ["plan_version"],
     },
 }
@@ -32,27 +40,28 @@ def run(ctx: ToolContext, args: dict[str, Any]) -> str:
     plan = ctx.task.plans.get(version)
     if plan is None:
         raise ToolError(f"unknown plan_version {version!r}; use the full string returned by propose_plan")
-    if ctx.task.executed is not None and ctx.task.executed.version != version:
-        raise ToolError("this task already ran another plan")
+    configurations, seeds = args.get("configurations") or None, args.get("seeds") or None
+    if not (configurations is None or isinstance(configurations, list)) or not (seeds is None or isinstance(seeds, list)):
+        raise ToolError("configurations and seeds must be lists")
     try:
-        status, reason = ctx.task.execute(plan)
-    except NotApproved as e:
+        status, reason = ctx.task.execute(plan, configurations, seeds)
+    except (NotApproved, RunRefused) as e:
         raise ToolError(f"refused: {e}") from e
     except NoMetricScript as e:
         raise ToolError(str(e)) from e
     ctx.execution = (status, reason)
     if status == STOPPED:
         raise EndTask(status, reason)
-    return json.dumps(run_summary(ctx.task, status, reason), ensure_ascii=False)
+    return json.dumps(run_summary(ctx.task, plan, status, reason), ensure_ascii=False)
 
 
-def run_summary(task: Task, status: str, reason: str) -> dict[str, Any]:
-    """What the model sees after a run: statuses and per-configuration statistics from results."""
-    plan = task.executed
-    assert plan is not None
+def run_summary(task: Task, plan: Plan, status: str, reason: str) -> dict[str, Any]:
+    """What the model sees of one plan: its runs' statuses and per-configuration statistics from results, and
+    the task's status over every plan it ran."""
+    execution = next(e for e in task.executions if e.plan.version == plan.version)
     by_config: dict[str, Any] = {}
     for config in plan.data["configurations"]:
-        rs = [r for r in task.records if r.configuration == config["name"]]
+        rs = [r for r in execution.records if r.configuration == config["name"]]
         done = [r for r in rs if r.status == "completed"]
         stats = {}
         for metric in plan.metrics:
@@ -65,14 +74,17 @@ def run_summary(task: Task, status: str, reason: str) -> dict[str, Any]:
         by_config[config["name"]] = {
             "planned_runs": len(rs),
             "completed_runs": len(done),
-            "not_completed": {r.run_id: f"{r.status}: {r.error}" for r in rs if r.status != "completed"},
+            "not_run": [r.run_id for r in rs if r.status == "missing"],
+            "not_completed": {r.run_id: f"{r.status}: {r.error}" for r in rs if r.status not in ("completed", "missing")},
             "metrics": stats,
         }
-    validation = None if task.validation is None else {k: v for k, v in task.validation.items() if k != "runs"}
+    validation = None if execution.validation is None else {k: v for k, v in execution.validation.items()
+                                                            if k != "runs"}  # fmt: skip
     return {
         "plan_version": plan.version,
-        "status": status,
-        "status_reason": reason,
+        "task_status": status,
+        "task_status_reason": reason,
+        "plans_run": f"{len(task.executions)} of {MAX_PLANS}",
         "configurations": by_config,
         "validation": validation,
         "metric_script": task.manifest.get("metric_script"),

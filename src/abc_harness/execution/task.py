@@ -18,7 +18,7 @@ import sys
 import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -55,6 +55,8 @@ EXAMPLE_METRICS = Path(__file__).resolve().parents[3] / "examples" / "metrics"  
 # Every image writes what it holds here at build time (docker/*/Dockerfile); tasks keep a copy (Task.record_image).
 VERSIONS_FILE = "/opt/abc-harness/versions.txt"
 
+MAX_PLANS = 4  # plan versions one task may execute
+
 # Task statuses (docs/project-spec.md "Run and task status").
 COMPLETED, PARTIAL, STOPPED, REJECTED, FAILED, NOT_EXECUTED = (
     "completed", "partial", "stopped_by_limit", "rejected", "failed", "not_executed",
@@ -75,6 +77,23 @@ class RunRecord:
     diff_file: str | None = None
     error: str | None = None
     metric_script: str | None = None  # the kept analysis/metrics-<sha>.py that computed `metrics`
+    plan_version: str | None = None  # the plan the run belongs to
+    source_sha256: str | None = None  # the edited source it ran, for a run on edited source
+
+
+@dataclass
+class Execution:
+    """One approved plan this task ran: its records, and its validation check on the latest edited source."""
+
+    plan: Plan
+    records: list[RunRecord]
+    validation_records: list[RunRecord] = field(default_factory=list)
+    validation: dict[str, Any] | None = None
+    validated_source: str | None = None  # the edited source's SHA-256 the check last passed on
+
+
+class RunRefused(Exception):
+    """A run_plan request outside what the task may run; the message goes back to the model."""
 
 
 @dataclass
@@ -117,11 +136,8 @@ class Task:
         (self.artifact_dir / "plans").mkdir()
         self.trace = Trace(self.artifact_dir / "trace.jsonl", redact=redact, listener=on_event)
         self.plans: dict[str, Plan] = {}
-        self.executed: Plan | None = None
-        self.records: list[RunRecord] = []
+        self.executions: list[Execution] = []  # the plans this task ran, in order (at most MAX_PLANS)
         self.summary: str | None = None
-        self.validation_records: list[RunRecord] = []
-        self.validation: dict[str, Any] | None = None
         self.sandbox_calls = 0
         self.figure_calls = 0
         self.metric_calls = 0
@@ -138,6 +154,21 @@ class Task:
             **manifest_fields,
         }
         self.trace.event("task_started", task_id=self.task_id, **manifest_fields)
+
+    @property
+    def executed(self) -> Plan | None:
+        """The plan this task ran last."""
+        return self.executions[-1].plan if self.executions else None
+
+    @property
+    def records(self) -> list[RunRecord]:
+        """Every planned run of every plan this task ran, in order."""
+        return [r for e in self.executions for r in e.records]
+
+    @property
+    def validation(self) -> dict[str, Any] | None:
+        """The latest plan's validation check, if it has run."""
+        return self.executions[-1].validation if self.executions else None
 
     def simulator_image(self, simulator_name: str) -> str:
         """The image ID this task uses for a simulator: the one its image tag points to the first time the task
@@ -314,110 +345,169 @@ class Task:
                          decided_by=decided_by)  # fmt: skip
         return decision, comment
 
-    def execute(self, plan: Plan) -> tuple[str, str]:
-        """Run the approved plan's simulation runs that have not run yet. Returns (status, stop_reason).
+    def execute(self, plan: Plan, configurations: list[str] | None = None,
+                seeds: list[int] | None = None) -> tuple[str, str]:  # fmt: skip
+        """Run the selected simulation runs of an approved plan that have not run yet: the cross product of
+        `configurations` and `seeds`, all of the plan when they are None. Returns the task's (status, reason)
+        over every plan it executed.
 
-        The first call freezes the edits and prepares the workspace. Every call first recomputes, with the current
-        metric script, the metrics of runs measured by an older one, so all values come from one script; then
-        it runs the validation check if the plan has one and it has not run, and every run still missing. Calling
-        it again therefore runs nothing twice: after the agent fixes its metric script, it measures again."""
+        Nothing runs twice. Every call first measures again, with the current metric script, the runs an older
+        script measured, so all values come from one script. For a plan with permitted edits it saves the
+        diff of the edited source and runs the validation check whenever that source differs from the one
+        the check last passed on, so a check always gates the code that runs. A task executes at most
+        MAX_PLANS plan versions; a later plan's configuration names must differ from the earlier ones'."""
         require_approval(self.artifact_dir, plan.version)
         if plan.legacy:
-            raise RuntimeError("this plan is from before metric scripts and cannot run again")
-        if self.executed is not None and self.executed.version != plan.version:
-            raise RuntimeError(f"this task already executed plan {self.executed.short_version}")
+            raise RunRefused("this plan is from before metric scripts and cannot run again")
+        selected = _selection(plan, configurations, seeds)
         script = metric_scripts.snapshot(self)  # no script, no run
         simulator = get_simulator(plan.simulator)
         image = self.simulator_image(plan.simulator)
+        execution = self._execution(plan, simulator, image)
         self.started_containers = True
         original = self.workspace.original(plan.simulator, image)
-        edited = self.workspace.edited(plan.simulator, image) if plan.permitted_paths else None
-        if self.executed is None:
-            self._prepare(plan, simulator, image)
         self.manifest["metric_script"] = script
         try:
-            self._remeasure(plan, script)
-            if edited is not None:
-                failure = self._validate(plan, simulator, edited, script)
-                if failure:
-                    return FAILED, failure
+            self._remeasure(script)
+            edited, source = None, None
+            if plan.permitted_paths:
+                edited, source = self._freeze_edits(plan, image)
+                if execution.validated_source != source:
+                    failure = self._validate(execution, simulator, edited, source, script)
+                    if failure:
+                        return FAILED, failure
             jobs = [(spec, record, edited if spec.edited and edited is not None else original)
-                    for spec, record in zip(plan.runs(), self.records, strict=True)
-                    if record.status == "missing"]  # fmt: skip
+                    for spec, record in zip(plan.runs(), execution.records, strict=True)
+                    if record.status == "missing" and (spec.configuration, spec.seed) in selected]  # fmt: skip
+            for _, record, base in jobs:
+                record.source_sha256 = source if base is edited else None
             self._run_jobs([lambda j=job: self._run_one(*j, plan, simulator, script) for job in jobs], plan)
         except LimitReached as e:
             self.trace.event("limit_reached", limit=e.limit, detail=str(e))
             self._cleanup()
             return STOPPED, str(e)
+        return self._overall()
 
-        completed = sum(r.status == "completed" for r in self.records)
-        if completed == len(self.records):
+    def status(self) -> tuple[str, str]:
+        """The task's status over every plan it ran so far."""
+        return self._overall()
+
+    def _overall(self) -> tuple[str, str]:
+        """The task's status over every run of every plan it executed: a run never started counts as missing."""
+        records = self.records
+        completed = sum(r.status == "completed" for r in records)
+        if completed == len(records):
             return COMPLETED, "all planned simulation runs completed"
         if completed:
-            return PARTIAL, f"{completed} of {len(self.records)} simulation runs completed"
+            return PARTIAL, f"{completed} of {len(records)} simulation runs completed"
         return FAILED, "no simulation run completed"
 
-    def _prepare(self, plan: Plan, simulator: Any, image: str) -> None:
-        """The first execution of the plan: freeze and record the edits, the records, and the simulator revision."""
+    def _execution(self, plan: Plan, simulator: Any, image: str) -> Execution:
+        """The plan's execution, started on its first call: records, plan.json, and the simulator revision."""
+        for execution in self.executions:
+            if execution.plan.version == plan.version:
+                return execution
+        if len(self.executions) >= MAX_PLANS:
+            raise RunRefused(f"this task already executed {MAX_PLANS} plans, its limit; start a new task")
+        used = {r.configuration for r in self.records}
+        clash = [c["name"] for c in plan.data["configurations"] if c["name"] in used]
+        if clash:
+            raise RunRefused(f"configuration names {', '.join(clash)} were used by an earlier plan of this task; "
+                             "propose this plan with new names")  # fmt: skip
         self.record_image(plan.simulator, image)
-        if plan.permitted_paths:
-            outside = [f for f in self.workspace.changed_files(plan.simulator) if f not in plan.permitted_paths]
-            if outside:
-                raise NotApproved(f"the edited source changes files the approved plan does not permit: "
-                                  f"{', '.join(outside)}")  # fmt: skip
-        self.executed = plan
-        self.records = [RunRecord(s.run_id, s.configuration, s.seed, s.params) for s in plan.runs()]
+        records = [RunRecord(s.run_id, s.configuration, s.seed, s.params, plan_version=plan.version)
+                   for s in plan.runs()]  # fmt: skip
+        execution = Execution(plan, records)
+        self.executions.append(execution)
         (self.artifact_dir / "plan.json").write_text(canonical_json(plan.data) + "\n", encoding="utf-8")
         self.manifest.update(image=simulator.image_tag, image_id=image)
         self.manifest.update(plan_version=plan.version, simulator=plan.simulator, command=simulator.command())
-        if plan.permitted_paths:
-            changed = self.workspace.save_diff(plan.simulator, self.artifact_dir / "changes" / "edits.diff")
-            self.manifest["edited_files"] = changed
-            self.trace.event("edits_frozen", files=changed)
+        self.manifest["executed_plans"] = [e.plan.version for e in self.executions]
         revision_file = self.artifact_dir / "simulator_revision.txt"
         self.runner.export(image, simulator.revision_path_in_image, revision_file)
         self.manifest["simulator_revision"] = revision_file.read_text(encoding="utf-8").strip()
-        self.trace.event("workspace_prepared", simulator_revision=self.manifest["simulator_revision"])
+        self.trace.event("workspace_prepared", plan_version=plan.version,
+                         simulator_revision=self.manifest["simulator_revision"])  # fmt: skip
+        return execution
 
-    def _validate(self, plan: Plan, simulator: Any, edited: Path, script: str) -> str | None:
-        """Run the plan's validation check on the edited source, once, and judge it on the current metrics.
-        Returns why it failed, or None if it passed."""
+    def _freeze_edits(self, plan: Plan, image: str) -> tuple[Path, str]:
+        """Check and record the edited source as it is now: only permitted files changed, the diff saved under
+        its hash. Returns (the edited tree, its SHA-256)."""
+        edited = self.workspace.edited(plan.simulator, image)
+        changed = self.workspace.changed_files(plan.simulator)
+        outside = [f for f in changed if f not in plan.permitted_paths]
+        if outside:
+            raise NotApproved(f"the edited source changes files the approved plan does not permit: "
+                              f"{', '.join(outside)}")  # fmt: skip
+        source = _tree_sha256(edited)
+        diff = self.artifact_dir / "changes" / "edits.diff"
+        self.workspace.save_diff(plan.simulator, diff)
+        shutil.copyfile(diff, diff.with_name(f"edits-{source[:12]}.diff"))
+        self.manifest["edited_files"] = changed
+        self.trace.event("edits_frozen", files=changed, source_sha256=source)
+        return edited, source
+
+    def _validate(self, execution: Execution, simulator: Any, edited: Path, source: str, script: str) -> str | None:
+        """Run the plan's validation check on the edited source with this SHA-256, and judge it on the current
+        metrics. Returns why it failed, or None if it passed."""
+        plan = execution.plan
         check = plan.validation
         assert check is not None
-        specs = plan.validation_runs()
-        if not self.validation_records:
-            self.validation_records = [RunRecord(s.run_id, s.configuration, s.seed, s.params) for s in specs]
-            for spec, record in zip(specs, self.validation_records, strict=True):
+        specs = [replace(s, run_id=f"validation-{source[:8]}__seed-{s.seed}") for s in plan.validation_runs()]
+        ran = execution.validation_records and execution.validation_records[0].source_sha256 == source
+        if not ran:  # the same source failed before: judge its runs again, do not rerun them
+            execution.validation_records = [RunRecord(s.run_id, s.configuration, s.seed, s.params,
+                                                      plan_version=plan.version, source_sha256=source)
+                                            for s in specs]  # fmt: skip
+            for spec, record in zip(specs, execution.validation_records, strict=True):
                 self.budget.check_time()
                 require_approval(self.artifact_dir, plan.version)
                 self._run_one(spec, record, edited, plan, simulator, script)
-        values = [r.metrics[check["metric"]] for r in self.validation_records if r.status == "completed"]
-        mean = statistics.fmean(values) if values else None
-        complete = len(values) == len(specs)
-        passed = complete and mean is not None and abs(mean - check["expected"]) <= check["tolerance"]
-        self.validation = {"passed": passed, "metric": check["metric"], "mean": mean, "n": len(values),
-                           "planned": len(specs), "expected": check["expected"], "tolerance": check["tolerance"],
-                           "metric_script": script, "runs": [asdict(r) for r in self.validation_records]}  # fmt: skip
-        write_json(self.artifact_dir / "validation.json", self.validation)
-        self.manifest["validation_passed"] = passed
-        self.trace.event("validation_finished", passed=passed, mean=mean, n=len(values),
-                         expected=check["expected"], tolerance=check["tolerance"])  # fmt: skip
+        passed = self._judge_validation(execution, script)
         if passed:
+            execution.validated_source = source
             return None
-        failed = [f"{r.run_id}: {r.error}" for r in self.validation_records if r.status != "completed"]
-        if not complete:
+        values = [r for r in execution.validation_records if r.status == "completed"]
+        if len(values) != len(specs):
+            failed = [f"{r.run_id}: {r.error}" for r in execution.validation_records if r.status != "completed"]
             return (f"validation check failed: only {len(values)} of {len(specs)} validation runs completed "
                     f"({'; '.join(failed)}); no configuration was run")  # fmt: skip
+        mean = execution.validation["mean"] if execution.validation else None
         return (f"validation check failed: mean {check['metric']} {mean:.6g} is outside "
                 f"{check['expected']} ± {check['tolerance']}; no configuration was run")  # fmt: skip
 
-    def _remeasure(self, plan: Plan, script: str) -> None:
-        """Measure again, with the current script, every run whose simulator exited 0 under an older script."""
-        stale = [r for r in [*self.validation_records, *self.records]
+    def _judge_validation(self, execution: Execution, script: str) -> bool:
+        """The check's verdict on the validation runs' current metrics, written to validation.json."""
+        check = execution.plan.validation
+        assert check is not None
+        runs = execution.validation_records
+        values = [r.metrics[check["metric"]] for r in runs if r.status == "completed" and check["metric"] in r.metrics]
+        mean = statistics.fmean(values) if values else None
+        passed = len(values) == len(runs) and mean is not None and abs(mean - check["expected"]) <= check["tolerance"]
+        execution.validation = {"plan_version": execution.plan.version, "passed": passed, "metric": check["metric"],
+                                "mean": mean, "n": len(values), "planned": len(runs), "expected": check["expected"],
+                                "tolerance": check["tolerance"], "metric_script": script,
+                                "source_sha256": runs[0].source_sha256 if runs else None,
+                                "runs": [asdict(r) for r in runs]}  # fmt: skip
+        write_json(self.artifact_dir / "validation.json", execution.validation)
+        self.manifest["validation_passed"] = passed
+        self.trace.event("validation_finished", plan_version=execution.plan.version, passed=passed, mean=mean,
+                         n=len(values), expected=check["expected"], tolerance=check["tolerance"])  # fmt: skip
+        return passed
+
+    def _remeasure(self, script: str) -> None:
+        """Measure again, with the current script, every run whose simulator exited 0 under an older script, and
+        judge again a validation check whose runs it measured."""
+        stale = [r for e in self.executions for r in [*e.validation_records, *e.records]
                  if r.exit_code == 0 and r.metric_script is not None and r.metric_script != script]  # fmt: skip
-        if stale:
-            self.trace.event("remeasure_started", metric_script=script, runs=len(stale))
-        self._run_jobs([lambda r=r: self._measure(r, plan, script) for r in stale], plan)
+        if not stale:
+            return
+        self.trace.event("remeasure_started", metric_script=script, runs=len(stale))
+        self._run_jobs([lambda r=r: self._measure(r, self.plans[r.plan_version], script) for r in stale],
+                       self.executions[-1].plan)  # fmt: skip
+        for execution in self.executions:
+            if any(r in stale for r in execution.validation_records) and self._judge_validation(execution, script):
+                execution.validated_source = execution.validation_records[0].source_sha256
 
     def _run_jobs(self, jobs: list[Callable[[], None]], plan: Plan) -> None:
         """Run jobs one by one, or up to the runner's `parallel_runs` at once (Modal), each after checking the
@@ -543,7 +633,8 @@ class Task:
         write_json(self.artifact_dir / "manifest.json", self.manifest)
         self.write_results()
         plan = self.executed or (list(self.plans.values())[-1] if self.plans else None)
-        write_report(self.artifact_dir, plan, self.records, self.manifest, self.summary)
+        write_report(self.artifact_dir, plan, self.records, self.manifest, self.summary,
+                     [e.plan for e in self.executions])  # fmt: skip
         self.trace.event("task_finished", status=status, stop_reason=stop_reason,
                          active_seconds=self.budget.active_seconds, llm_calls=self.budget.llm_calls)  # fmt: skip
         self.trace.close()
@@ -653,3 +744,23 @@ def _save_diff(original_root: Path, changed_root: Path, files: list[str], dest: 
         chunks.extend(difflib.unified_diff(before, after, f"a/src/{rel}", f"b/src/{rel}"))
     dest.write_text("".join(chunks), encoding="utf-8")
     return str(dest.relative_to(dest.parents[1]))
+
+
+def _selection(plan: Plan, configurations: list[str] | None, seeds: list[int] | None) -> set[tuple[str, int]]:
+    """The (configuration, seed) pairs a run_plan call asks for; RunRefused for any the plan does not have."""
+    names = [c["name"] for c in plan.data["configurations"]]
+    unknown = [c for c in configurations or [] if c not in names]
+    if unknown:
+        raise RunRefused(f"the plan has no configuration {', '.join(map(str, unknown))}; it has {', '.join(names)}")
+    stray = [s for s in seeds or [] if s not in plan.data["seeds"]]
+    if stray:
+        raise RunRefused(f"the plan has no seed {', '.join(map(str, stray))}; it has {plan.data['seeds']}")
+    return {(c, s) for c in (configurations or names) for s in (seeds or plan.data["seeds"])}
+
+
+def _tree_sha256(root: Path) -> str:
+    """One hash of every file's path and content under root."""
+    digest = hashlib.sha256()
+    for path in sorted(p for p in root.rglob("*") if p.is_file()):
+        digest.update(path.relative_to(root).as_posix().encode() + b"\0" + path.read_bytes() + b"\0")
+    return digest.hexdigest()

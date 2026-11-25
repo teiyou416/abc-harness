@@ -119,6 +119,7 @@ checks that every module appears in this table.
 | Tools | `tools/ask_researcher.py` | Asks the researcher a question; the wait is not active time. |
 | Tools | `tools/propose_plan.py` | Validates a plan and its citations, checks the simulator's image exists, and gets the researcher's decision. |
 | Tools | `tools/run_plan.py` | Runs an approved plan and summarises the results, including the validation check, for the model; refused until the metric script exists, and calling it again measures with the current script and runs only what has not run. |
+| Tools | `tools/plan_status.py` | Shows a plan the task ran: per configuration the completed, failed, and not yet run runs, its metrics so far, and its validation check. Runs nothing. |
 | Tools | `tools/make_figure.py` | After `run_plan`, runs the agent's matplotlib script in the plot image and shows it the PNG. |
 | Tools | `tools/write_file.py` | After approval, writes `analysis/metrics.py`, a file under `scratch/`, or a permitted source file until the plan runs. |
 | Tools | `tools/edit_file.py` | Replaces one exact passage in such a file. |
@@ -162,11 +163,11 @@ interfaces/cli.py -> agent/loop.py <-> agent/model.py
 
 ## Agent tools
 
-The agent has thirteen tools, one module each in `tools/`: `describe_simulator`,
+The agent has sixteen tools, one module each in `tools/`: `describe_simulator`,
 `read_file`, `search_files`, `search_papers`, `read_paper`, `save_paper`, `view_figure`, `ask_researcher`,
-`propose_plan`, `write_file`, `edit_file`, `run_command` (sandbox exec),
-`run_plan`, and `make_figure`. The three code tools work only after the researcher approved a plan
-with permitted edits; `make_figure` works only after a plan ran, needs no
+`read_skill` (offered only when the researcher has skills), `propose_plan`, `write_file`, `edit_file`,
+`run_command` (sandbox exec), `run_plan`, `plan_status`, and `make_figure`. The write tools work after any
+approval, on source files only when the plan permits them; `run_command` needs a plan with permitted edits; `make_figure` works only after a plan ran, needs no
 approval of its own because it changes no experiment, and counts toward the
 task's time limit. Each module
 holds the definition sent to the model and the harness code that runs it;
@@ -185,7 +186,7 @@ it could not confirm, and the researcher decides.
 
 `abc-harness chat` keeps a conversation going, but each researcher request
 still runs as its own task, with its own artifact directory, approval,
-report, and limits. A task executes at most one plan, as before. What the
+report, and limits. A task executes at most 4 plans. What the
 agent remembers of the conversation is a block the harness writes from the
 earlier tasks' records (question, plan, results table, figures, the agent's
 final answer; the latest five in full), added to the new task's first
@@ -288,7 +289,7 @@ instead of the first-round default and the `broaden` switch. A researcher who
 wants those venues first says so in a skill; the skills guide gives that
 example.
 
-**8. Runs in parts, several plans per task.** `run_plan` takes optional
+**8. Runs in parts, several plans per task (built 2026-11-25).** `run_plan` takes optional
 `configurations` and `seeds` and runs their cross product, all of the plan by
 default; a selection outside the approved plan is refused. A new read-only
 tool, `plan_status`, shows per configuration the runs completed, failed, and
@@ -298,9 +299,15 @@ not run, with their metrics. In code, only what keeps the record honest:
 - each run record holds the SHA-256 of the edited source it ran, and the
   validation check runs again before any run whose edited source differs from
   the one that last passed, so a check always gates the code it tested;
-- a task executes at most 4 plan versions, and every run counts toward the
-  task's shared limits and its 8 parallel runs; run IDs of a second or later
-  plan start with `p<k>-`.
+- a task executes at most 4 plan versions (`MAX_PLANS`), and every run
+  counts toward the task's shared limits and its 8 parallel runs; a later
+  plan's configuration names must differ from the earlier plans', so run IDs
+  stay unique without a prefix, and validation runs are named after the
+  source they ran (`validation-<sha>__seed-n`);
+- each run record names its plan version; `plan.json` is the plan run last,
+  `manifest.json`'s `executed_plans` lists all of them (each kept in
+  `plans/`), the report's tables cover every plan's runs, and `trace check`
+  audits each run against its own plan's approval and validation.
 
 Prompt rules, not code: run a pilot before the full plan; a validation check
 must exercise the changed behaviour; do not change code between batches of
@@ -342,9 +349,10 @@ card, and a TOML file, and no harness code.
 6. If the plan permits edits, the agent changes those files with `write_file`
    and `edit_file`, and builds and tests them with `run_command`: the edited
    source is mounted read-only and `scratch/` is the only writable directory.
-7. At `run_plan`, the harness freezes the edits, refuses any change to a file
-   the plan does not permit, saves the full diff, and runs the validation check
-   on the edited source. A failed check stops the task.
+7. At each `run_plan`, the harness refuses any change to a file the plan does
+   not permit, saves the full diff under the edited source's hash, and runs
+   the validation check whenever that source differs from the one it last
+   passed on. A failed check runs no configuration of the edited source.
 8. The runner executes simulation runs in the image the task has used from its
    start, even if the image tag was rebuilt in the meantime, on the edited or
    the original source as each configuration says.

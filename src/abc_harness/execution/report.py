@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 from abc_harness.execution.figures import load_index
 from abc_harness.literature.library import Library
 from abc_harness.planning.approval import read_decisions
-from abc_harness.planning.plan import Plan
+from abc_harness.planning.plan import Plan, load_plan
 
 ANSWER_FILE = "answer.md"  # the agent's final answer, also shown in report.md under "## Agent summary"
 SUMMARY_HEADING = "## Agent summary"
@@ -54,13 +54,29 @@ def format_value(value: float) -> str:
     return f"{value:.4f}" if abs(value) < 1 else f"{value:.1f}"
 
 
+def executed_plans(root: Path) -> list[Plan]:
+    """The plans a task ran, in order: from the manifest's list, or plan.json for a task from before it."""
+    manifest = root / "manifest.json"
+    versions = json.loads(manifest.read_text(encoding="utf-8")).get("executed_plans") if manifest.exists() else None
+    if versions:
+        return [load_plan(root / "plans" / f"{v[:12]}.json") for v in versions]
+    return [load_plan(root / "plan.json")] if (root / "plan.json").exists() else []
+
+
+def metric_columns(plans: list[Plan]) -> list[str]:
+    """Every metric of the plans, each once, in plan order: the report's metric columns."""
+    return list(dict.fromkeys(m for p in plans for m in p.metrics))
+
+
 def write_report(
     artifact_dir: Path,
     plan: Plan | None,
     records: list[RunRecord],
     manifest: dict[str, Any],
     summary: str | None = None,
+    plans: list[Plan] | None = None,
 ) -> None:
+    """`plan` is the one the task ran last (or proposed last); `plans` every plan it ran, if more than one."""
     if summary and summary.strip():
         # The answer on its own, so readers need not find where it ends inside report.md: an answer may
         # contain level-two headings of its own.
@@ -73,7 +89,9 @@ def write_report(
         "",
         f"- Task: `{manifest['task_id']}`",
         f"- Status: **{manifest['status']}** ({manifest['stop_reason']})",
-        f"- Plan version: `{plan.version}`",
+        f"- Plan version: `{plan.version}`" + (
+            f" (the last of {len(plans)} plans this task ran: " + ", ".join(f"`{p.short_version}`" for p in plans) + ")"
+            if plans and len(plans) > 1 else ""),
         f"- Simulator: {plan.simulator} at `{manifest.get('simulator_revision', 'not prepared')}`",
         f"- Execution image: `{manifest.get('image_id', 'not used')}` (built as `{manifest.get('image', '-')}`)",
         (
@@ -109,6 +127,9 @@ def write_report(
         done = sum(r.status == "completed" for r in rs)
         lines.append(f"| {name} | {len(rs)} | {done} | {', '.join(missing) or '-'} |")
 
+    plans = plans or [plan]
+    metrics = metric_columns(plans)
+    definitions = {name: d for p in plans for name, d in p.metric_definitions.items()}
     lines += ["", "## Results", ""]
     lines += [
         "Each value is the mean over completed runs, with the sample standard deviation and the number of runs. "
@@ -116,21 +137,21 @@ def write_report(
         + (f" ([{manifest['metric_script']}]({manifest['metric_script']}))" if manifest.get("metric_script") else "")
         + "; the plan defines each metric:",
         "",
-        *(f"- `{name}`: {definition}" for name, definition in plan.metric_definitions.items()),
+        *(f"- `{name}`: {definition}" for name, definition in definitions.items()),
         "",
-        "| Configuration | " + " | ".join(plan.metrics) + " |",
-        "|---|" + "---|" * len(plan.metrics),
+        "| Configuration | " + " | ".join(metrics) + " |",
+        "|---|" + "---|" * len(metrics),
     ]
-    for name, cells in metric_rows(records, plan.metrics):
+    for name, cells in metric_rows(records, metrics):
         lines.append(f"| {name} | " + " | ".join(cells) + " |")
 
     lines += _figures(artifact_dir)
     lines += _code_changes(artifact_dir, plan, manifest)
     lines += _citations(artifact_dir, plan)
-    lines += ["", "## Simulation runs", "", "| Run | Status | " + " | ".join(plan.metrics) + " | Raw output | Changes |"]
-    lines.append("|---|---|" + "---|" * len(plan.metrics) + "---|---|")
+    lines += ["", "## Simulation runs", "", "| Run | Status | " + " | ".join(metrics) + " | Raw output | Changes |"]
+    lines.append("|---|---|" + "---|" * len(metrics) + "---|---|")
     for r in records:
-        metric_cells = [format_value(r.metrics[m]) if m in r.metrics else "-" for m in plan.metrics]
+        metric_cells = [format_value(r.metrics[m]) if m in r.metrics else "-" for m in metrics]
         status = r.status if not r.error else f"{r.status}: {r.error}"
         raw = ", ".join(f"[{Path(f).name}]({f})" for f in r.raw_files) or "-"
         diff = f"[diff]({r.diff_file})" if r.diff_file else "-"

@@ -11,7 +11,14 @@ import json
 import pytest
 from doubles.fake_runner import FakeClock, FakeRunner
 from doubles.recorded_http import RECORDED, recorded_literature
-from doubles.scripted_model import ScriptedModel, last_tool_result, run_last_proposed, text_turn, tool_turn
+from doubles.scripted_model import (
+    ScriptedModel,
+    last_tool_result,
+    run_last_proposed,
+    text_turn,
+    tool_turn,
+    write_metrics,
+)
 from test_literature import blocksim_plan
 
 from abc_harness.agent.loop import run_agent_task
@@ -99,6 +106,7 @@ def test_a_library_pdf_is_parsed_when_opened_and_can_be_cited(tmp_path, library_
         tool_turn("read_paper", {"paper": PAPER}),
         tool_turn("view_figure", {"paper": PAPER, "figure": "Table 1"}),
         tool_turn("propose_plan", blocksim_plan(citations=citations)),
+        write_metrics("blocksim"),
         run_last_proposed,
         text_turn("Done."),
     ])  # fmt: skip
@@ -261,6 +269,7 @@ def test_the_local_library_is_listed_and_only_the_paper_read_is_parsed(tmp_path)
     model = ScriptedModel([
         tool_turn("read_paper", {"paper": PAPER}),
         tool_turn("propose_plan", blocksim_plan(citations=citations)),
+        write_metrics("blocksim"),
         run_last_proposed,
         text_turn("Done."),
     ])  # fmt: skip

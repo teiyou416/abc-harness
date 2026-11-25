@@ -1,13 +1,11 @@
 from __future__ import annotations
 
-import json
 import shutil
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 from doubles.fake_runner import FakeRunner
+from doubles.metrics import metrics
 
 from abc_harness.execution.task import run_task
 from abc_harness.planning.plan import validate_plan
@@ -74,19 +72,6 @@ def test_invalid_params_are_refused(params):
         BlockSim().validate_params(params)
 
 
-def test_metrics_follow_their_definitions():
-    # Fixture: 10 blocks, 2 stale; 8 main-chain blocks after genesis, 5 by node 0.
-    assert BlockSim().compute_metrics(FIXTURES / "output", BASE) == {"stale_rate": 0.2, "node0_block_share": 0.625}
-
-
-def test_recompute_script_agrees_on_blocksim_output():
-    result = subprocess.run(
-        [sys.executable, "-I", str(ROOT / "scripts" / "recompute_metric.py"), str(FIXTURES / "output")],
-        capture_output=True, text=True, check=True,
-    )  # fmt: skip
-    assert json.loads(result.stdout) == {"stale_rate": 0.2, "node0_block_share": 0.625}
-
-
 def test_example_plan_runs_in_the_blocksim_image(tmp_path):
     runner = FakeRunner()
     result = run_task(ROOT / "examples" / "blocksim-baseline.toml", runner, lambda p: ("approve", ""),
@@ -109,8 +94,6 @@ def test_plans_choose_between_simulators():
     simblock = {"NUM_OF_NODES": 10, "END_BLOCK_HEIGHT": 3}
     common = {"title": "t", "question": "q", "rationale": "r", "seeds": [1], "run_timeout_seconds": 10,
               "configurations": [{"name": "base"}]}  # fmt: skip
-    validate_plan({**common, "simulator": "blocksim", "metrics": ["stale_rate"], "baseline": BASE})
+    validate_plan({**common, "simulator": "blocksim", "metrics": metrics("stale_rate"), "baseline": BASE})
     with pytest.raises(SimulatorError):
-        validate_plan({**common, "simulator": "blocksim", "metrics": ["t90_ms"], "baseline": BASE})
-    with pytest.raises(SimulatorError):
-        validate_plan({**common, "simulator": "blocksim", "metrics": ["stale_rate"], "baseline": simblock})
+        validate_plan({**common, "simulator": "blocksim", "metrics": metrics("stale_rate"), "baseline": simblock})

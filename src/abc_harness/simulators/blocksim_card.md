@@ -32,5 +32,7 @@ Paths are relative to the source root, as permitted edits name them. Read them w
 
 ## Metrics
 
+Common metrics, with the definition a plan can use. The plan may define others; the agent's metric script computes every plan metric from each run's raw output.
+
 - **stale_rate**: stale blocks divided by all blocks mined in the run.
 - **node0_block_share**: the share of main-chain blocks (genesis excluded) mined by node 0, the first entry of `HASH_POWERS`. Compare it with node 0's share of the total hash power.

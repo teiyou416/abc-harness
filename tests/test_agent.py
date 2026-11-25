@@ -5,7 +5,15 @@ from __future__ import annotations
 import json
 
 from doubles.fake_runner import FakeClock, FakeRunner
-from doubles.scripted_model import ScriptedModel, last_tool_result, run_last_proposed, text_turn, tool_turn
+from doubles.metrics import metrics
+from doubles.scripted_model import (
+    ScriptedModel,
+    last_tool_result,
+    run_last_proposed,
+    text_turn,
+    tool_turn,
+    write_metrics,
+)
 
 from abc_harness.agent.loop import run_agent_task
 from abc_harness.agent.secrets import Secrets
@@ -23,7 +31,7 @@ def plan_input(seeds=(1, 2), **baseline_extra):
         "simulator": "simblock",
         "rationale": "SB-M4 records orphans.",
         "seeds": list(seeds),
-        "metrics": ["t90_ms", "orphan_rate"],
+        "metrics": metrics("t90_ms", "orphan_rate"),
         "run_timeout_seconds": 5,
         "baseline": {"NUM_OF_NODES": 10, "END_BLOCK_HEIGHT": 3, **baseline_extra},
         "configurations": [{"name": "slow"}, {"name": "fast", "params": {"INTERVAL": 30000}}],
@@ -58,6 +66,7 @@ def test_approved_plan_runs_and_summary_reaches_the_report(tmp_path):
     model = ScriptedModel([
         tool_turn("describe_simulator", {"simulator": "simblock"}),
         tool_turn("propose_plan", plan_input()),
+        write_metrics(),
         run_last_proposed,
         text_turn("The fast configuration produced orphans."),
     ])  # fmt: skip
@@ -69,8 +78,8 @@ def test_approved_plan_runs_and_summary_reaches_the_report(tmp_path):
     report = (result.artifact_dir / "report.md").read_text()
     assert "## Agent summary" in report and "The fast configuration produced orphans." in report
     summary = summarize_trace(result.artifact_dir / "trace.jsonl")
-    assert summary["model_calls"] == 4
-    assert summary["tool_calls"] == {"describe_simulator": 1, "propose_plan": 1, "run_plan": 1}
+    assert summary["model_calls"] == 5
+    assert summary["tool_calls"] == {"describe_simulator": 1, "propose_plan": 1, "write_file": 1, "run_plan": 1}
 
 
 def test_revision_needs_fresh_approval_and_old_version_cannot_run(tmp_path):
@@ -84,6 +93,7 @@ def test_revision_needs_fresh_approval_and_old_version_cannot_run(tmp_path):
         tool_turn("propose_plan", plan_input(seeds=(1, 2))),
         run_v1,
         tool_turn("propose_plan", plan_input(seeds=(1, 2, 3))),
+        write_metrics(),
         run_last_proposed,
         text_turn("Done."),
     ])  # fmt: skip

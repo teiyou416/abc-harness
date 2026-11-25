@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from doubles.metrics import metrics
 
 from abc_harness.execution.runner import DockerRunner, running_containers
 from abc_harness.execution.task import new_task_id, run_task
@@ -66,7 +67,7 @@ question = "Does a tiny real SimBlock run complete?"
 simulator = "simblock"
 rationale = "Integration test."
 seeds = [3]
-metrics = ["t90_ms", "orphan_rate"]
+metrics = [{ name = "t90_ms", definition = "mean over blocks of the ms until ceil(0.9 x NUM_OF_NODES) nodes received the block, from stdout.txt" }, { name = "orphan_rate", definition = "orphan blocks / all blocks in blockList.txt" }]
 run_timeout_seconds = 120
 
 [baseline]
@@ -102,7 +103,7 @@ question = "Does a tiny real BlockSim run complete?"
 simulator = "blocksim"
 rationale = "Integration test."
 seeds = [4]
-metrics = ["stale_rate", "node0_block_share"]
+metrics = [{ name = "stale_rate", definition = "Stale Blocks / Total Blocks in SimOutput.csv" }, { name = "node0_block_share", definition = "main-chain blocks mined by node 0 / main-chain blocks, from Chain.csv" }]
 run_timeout_seconds = 120
 
 [baseline]
@@ -224,7 +225,7 @@ def _task_with_results(runner, tmp_path):
 
     task = Task(runner, tmp_path / "runs")
     plan = {"configurations": [{"name": "base"}, {"name": "slow", "params": {"delay": 60}}], "baseline": {"delay": 1},
-            "metrics": ["stale_rate"]}  # fmt: skip
+            "metrics": metrics("stale_rate")}  # fmt: skip
     (task.artifact_dir / "plan.json").write_text(json.dumps(plan))
     task.records = [RunRecord(f"{c}__seed-{s}", c, s, {}, status="completed", metrics={"stale_rate": v})
                     for c, s, v in [("base", 1, 0.01), ("base", 2, 0.012), ("slow", 1, 0.05), ("slow", 2, 0.058)]]  # fmt: skip

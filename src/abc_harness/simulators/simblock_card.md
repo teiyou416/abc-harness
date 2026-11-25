@@ -22,7 +22,7 @@ Paths are relative to the source root, as permitted edits name them. Read them w
 
 - **SB-S1** `main/java/simblock/node/Node.java`: a node's behaviour, including what it does when it mines or receives a block. A mining strategy such as withholding blocks changes this file.
 - **SB-S2** `main/java/simblock/task/MiningTask.java` and `main/java/simblock/node/consensus/ProofOfWork.java`: when a node finds a block, and the proof-of-work difficulty.
-- **SB-S3** `main/java/simblock/simulator/Main.java` and `main/java/simblock/settings/SimulationConfiguration.java`: the harness writes the seed and the plan parameters into these. A permitted edit of them must keep the lines it patches.
+- **SB-S3** `main/java/simblock/simulator/Main.java` and `main/java/simblock/settings/SimulationConfiguration.java`: the harness writes the seed and the plan parameters into these. A permitted edit of them must keep the lines it patches. Edited code can print a value the raw output lacks (for example a line `ABC_METRIC attacker_share=0.31` in stdout) for the metric script to read.
 - **SB-S4** Build and test in the sandbox by compiling into scratch: `javac -nowarn -encoding UTF-8 -d classes $(find /work/src/main/java -name '*.java')`, then `java -cp classes:/work/src/dist/conf simblock.simulator.Main` from a copy that can write `dist/output`.
 
 ## Cost
@@ -30,6 +30,8 @@ Paths are relative to the source root, as permitted edits name them. Read them w
 - **SB-C1** One simulation run with 300 nodes and 100 blocks takes about 2 seconds in the execution image, including compilation. Run time grows with nodes times blocks. Keep a whole plan well inside the task's limits, stated in your first message, and set `run_timeout_seconds` to a few times the expected run time.
 
 ## Metrics
+
+Common metrics, with the definition a plan can use. The plan may define others; the agent's metric script computes every plan metric from each run's raw output.
 
 - **t90_ms**: for each block, the time in milliseconds until ceil(0.9 x NUM_OF_NODES) nodes have received it; the mean over all blocks that reached that many nodes.
 - **orphan_rate**: orphan blocks divided by all blocks listed in `blockList.txt`.

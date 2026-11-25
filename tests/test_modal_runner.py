@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 from doubles.fake_modal import FakeModal
 
+from abc_harness.execution.figures import PLOT_IMAGE
 from abc_harness.execution.modal_runner import (
     MODAL_GRACE_SECONDS,
     TASK_TAG,
@@ -23,6 +24,7 @@ from abc_harness.execution.task import run_task
 from abc_harness.simulators import SIMULATORS
 
 IMAGES = {sim.image_tag: sim.docker_context for sim in SIMULATORS.values()}
+IMAGES[PLOT_IMAGE] = Path(__file__).resolve().parents[1] / "docker" / "plot"
 SIMBLOCK = SIMULATORS["simblock"].image_tag
 
 
@@ -182,7 +184,8 @@ def test_a_whole_task_runs_through_the_modal_runner(write_plan, tmp_path):
     assert (result.artifact_dir / "images" / "simblock.txt").exists()
     assert all(r.status == "completed" for r in result.runs)
     assert api.sandboxes and all(s.terminated for s in api.sandboxes)
-    assert sum(s.tags == {TASK_TAG: result.task_id} for s in api.sandboxes) == len(result.runs)
+    # one sandbox per run and one per measurement of its metrics
+    assert sum(s.tags == {TASK_TAG: result.task_id} for s in api.sandboxes) == 2 * len(result.runs)
 
 
 def test_the_sdk_adapter_blocks_the_network_and_passes_no_secret(monkeypatch):

@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 from doubles.fake_runner import FakeRunner
+from doubles.metrics import metrics
 
 from abc_harness.agent.loop import run_agent_task
 from abc_harness.agent.model import AnthropicModel
@@ -258,7 +259,7 @@ def _judge_fixture(root, answer):
     (root / "plan.json").write_text(json.dumps({"title": "Delay and stale rate", "simulator": "blocksim",
                                                 "configurations": [{"name": "base", "delay_s": 10},
                                                                    {"name": "slow", "delay_s": 60}],
-                                                "seeds": [1, 2], "metrics": ["stale_rate"]}))
+                                                "seeds": [1, 2], "metrics": metrics("stale_rate")}))
     (root / "trace_check.json").write_text(json.dumps({"verdict": "PASS", "lines": [
         "PASS: raw/, results.json and report.md: 4 measurements checked"]}))
     (root / "report.md").write_text(

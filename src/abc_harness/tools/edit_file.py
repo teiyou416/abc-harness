@@ -1,18 +1,17 @@
-"""Replace one exact passage in a file of the edited simulator source or the scratch directory."""
+"""Replace one exact passage in the metric script, a permitted source file, or a scratch file."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from abc_harness.execution.workspace import EditRefused
 from abc_harness.tools.base import ToolContext, ToolError
-from abc_harness.tools.edits import approved_plan_with_edits
+from abc_harness.tools.edits import write_target
 
 SPEC: dict[str, Any] = {
     "name": "edit_file",
     "description": "Replace one passage of a file with new text. old_text must appear exactly once in the "
-    "current file. The same path rules as write_file apply: a permitted edit of the approved plan, or a file "
-    "under scratch/.",
+    "current file. The same path rules as write_file apply: analysis/metrics.py, a file under scratch/, or a "
+    "permitted edit of the approved plan.",
     "input_schema": {
         "type": "object",
         "properties": {
@@ -26,16 +25,11 @@ SPEC: dict[str, Any] = {
 
 
 def run(ctx: ToolContext, args: dict[str, Any]) -> str:
-    plan = approved_plan_with_edits(ctx)
     path = str(args.get("path", ""))
     old, new = args.get("old_text"), args.get("new_text")
     if not isinstance(old, str) or not isinstance(new, str) or not old:
         raise ToolError("old_text must be non-empty text and new_text must be text")
-    ctx.task.workspace.edited(plan.simulator, ctx.task.simulator_image(plan.simulator))
-    try:
-        target = ctx.task.workspace.target(path, plan.permitted_paths)
-    except EditRefused as e:
-        raise ToolError(str(e)) from e
+    target = write_target(ctx, path)
     if not target.exists():
         raise ToolError(f"{path} does not exist yet; create it with write_file")
     text = target.read_text(encoding="utf-8")

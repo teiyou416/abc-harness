@@ -6,7 +6,14 @@ import json
 
 import pytest
 from doubles.fake_runner import FakeClock, FakeRunner
-from doubles.scripted_model import ScriptedModel, last_tool_result, run_last_proposed, text_turn, tool_turn
+from doubles.scripted_model import (
+    ScriptedModel,
+    last_tool_result,
+    run_last_proposed,
+    text_turn,
+    tool_turn,
+    write_metrics,
+)
 from test_literature import blocksim_plan
 
 from abc_harness.agent.context import task_state
@@ -41,7 +48,7 @@ def run(tmp_path, steps, runner=None, budget=None):
 
 
 def after_run(*steps):
-    return [tool_turn("propose_plan", blocksim_plan()), run_last_proposed, *steps]
+    return [tool_turn("propose_plan", blocksim_plan()), write_metrics("blocksim"), run_last_proposed, *steps]
 
 
 def said(model, call):
@@ -51,7 +58,7 @@ def said(model, call):
 def test_the_agent_draws_sees_and_reports_a_figure(tmp_path):
     result, model, runner = run(tmp_path, after_run(figure_call(), text_turn("See figure stale-rate.")))
     assert result.status == "completed", result.stop_reason
-    sent = model.calls[3][-1]["content"][0]["content"]
+    sent = model.calls[4][-1]["content"][0]["content"]
     assert [b["type"] for b in sent] == ["text", "image"] and sent[1]["source"]["media_type"] == "image/png"
     assert "[figure stale-rate: saved task/figures/stale-rate.png and task/figures/stale-rate.svg" in sent[0]["text"]
 
@@ -99,7 +106,7 @@ def test_script_failures_go_back_to_the_agent(tmp_path, behaviour, message):
     runner = FakeRunner(plot_behaviour=behaviour)
     result, model, _ = run(tmp_path, after_run(figure_call(), text_turn("Gave up.")), runner=runner)
     assert result.status == "completed"  # a failed figure does not undo the experiment
-    error = said(model, 3)
+    error = said(model, 4)
     assert error.startswith("figure 'stale-rate' was not drawn") and message in error
     assert not (result.artifact_dir / "figures" / "stale-rate.png").exists()
     assert (result.artifact_dir / "figures" / "stale-rate.log").exists()
@@ -114,13 +121,13 @@ def test_script_failures_go_back_to_the_agent(tmp_path, behaviour, message):
 def test_bad_requests_are_refused(tmp_path, args, message):
     call = tool_turn("make_figure", {"name": "stale-rate", "script": SCRIPT, "caption": CAPTION, **args})
     _, model, runner = run(tmp_path, after_run(call, text_turn("Done.")))
-    assert message in said(model, 3) and runner.plot_calls == []
+    assert message in said(model, 4) and runner.plot_calls == []
 
 
 def test_without_the_plot_image_the_tool_says_how_to_build_it(tmp_path):
     runner = FakeRunner(missing_images={PLOT_IMAGE})
     _, model, _ = run(tmp_path, after_run(figure_call(), text_turn("Done.")), runner=runner)
-    assert "abc-harness image build" in said(model, 3)
+    assert "abc-harness image build" in said(model, 4)
 
 
 def test_drawing_time_counts_and_a_budget_timeout_stops_the_task(tmp_path):
@@ -147,7 +154,7 @@ def test_a_model_that_cannot_see_images_gets_the_figure_saved_but_not_shown(tmp_
                                     text_turn("Done.")))  # fmt: skip
     model.sees_images = False
     result = run_agent_task("q", model, FakeRunner(), lambda q: "", lambda p: ("approve", ""), runs_root=tmp_path / "runs")
-    drawn = model.calls[3][-1]["content"][0]["content"]
+    drawn = model.calls[4][-1]["content"][0]["content"]
     assert isinstance(drawn, str) and "cannot see images, so the figure is saved and in the report" in drawn
     assert (result.artifact_dir / "figures" / "stale-rate.png").exists()
-    assert "cannot see images, so it cannot read a figure" in model.calls[4][-1]["content"][0]["content"]
+    assert "cannot see images, so it cannot read a figure" in model.calls[5][-1]["content"][0]["content"]

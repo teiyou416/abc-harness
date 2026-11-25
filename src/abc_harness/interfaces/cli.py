@@ -31,7 +31,7 @@ from abc_harness.execution.limits import (
     Budget,
 )
 from abc_harness.execution.runner import DockerRunner, RunnerError, build_image
-from abc_harness.execution.task import TaskResult, run_task
+from abc_harness.execution.task import EXAMPLE_METRICS, TaskResult, run_task
 from abc_harness.execution.trace import summarize_trace
 from abc_harness.interfaces.chat import ModelControl, SkillControl, clean_runs, judge_task, run_chat, terminal_reader
 from abc_harness.interfaces.console import Console, task_summary
@@ -132,6 +132,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     run = sub.add_parser("run", help="review a plan file (TOML or plan.json) and run it after approval")
     run.add_argument("plan", type=Path)
+    run.add_argument("--metrics", type=Path, help="the metric script for the plan's metrics "
+                     "(default: examples/metrics/<simulator>.py)")  # fmt: skip
     task_options(run)
 
     def agent_options(p: argparse.ArgumentParser) -> None:
@@ -512,7 +514,11 @@ def main(argv: list[str] | None = None) -> int:
         return _print_result(result)
 
     try:
-        load_plan(args.plan)
+        plan = load_plan(args.plan)
+        if plan.legacy:
+            raise PlanError(f"{args.plan} is from before metric scripts and cannot run again")
+        metrics = args.metrics or EXAMPLE_METRICS / f"{plan.simulator}.py"
+        metrics.read_bytes()
         runner = make_runner(args)
     except (PlanError, SimulatorError, OSError, RunnerError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
@@ -521,6 +527,7 @@ def main(argv: list[str] | None = None) -> int:
         args.plan,
         runner,
         prompt_decision,
+        metric_script=metrics,
         runs_root=args.runs_dir,
         budget=Budget(time_limit_seconds=args.time_limit_seconds, cloud_limit_usd=args.cloud_limit_usd),
         on_start=_announce,

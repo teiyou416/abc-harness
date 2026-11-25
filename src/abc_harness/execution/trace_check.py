@@ -8,12 +8,11 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
-from abc_harness.execution import recompute
 from abc_harness.execution.grounding import check_answer
 from abc_harness.execution.report import format_value
 from abc_harness.execution.trace import read_trace
 from abc_harness.planning.approval import read_decisions
-from abc_harness.planning.plan import Plan, SimulationRunSpec, load_plan
+from abc_harness.planning.plan import Plan, load_plan
 
 
 class Findings:
@@ -70,19 +69,6 @@ def _order(root: Path, plan: Plan | None, events: list[dict[str, Any]], findings
     return starts
 
 
-def _value(name: str, raw: Path, spec: SimulationRunSpec, custom: dict[str, str]) -> float:
-    if name in custom:
-        return recompute.custom_metrics(raw / "stdout.txt")[name]
-    if name == "t90_ms":
-        return recompute.t90_ms(raw / "stdout.txt", spec.params["NUM_OF_NODES"])
-    func, filename = {
-        "orphan_rate": (recompute.orphan_rate, "blockList.txt"),
-        "stale_rate": (recompute.stale_rate, "SimOutput.csv"),
-        "node0_block_share": (recompute.node0_block_share, "Chain.csv"),
-    }[name]
-    return func(raw / filename)
-
-
 def _table(report: str, heading: str) -> list[list[str]]:
     """Read the first Markdown table in the named report section."""
     sections = report.split(f"\n## {heading}\n")
@@ -96,6 +82,8 @@ def _table(report: str, heading: str) -> list[list[str]]:
 
 
 def _metrics(root: Path, plan: Plan, records: list[dict[str, Any]], starts: set[str], findings: Findings) -> None:
+    """results.json against plan.json and report.md: every planned run, the kept metric script behind each value,
+    and the report's tables. Values are not recomputed: that needs the plot image (see the report's Reproduce)."""
     expected = {s.run_id: s for s in plan.runs()}
     rows = {r["run_id"]: r for r in records}
     if len(rows) != len(records) or rows.keys() != expected.keys():
@@ -113,7 +101,6 @@ def _metrics(root: Path, plan: Plan, records: list[dict[str, Any]], starts: set[
         findings.add("FAIL", "report.md: simulation run rows differ from plan.json")
         return
     values: defaultdict[tuple[str, str], list[float]] = defaultdict(list)
-    incomplete: set[tuple[str, str]] = set()
     count = 0
     before = len(findings.lines)
     for rid, spec in expected.items():
@@ -129,36 +116,31 @@ def _metrics(root: Path, plan: Plan, records: list[dict[str, Any]], starts: set[
             findings.add("FAIL", f"results.json: {rid} marked missing after recorded start")
         if row["status"] != "missing" and rid not in starts:
             findings.add("INSUFFICIENT", f"trace.jsonl: no start for {rid}")
+        lost = [f for f in row.get("raw_files", []) if not (root / f).is_file()]
+        if lost:
+            findings.add("INSUFFICIENT", f"raw/: {rid} lacks {', '.join(lost)}")
+        if row["metrics"] and not (row.get("metric_script") and (root / row["metric_script"]).is_file()):
+            findings.add("FAIL", f"results.json: {rid} has metrics but no kept metric script")
         for idx, name in enumerate(plan.metrics):
             where = f"{rid}/{name}"
-            if row["status"] != "completed" or (name in plan.custom_metrics and not spec.edited):
-                if name in row["metrics"] or cells[rid][idx] != "-":
+            value = row["metrics"].get(name)
+            if row["status"] != "completed" or value is None:
+                if value is not None or cells[rid][idx] != "-":
                     findings.add("FAIL", f"{where}: unexpected measurement in results.json or report.md")
                 continue
-            try:
-                value = _value(name, root / "raw" / rid, spec, plan.custom_metrics)
-                if not math.isfinite(value):
-                    raise ValueError("non-finite measurement")
-            except (OSError, ValueError, KeyError, ArithmeticError) as exc:
-                findings.add("INSUFFICIENT", f"raw/{where}: {exc}")
-                incomplete.add((spec.configuration, name))
+            if isinstance(value, bool) or not isinstance(value, (float, int)) or not math.isfinite(value):
+                findings.add("FAIL", f"{where}: results.json holds no finite number ({value!r})")
                 continue
             count += 1
             values[spec.configuration, name].append(value)
-            saved = row["metrics"].get(name)
-            if not isinstance(saved, (float, int)) or not math.isclose(value, saved, rel_tol=1e-12, abs_tol=1e-12):
-                findings.add("FAIL", f"{where}: raw value {value} differs from results.json ({saved})")
             if cells[rid][idx] != format_value(value):
-                findings.add("FAIL", f"{where}: report.md differs from raw value {value}")
+                findings.add("FAIL", f"{where}: report.md differs from results.json ({value})")
     groups = {c["name"] for c in plan.data["configurations"]}
     if {r[0] for r in totals[2:]} != groups or len(totals[2:]) != len(groups):
         findings.add("FAIL", "report.md: Results configurations differ from plan.json")
     for row in totals[2:]:
         for name, cell in zip(plan.metrics, row[1:], strict=True):
-            key = row[0], name
-            if key in incomplete:
-                continue
-            vs = values[key]
+            vs = values[row[0], name]
             expected_cell = "no data"
             if vs:
                 mean = format_value(statistics.fmean(vs))
@@ -167,8 +149,7 @@ def _metrics(root: Path, plan: Plan, records: list[dict[str, Any]], starts: set[
             if cell != expected_cell:
                 findings.add("FAIL", f"report.md Results: {row[0]}/{name}: expected {expected_cell}, found {cell}")
     if len(findings.lines) == before:
-        findings.add("PASS", f"raw/, results.json and report.md: {count} measurements checked"
-                     + (" (custom values checked against stdout only)" if plan.custom_metrics else ""))
+        findings.add("PASS", f"results.json and report.md: {count} measurements checked against their metric scripts")
 
 
 def answer_number_lines(root: Path) -> list[str]:
@@ -203,7 +184,8 @@ def check_task(root: Path) -> tuple[int, list[str]]:
         if manifest.get("test_double"):
             findings.lines.append("NOTE: measurements come from a test double.")
         if plan:
-            finished = {e["run_id"]: e["status"] for e in events if e["event"] == "run_finished"}
+            finished = {e["run_id"]: e["status"] for e in events if e["event"] in ("run_finished", "run_measured")
+                        and e["status"] != "ran"}  # the last word on each run: its finish, or its latest measurement
             for row in records:
                 rid = row["run_id"]
                 if rid in finished and finished[rid] != row["status"]:

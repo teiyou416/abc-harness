@@ -20,9 +20,14 @@ history.
   MinerU, and keeps papers there with `save_paper`; the harness checks every
   citation.
   [M4, M4.1, M4.2]
-- With permitted edits, the agent changes simulator source in the sandbox,
-  defines custom metrics, and must pass a validation check before any
-  configuration runs; `abc-harness export` packages the edited source. [M5]
+- With permitted edits, the agent changes simulator source in the sandbox
+  and must pass a validation check before any configuration runs;
+  `abc-harness export` packages the edited source. [M5]
+- Every metric is a name and definition in the plan, computed by the
+  agent's metric script (`analysis/metrics.py`) from each run's raw output
+  in the plot image; each value names the kept script version, and a fixed
+  script measures again without rerunning simulations. Examples for both
+  simulators are in `examples/metrics/`. [M7 step 1]
 - `make_figure` draws result figures in the plot image; `search_files`
   searches the source and task files; `chat` keeps a conversation of tasks
   with `/tasks`, `/model`, `/effort`, `/status`, `/clean`, and `/new`;

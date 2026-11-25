@@ -1,25 +1,25 @@
-"""Write a whole file in the edited simulator source or the scratch directory."""
+"""Write a whole file: the metric script, a permitted file of the edited simulator source, or a scratch file."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from abc_harness.execution.workspace import EditRefused
 from abc_harness.tools.base import ToolContext, ToolError
-from abc_harness.tools.edits import approved_plan_with_edits
+from abc_harness.tools.edits import write_target
 
 MAX_FILE_CHARS = 200_000
 
 SPEC: dict[str, Any] = {
     "name": "write_file",
-    "description": "Create or overwrite a file. Paths are relative to the simulator source root and must be a "
-    "permitted edit of the approved plan; files under scratch/ (your tests and notes) are always allowed. Only "
-    "after the researcher approved a plan with permitted edits. Read the original source with read_file "
-    "(source/<simulator>/...) and your edited copy at task/workspace/edited/...",
+    "description": "Create or overwrite a file, after the researcher approved a plan. analysis/metrics.py is the "
+    "metric script every plan needs before run_plan; files under scratch/ (tests and notes) are always allowed; "
+    "any other path is relative to the simulator source root and must be a permitted edit of the approved plan, "
+    "until the plan runs. Read the original source with read_file (source/<simulator>/...) and your files at "
+    "task/workspace/edited/..., task/workspace/analysis/..., and task/workspace/scratch/...",
     "input_schema": {
         "type": "object",
         "properties": {
-            "path": {"type": "string", "description": "e.g. Models/Bitcoin/Node.py or scratch/test_strategy.py"},
+            "path": {"type": "string", "description": "e.g. analysis/metrics.py, Models/Bitcoin/Node.py, or scratch/test_strategy.py"},
             "content": {"type": "string", "description": "The complete new content of the file."},
         },
         "required": ["path", "content"],
@@ -28,17 +28,12 @@ SPEC: dict[str, Any] = {
 
 
 def run(ctx: ToolContext, args: dict[str, Any]) -> str:
-    plan = approved_plan_with_edits(ctx)
     path, content = str(args.get("path", "")), args.get("content")
     if not isinstance(content, str):
         raise ToolError("content must be text")
     if len(content) > MAX_FILE_CHARS:
         raise ToolError(f"content is longer than {MAX_FILE_CHARS} characters")
-    ctx.task.workspace.edited(plan.simulator, ctx.task.simulator_image(plan.simulator))
-    try:
-        target = ctx.task.workspace.target(path, plan.permitted_paths)
-    except EditRefused as e:
-        raise ToolError(str(e)) from e
+    target = write_target(ctx, path)
     existed = target.exists()
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(content, encoding="utf-8")

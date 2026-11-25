@@ -10,7 +10,7 @@ question = "Does the harness run what was approved?"
 simulator = "simblock"
 rationale = "Test fixture."
 seeds = [1, 2]
-metrics = ["t90_ms", "orphan_rate"]
+metrics = [{{ name = "t90_ms", definition = "mean over blocks of the ms until ceil(0.9 x NUM_OF_NODES) nodes received the block, from stdout.txt" }}, {{ name = "orphan_rate", definition = "orphan blocks / all blocks in blockList.txt" }}]
 run_timeout_seconds = 5
 
 [baseline]

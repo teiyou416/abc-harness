@@ -54,10 +54,7 @@ def _plan_data(**overrides):
         ({"configurations": [{"name": "a b"}]}, PlanError),
         ({"permitted_edits": ["src/x.java"]}, PlanError),
         ({"simulator": "ethereum"}, SimulatorError),
-        ({"baseline": {"NUM_OF_NODES": 10}}, SimulatorError),
-        ({"baseline": {"NUM_OF_NODES": 10, "END_BLOCK_HEIGHT": 3, "ALGO": "x"}}, SimulatorError),
-        ({"baseline": {"NUM_OF_NODES": 1, "END_BLOCK_HEIGHT": 3}}, SimulatorError),
-        ({"baseline": {"NUM_OF_NODES": 10, "END_BLOCK_HEIGHT": 3, "CBR_USAGE_RATE": 1.5}}, SimulatorError),
+        ({"configurations": [{"name": "a", "params": [1]}]}, PlanError),
     ],
 )
 def test_invalid_plans_are_refused(overrides, error):

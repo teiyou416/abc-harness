@@ -35,3 +35,22 @@ Common metrics, with the definition a plan can use. The plan may define others; 
 
 - **t90_ms**: for each block, the time in milliseconds until ceil(0.9 x NUM_OF_NODES) nodes have received it; the mean over all blocks that reached that many nodes.
 - **orphan_rate**: orphan blocks divided by all blocks listed in `blockList.txt`.
+
+## Plan parameters
+
+Required: NUM_OF_NODES, END_BLOCK_HEIGHT. Any other name, or a value outside its range, fails each run with the reason in its `stderr.txt`.
+
+| Name | Meaning | Type | Allowed range | Upstream value |
+|---|---|---|---|---|
+| NUM_OF_NODES | number of nodes in the network | int | 2 to 10000 | 300 |
+| END_BLOCK_HEIGHT | block height at which the simulation stops (required; upstream debug value) | int | 1 to 100000 | 3 |
+| INTERVAL | target block interval in milliseconds | long | 1 to 1e+12 | 600000 |
+| BLOCK_SIZE | block size in bytes | long | 1 to 1e+10 | 535000 |
+| AVERAGE_MINING_POWER | mean mining power (hash rate) per node | long | 1 to 1e+15 | 400000 |
+| STDEV_OF_MINING_POWER | standard deviation of mining power per node | long | 0 to 1e+15 | 100000 |
+| CBR_USAGE_RATE | share of nodes that use compact block relay | float | 0 to 1 | 0.964 |
+| CHURN_NODE_RATE | share of nodes that are churn nodes | float | 0 to 1 | 0.976 |
+
+## Metric script inputs
+
+Each completed run keeps `stdout.txt`, `stderr.txt`, `blockList.txt`, `static.json`, and `params.json` (the run's parameters and seed); the metric script reads them under /data. `examples/metrics/simblock.py` computes the metrics listed above; read it with `read_file` and copy what you need into `analysis/metrics.py`.

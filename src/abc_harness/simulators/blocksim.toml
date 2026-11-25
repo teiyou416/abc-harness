@@ -1,0 +1,11 @@
+# BlockSim (maher243/BlockSim), Bitcoin model only. The image (docker/blocksim) holds the pinned source and the
+# harness entrypoint /opt/abc-harness/run, which applies each run's parameters and seed; the card is what the
+# agent reads.
+name = "blocksim"
+title = "BlockSim"
+commit = "603361dab49101cdd820dbfd86e19536d841cbae"
+image_tag = "abc-harness-sim:blocksim-603361d"
+docker_context = "docker/blocksim"
+source_path_in_image = "/opt/blocksim/src"
+revision_path_in_image = "/opt/blocksim/REVISION"
+card = "blocksim_card.md"

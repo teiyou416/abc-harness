@@ -50,7 +50,7 @@ def test_a_run_uploads_its_directory_runs_offline_and_brings_the_output_back(tmp
     (workdir / "src" / "Main.java").write_text("class Main {}")
     outcome = runner(api).run(SIMBLOCK, "task-1", "base__seed-1", workdir, "javac ...", 60)
     assert (outcome.exit_code, outcome.timed_out) == (0, False)
-    assert (workdir / "stdout.txt").exists() and (workdir / "src" / "Main.java").exists()
+    assert (workdir / "out" / "stdout.txt").exists() and (workdir / "src" / "Main.java").exists()
     (sandbox,) = api.sandboxes
     assert (sandbox.cpu, sandbox.memory_mb, sandbox.timeout_seconds) == (2.0, 4096, 60 + MODAL_GRACE_SECONDS)
     assert sandbox.tags == {TASK_TAG: "task-1"} and sandbox.terminated

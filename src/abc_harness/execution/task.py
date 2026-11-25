@@ -43,7 +43,7 @@ from abc_harness.literature.pdf import (
 )
 from abc_harness.planning.approval import NotApproved, read_decisions, record_decision, require_approval
 from abc_harness.planning.plan import Plan, SimulationRunSpec, canonical_json, load_plan
-from abc_harness.simulators import get_simulator
+from abc_harness.simulators import OUTPUT_DIR, PARAMS_FILE, get_simulator
 
 # A decision function shows the plan to the researcher and returns
 # ("approve" | "revise" | "reject", comment).
@@ -454,9 +454,8 @@ class Task:
                  script: str) -> None:  # fmt: skip
         run_dir = self.artifact_dir / "workspace" / "runs" / spec.run_id
         shutil.copytree(base, run_dir / "src")
-        changed = simulator.apply_params(run_dir / "src", spec.params, spec.seed)
-        diff_path = self.artifact_dir / "changes" / f"{spec.run_id}.diff"
-        record.diff_file = _save_diff(base, run_dir / "src", changed, diff_path)
+        (run_dir / PARAMS_FILE).write_text(json.dumps({"params": spec.params, "seed": spec.seed}) + "\n",
+                                           encoding="utf-8")  # fmt: skip
 
         timeout = min(plan.run_timeout_seconds, self.budget.remaining_seconds)
         limited_by_budget = timeout < plan.run_timeout_seconds
@@ -467,18 +466,23 @@ class Task:
         record.exit_code = outcome.exit_code
         record.duration_seconds = round(outcome.duration_seconds, 3)
 
+        # The entrypoint wrote the parameters and seed into src/: that change is the run's diff.
+        diff_path = self.artifact_dir / "changes" / f"{spec.run_id}.diff"
+        record.diff_file = _save_diff(base, run_dir / "src", _changed(base, run_dir / "src"), diff_path)
         raw_dir = self.artifact_dir / "raw" / spec.run_id
         raw_dir.mkdir(parents=True)
-        for name, rel in simulator.raw_outputs().items():
-            if (run_dir / rel).exists():
-                shutil.copyfile(run_dir / rel, raw_dir / name)
-                record.raw_files.append(f"raw/{spec.run_id}/{name}")
+        outputs = run_dir / OUTPUT_DIR
+        for path in sorted(outputs.iterdir()) if outputs.is_dir() else []:
+            if path.is_file():
+                shutil.copyfile(path, raw_dir / path.name)
+                record.raw_files.append(f"raw/{spec.run_id}/{path.name}")
         shutil.rmtree(run_dir)
 
         if outcome.timed_out:
             record.status, record.error = "timeout", f"exceeded {timeout:.0f}s"
         elif outcome.exit_code != 0:
-            record.status, record.error = "failed", f"exit code {outcome.exit_code}"
+            reason = _last_line(raw_dir / "stderr.txt")
+            record.status, record.error = "failed", f"exit code {outcome.exit_code}" + (f": {reason}" if reason else "")
         self.trace.event("run_finished", run_id=spec.run_id, status=record.status if record.error else "ran",
                          exit_code=record.exit_code, duration_seconds=record.duration_seconds,
                          error=record.error)  # fmt: skip
@@ -626,6 +630,18 @@ def _store_in_cache(out_dir: Path, cache: Path) -> None:
         staging.rename(cache)
     except OSError:
         shutil.rmtree(staging, ignore_errors=True)
+
+
+def _changed(original_root: Path, run_root: Path) -> list[str]:
+    """Files of the original tree whose content differs in the run's copy; build output is not compared."""
+    return [p.relative_to(original_root).as_posix() for p in sorted(original_root.rglob("*"))
+            if p.is_file() and (run_root / p.relative_to(original_root)).is_file()
+            and p.read_bytes() != (run_root / p.relative_to(original_root)).read_bytes()]  # fmt: skip
+
+
+def _last_line(path: Path) -> str:
+    lines = path.read_text(encoding="utf-8", errors="replace").strip().splitlines() if path.is_file() else []
+    return lines[-1][:300] if lines else ""
 
 
 def _save_diff(original_root: Path, changed_root: Path, files: list[str], dest: Path) -> str:

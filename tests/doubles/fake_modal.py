@@ -76,12 +76,7 @@ def _simulate(command: str, workdir: Path, image: str) -> int | tuple[int, bytes
         code = code.replace('"/data"', repr(str(root / "data"))).replace('"/out"', repr(str(root / "out")))
         done = subprocess.run([sys.executable, "-I", "-c", code], check=False, capture_output=True)
         return done.returncode, done.stdout + done.stderr
-    runner = FakeRunner()
-    if image == "blocksim":
-        runner._write_blocksim(workdir, "complete")
-    else:
-        runner._write_simblock(workdir, "complete")
-    return 0
+    return FakeRunner.entrypoint(workdir, image)
 
 
 @dataclass

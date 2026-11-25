@@ -17,11 +17,10 @@ from abc_harness.execution.runner import DockerRunner
 from abc_harness.execution.task import new_task_id, run_task
 from abc_harness.execution.trace import read_trace
 from abc_harness.simulators import SIMULATORS
-from abc_harness.simulators.simblock import SimBlock
 
 pytestmark = pytest.mark.modal
 SECRET = "sk-ant-test-secret-that-must-not-leak"
-IMAGE = SimBlock.image_tag
+IMAGE = SIMULATORS["simblock"].image_tag
 
 SIMBLOCK_PLAN = """
 title = "Modal integration"
@@ -140,7 +139,6 @@ def test_the_same_plan_gives_the_same_raw_output_on_modal_and_docker(runner, sdk
 
 
 def test_sandbox_source_is_read_only_and_scratch_is_writable(runner, sdk, tmp_path, monkeypatch):
-    from abc_harness.simulators.blocksim import BlockSim
 
     monkeypatch.setenv("ANTHROPIC_API_KEY", SECRET)
     source, scratch = tmp_path / "src", tmp_path / "scratch"
@@ -153,7 +151,7 @@ def test_sandbox_source_is_read_only_and_scratch_is_writable(runner, sdk, tmp_pa
         "env | grep -c -e ANTHROPIC -e MODAL_TOKEN || true; pwd"
     )
     task_id = new_task_id()
-    outcome = runner.sandbox(BlockSim.image_tag, task_id, "sandbox-1", source, scratch, command, 60)
+    outcome = runner.sandbox(SIMULATORS["blocksim"].image_tag, task_id, "sandbox-1", source, scratch, command, 60)
     lines = outcome.output.split()
     assert outcome.exit_code == 0, outcome.output
     assert "SOURCE-READ-ONLY" in lines and "SOURCE-WRITABLE" not in lines

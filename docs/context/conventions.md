@@ -17,7 +17,7 @@ with whether other code depends on what changes.
 | Tier | Examples | What to do |
 |---|---|---|
 | **Direct** | a bug fix, a test, a doc fix, a new metric parser, a gotcha | Make the change and run `make check`. |
-| **Short plan** | a new CLI command, a new tool, a simulator adapter | Post a 5 to 10 line plan in chat and wait for the maintainer's yes. |
+| **Short plan** | a new CLI command, a new tool, a new simulator | Post a 5 to 10 line plan in chat and wait for the maintainer's yes. |
 | **Design change** | the agent loop, the tool-call contract, the plan schema, the approval gate, the runner, the limits, the execution image, anything that changes what a hard rule protects | Update `docs/architecture.md` or `docs/project-spec.md` first and get the maintainer's yes before writing code. |
 
 When unsure which tier applies, ask. A question costs less than rework.
@@ -39,8 +39,9 @@ The package `src/abc_harness/` has one folder per layer: `agent/`, `tools/`,
   shares one job that no folder has. A new entry point, such as a web page,
   goes in `interfaces/` next to `cli.py` and `chat.py`.
 
-- A new simulator is an adapter module plus a capability card, not a change to
-  the runner.
+- A new simulator is a Docker context with an entrypoint (`docker/<name>/abc_run.py`
+  installed as `/opt/abc-harness/run`), a capability card, and
+  `simulators/<name>.toml`; no harness code changes.
 - A new agent tool is one module in `tools/` that exports `SPEC` (the
   definition sent to the model) and `run(ctx, args)`, added to the explicit
   list in `tools/__init__.py`. It reads and changes task state only through

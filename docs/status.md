@@ -28,6 +28,10 @@ history.
   in the plot image; each value names the kept script version, and a fixed
   script measures again without rerunning simulations. Examples for both
   simulators are in `examples/metrics/`. [M7 step 1]
+- Simulators are data: `simulators/<name>.toml` and a card, with each
+  image's entrypoint (`docker/<name>/abc_run.py`) applying a run's
+  parameters and seed; a bad parameter fails the run with its reason in
+  `stderr.txt`. [M7 step 2]
 - `make_figure` draws result figures in the plot image; `search_files`
   searches the source and task files; `chat` keeps a conversation of tasks
   with `/tasks`, `/model`, `/effort`, `/status`, `/clean`, and `/new`;

@@ -25,6 +25,10 @@ RUN mkdir -p /opt/blocksim/src \
  && echo "${BLOCKSIM_COMMIT}" > /opt/blocksim/REVISION
 
 COPY xlsx_to_csv.py /opt/abc/xlsx_to_csv.py
+# The harness entrypoint: writes a run's parameters and seed into the source, runs BlockSim, and collects
+# the outputs (abc_run.py).
+COPY abc_run.py /opt/abc-harness/run
+RUN chmod 755 /opt/abc-harness/run
 
 # What this image holds, for the record each task keeps (docs/image-versions.md).
 RUN mkdir -p /opt/abc-harness && { \

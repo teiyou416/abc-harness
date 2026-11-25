@@ -325,11 +325,19 @@ def _code_changes(artifact_dir: Path, plan: Plan, manifest: dict[str, Any]) -> l
     lines += ["", f"Validation check: {check.get('description', '')}"]
     if result_path.exists():
         result = json.loads(result_path.read_text(encoding="utf-8"))
-        mean = "no data" if result["mean"] is None else format_value(result["mean"])
         verdict = "**passed**" if result["passed"] else "**failed; no configuration was run**"
-        lines += ["", (f"Mean {result['metric']} over {result['n']} of {result['planned']} validation runs: {mean}; "
-                       f"required {result['expected']} ± {result['tolerance']}: {verdict}. "
-                       "Runs and raw output: [validation.json](validation.json).")]  # fmt: skip
+        if "expected" in result:  # a task from before validation scripts
+            mean = "no data" if result["mean"] is None else format_value(result["mean"])
+            lines += ["", (f"Mean {result['metric']} over {result['n']} of {result['planned']} validation runs: {mean}; "
+                           f"required {result['expected']} ± {result['tolerance']}: {verdict}. "
+                           "Runs and raw output: [validation.json](validation.json).")]  # fmt: skip
+        else:
+            script = result["check_script"]
+            ran = f"[the check script]({script})" if script else "the check script"
+            lines += ["", (f"{result['n']} of {result['planned']} validation runs completed; {ran}: {verdict}. "
+                           "Runs, raw output, and the script's output: [validation.json](validation.json).")]  # fmt: skip
+            if result.get("output"):
+                lines += ["", "```text", result["output"], "```"]
     elif edited is not None:
         lines += ["", "The validation check did not finish."]
     logs = sorted((artifact_dir / "sandbox").glob("*.log")) if (artifact_dir / "sandbox").exists() else []

@@ -56,19 +56,20 @@ PLAN_SCHEMA: dict[str, Any] = {
         },
         "validation": {
             "type": "object",
-            "description": "Required with permitted_edits. A deterministic check the harness runs on your edited "
-            "source before any configuration: the mean of one plan metric over the given seeds must equal "
-            "expected within tolerance, for a case with a known answer (e.g. a closed-form result from a paper). "
-            "If it fails, the task stops.",
+            "description": "Required with permitted_edits. A check the harness runs on your edited source before "
+            "any configuration: it runs the simulator with these params and seeds, measures each run with your "
+            "metric script, then runs `script`, which must exit 0 to pass. If it fails, the task stops.",
             "properties": {
-                "description": {"type": "string", "description": "What the check shows and where expected comes from."},
+                "description": {"type": "string", "description": "What the check shows and why it passes only if "
+                                "the changed behaviour is right; where any expected value comes from."},
                 "params": {"type": "object", "description": "Parameters that differ from the baseline for the check."},
                 "seeds": {"type": "array", "items": {"type": "integer"}},
-                "metric": {"type": "string"},
-                "expected": {"type": "number"},
-                "tolerance": {"type": "number"},
+                "script": {"type": "string", "description": "Python 3 source (numpy and pandas available, no "
+                           "network). Each validation run's raw output is under /data/<run id>/ (with params.json), "
+                           "and /data/metrics.json maps run id to its metrics. Print what you checked; exit 0 if the "
+                           "check passes, non-zero if it fails. Part of the plan: changing it needs a new version."},
             },
-            "required": ["description", "params", "seeds", "metric", "expected", "tolerance"],
+            "required": ["description", "params", "seeds", "script"],
         },
         "citations": {
             "type": "array",

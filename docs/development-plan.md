@@ -165,7 +165,7 @@ All four pass in `tests/test_context.py`. `make test-live` also forces one real 
 
 **Delivered**
 
-- Plans carry `permitted_edits` (path and purpose), a `validation` check (parameters, seeds, one metric, expected value, tolerance), and `edits: false` on configurations that run the original source. The review shows all three.
+- Plans carry `permitted_edits` (path and purpose), a `validation` check (parameters, seeds, one metric, expected value, tolerance; since M7.1 a check script), and `edits: false` on configurations that run the original source. The review shows all three.
 - `tools/write_file.py` and `tools/edit_file.py` write only the permitted files, or files under `scratch/`, and only after approval. `read_file` reads and lists the original source at `source/<simulator>/`, before approval too.
 - `tools/run_command.py` is sandbox exec: the edited source is read-only at `/work/src` and `scratch/` is writable; no network, no host environment; each command and its output go to `sandbox/` and the trace, and its time counts toward the limit.
 - At `run_plan` the harness freezes the edits, refuses a change to any file the plan does not permit, saves `changes/edits.diff`, and runs the validation check on the edited source; a failed check stops the task before any configuration runs. The report has a "Code changes and validation" section.
@@ -276,3 +276,13 @@ Done 2026-11-25.
 - Live: after step 2, SimBlock and BlockSim gave identical raw output on Modal and Docker (`make test-modal`, `make test-docker`); `make test-modal` (12) and `make test-docker` (11) passed again on the merged steps 3 and 4. The judge eval with the new swapped-values case S10 scored S10 at 0 every time; agreement was 0.92 and 0.84 (floor 0.85), the gap from two cases on the 5/6 boundary.
 - Tuning: step 1 (`tune-20261125-135447`) mean 9.6, 0.6 tool errors, $0.43 per task, against 9.6 and $0.51; step 2 (`tune-20261125-145750`, with C1 and C2 from the rerun `tune-20261125-161158`) mean 9.4, 0.2 tool errors, $0.42 per task.
 - **Not verified:** a deliberately wrong selfish-mining strategy failing a validation check the agent wrote; a tuning run with steps 3 and 4, so whether agents pilot a plan before running all of it, and what that costs, is unmeasured.
+
+## M7.1: Validation check scripts
+
+Done 2026-11-25. From a review of M7 that the maintainer accepted: a mean within a tolerance cannot catch a strategy that earns a plausible average while acting at the wrong time.
+
+- A plan's `validation` holds `description`, `params`, `seeds`, and `script`: Python the harness runs in the plot image after the validation runs are measured, with each run's raw output at `/data/<run id>/` and every run's metrics in `/data/metrics.json`. Exit code 0 passes. The script is part of the plan, so the researcher approves it and changing it needs a new version; it is kept as `analysis/validation-<sha12>.py`, and `validation.json` and the report keep its output.
+- A plan.json with the old numeric check (`metric`, `expected`, `tolerance`) loads as legacy: it reports and judges, but cannot run again.
+- The prompt asks for a check a plausible bug would fail, and to copy the example metric script unchanged when its metrics match.
+
+**Acceptance.** Offline: a mean-within-tolerance script passes and fails as the numeric check did; a script that reads raw output and exits 1 stops the task with its printed reason in the stop reason and report; an old plan loads as legacy. **Not verified:** a live run in which an agent writes a check script, and a deliberately wrong strategy against it.

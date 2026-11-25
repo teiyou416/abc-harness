@@ -265,7 +265,7 @@ about the answer was removed.
 **4. Plan checks only what approval and safety need (built 2026-11-25).** Kept: the simulator
 exists; configuration names are unique and path-safe; seeds are unique
 integers; permitted edits are plain paths inside the source; a plan with edits
-has a validation check whose metric is one of the plan's metrics; each metric
+has a validation check whose script is valid Python; each metric
 has a definition. Dropped: parameter names and ranges (the entrypoint's job),
 the built-in and custom metric rules, the pinned `execution_image`, a
 quote's length limit, and the `±` a figure reading had to state; the
@@ -310,7 +310,7 @@ not run, with their metrics. In code, only what keeps the record honest:
   audits each run against its own plan's approval and validation.
 
 Prompt rules, not code: run a pilot before the full plan; a validation check
-must exercise the changed behaviour; do not change code between batches of
+must exercise the changed behaviour and should fail on a plausible bug; do not change code between batches of
 one plan without a reason the answer states.
 
 **What the agent takes on.** Writing a metric script per plan, the report

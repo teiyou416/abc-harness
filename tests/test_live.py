@@ -145,7 +145,7 @@ def test_real_model_plans_code_for_a_missing_capability(tmp_path):
     plan = reviewed[0]
     print(f"\n[edits] {plan.render()}")
     assert plan.permitted_paths, "the plan must name the files it will change"
-    assert plan.validation is not None
+    assert plan.validation is not None and "exit" in plan.validation["script"]  # a check script decides
     assert "SB-N1" in plan.data["rationale"] or "BS-N2" in plan.data["rationale"]
 
 

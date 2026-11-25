@@ -31,6 +31,8 @@ history.
   search scope; plans run in parts (`run_plan` selections, `plan_status`),
   nothing runs twice, changed code is validated again, and a task may run
   up to 4 plans. [M7 steps 1-4]
+- A plan's validation check is a script in the plan (exit 0 passes) that reads
+  the validation runs' raw output and metrics. [M7.1]
 - `make_figure` draws result figures in the plot image; `search_files`
   searches the source and task files; `chat` keeps a conversation of tasks
   with `/tasks`, `/model`, `/effort`, `/status`, `/clean`, and `/new`;
@@ -106,8 +108,8 @@ history.
 - Docker Desktop's default memory fits a PDF parse or a simulation run, not
   both at once; raise it as [Limits](project-spec.md#limits) says.
 - MinerU quality was measured on two arXiv papers only.
-- M7: no tuning run covers steps 3 and 4, and no deliberately wrong strategy
-  has been run against an agent-written validation check.
+- M7, M7.1: no tuning run covers M7 steps 3 and 4 or M7.1, and no agent has
+  yet written a check script live or faced one with a deliberately wrong strategy.
 - Semantic Scholar search has run only against a hand-written response; no
   key was available. Its venue names for FC, AFT, and ICBC are unchecked.
 

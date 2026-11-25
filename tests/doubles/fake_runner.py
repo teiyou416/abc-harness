@@ -196,11 +196,11 @@ class FakeRunner:
         return RunOutcome(0, False, 0.5, "plotted 2 configurations\n")
 
     def _measure(self, data: list[Path], script: Path, out_dir: Path) -> RunOutcome:
-        """Run a metric script locally: /data holds copies of `data`, /out is `out_dir`."""
+        """Run a metric or validation check script locally: /data holds copies of `data`, /out is `out_dir`."""
         self.metric_calls.append(script.name)
         with tempfile.TemporaryDirectory() as tmp:
             for p in data:
-                shutil.copyfile(p, Path(tmp) / p.name)
+                (shutil.copytree if p.is_dir() else shutil.copyfile)(p, Path(tmp) / p.name)
             code = script.read_text().replace('"/data"', repr(tmp)).replace('"/out"', repr(str(out_dir)))
             done = subprocess.run([sys.executable, "-I", "-c", code], check=False, capture_output=True, text=True,
                                   timeout=60)

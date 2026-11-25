@@ -164,8 +164,9 @@ def _describe(number: int, turn: Turn) -> list[str]:
                 lines.append(f"- {name}: " + "; ".join(f"{m} {c}" for m, c in zip(metrics, cells, strict=True)))
         validation = _read_json(turn.artifact_dir / "validation.json")
         if validation:
-            lines.append(f"Validation check {'passed' if validation['passed'] else 'failed'}: mean "
-                         f"{validation['metric']} {validation['mean']}")  # fmt: skip
+            detail = (f"mean {validation['metric']} {validation['mean']}" if "mean" in validation
+                      else ((validation.get("output") or "").splitlines() or [""])[-1])
+            lines.append(f"Validation check {'passed' if validation['passed'] else 'failed'}: {detail}")
     else:
         lines.append("No plan was run.")
     figures = load_index(turn.artifact_dir)

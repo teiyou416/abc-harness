@@ -104,7 +104,7 @@ history.
 
 ## Next
 
-M7 in [development-plan.md](development-plan.md): executions, so the agent
-runs part of an approved plan first and a task can execute up to 4 plans.
-Its design waits for the maintainer's review. M6, the MVP demonstration, was
-dropped.
+M7 in [development-plan.md](development-plan.md): a lighter harness, with
+metrics, parameters, and the report moved to the agent and the images, and
+runs in parts. Its design waits for the maintainer's review. M6, the MVP
+demonstration, was dropped.

@@ -23,15 +23,12 @@ history.
 - With permitted edits, the agent changes simulator source in the sandbox
   and must pass a validation check before any configuration runs;
   `abc-harness export` packages the edited source. [M5]
-- Every metric is a name and definition in the plan, computed by the
-  agent's metric script (`analysis/metrics.py`) from each run's raw output
-  in the plot image; each value names the kept script version, and a fixed
-  script measures again without rerunning simulations. Examples for both
-  simulators are in `examples/metrics/`. [M7 step 1]
-- Simulators are data: `simulators/<name>.toml` and a card, with each
-  image's entrypoint (`docker/<name>/abc_run.py`) applying a run's
-  parameters and seed; a bad parameter fails the run with its reason in
-  `stderr.txt`. [M7 step 2]
+- M7 so far: every metric is a plan-defined name and definition computed by
+  the agent's metric script (`analysis/metrics.py`, examples in
+  `examples/metrics/`) from each run's raw output, and each value names the
+  kept script; simulators are data (`simulators/<name>.toml`, a card, and
+  the image entrypoint `docker/<name>/abc_run.py`, which applies a run's
+  parameters, so a bad one fails the run with its reason). [M7 steps 1-2]
 - `make_figure` draws result figures in the plot image; `search_files`
   searches the source and task files; `chat` keeps a conversation of tasks
   with `/tasks`, `/model`, `/effort`, `/status`, `/clean`, and `/new`;
@@ -58,8 +55,10 @@ history.
   `--time-limit-seconds` and `--llm-call-limit`
   ([values](project-spec.md#limits)).
 - `trace check` audits saved approval, validation order, and reported metrics offline,
-  and runs by itself when a task that executed a plan ends (`trace_check.json`). It also
-  warns about each number in the agent's final answer that no source supports.
+  and runs by itself when a task that executed a plan ends (`trace_check.json`).
+- Plans are checked only for what approval and safety need; unconfirmed
+  citations are shown at review, not refused; the agent picks the search
+  scope. [M7 step 3]
 - `abc-harness judge` and `/judge` ask another model whether a finished task's
   answer follows from its results, on request, and keep the judgment in
   `judge.jsonl` as model-assessed advice. [M5.2]

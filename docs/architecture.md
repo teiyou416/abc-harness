@@ -108,7 +108,7 @@ checks that every module appears in this table.
 | Tools | `tools/__init__.py` | The explicit list of tools the agent can call. |
 | Tools | `tools/base.py` | `ToolContext` (shared task state), `ToolOutput` (a result with images), `ToolError` (refusal), `EndTask` (ends the task). |
 | Tools | `tools/describe_simulator.py` | Returns a simulator's capability card. |
-| Tools | `tools/search_papers.py` | Searches the first-round venues, or everything when broadened. |
+| Tools | `tools/search_papers.py` | Searches all venues and preprints, or only the venues the agent names (FC, AFT, ICBC can be named). |
 | Tools | `tools/save_paper.py` | Keeps a paper the agent read in the local library, optionally in a folder, after checking the library index for the same file, arXiv id, DOI, or title. |
 | Tools | `tools/read_paper.py` | Opens a paper's full text (arXiv HTML, or a PDF parsed by MinerU) in `papers/` and returns its source, outline, and figure and table list. |
 | Tools | `tools/read_skill.py` | The researcher's skills (`skills/<name>/SKILL.md`): loads and checks them, writes the system prompt's skills section (pinned skills whole, the others by name and description), and `read_skill` reads one on demand; the agent is offered `read_skill` only when the researcher has skills. Records each used skill with its SHA-256 in the manifest. |
@@ -133,7 +133,6 @@ checks that every module appears in this table.
 | Execution | `execution/export.py` | `abc-harness export`: packages the edited source with the plan, diff, and validation result. |
 | Execution | `execution/limits.py` | The active-time and model-call limits; waiting for the researcher and PDF parsing do not count. |
 | Execution | `execution/trace.py` | Writes `trace.jsonl`, passes each redacted event to an optional listener (the live terminal output), and summarises it. |
-| Execution | `execution/grounding.py` | Grounded numbers: finds each number of the agent's final answer in what the task saw or produced (tool results, the researcher's messages, plan, results, report tables), never in the agent's own words; `trace check` reports one without a source as a warning. |
 | Execution | `execution/trace_check.py` | Audits approval and validation order and checks saved result tables offline; `execution/task.py` also runs it when a task that executed a plan ends and keeps the verdict in `trace_check.json`. |
 | Execution | `execution/metrics.py` | Metric scripts: keeps each version of the agent's `analysis/metrics.py` as `analysis/metrics-<sha>.py` and runs it on one run's raw output in the plot image, as `nobody`, returning the plan's metrics from `/out/metrics.json`. |
 | Execution | `execution/results.py` | Copies each task that executed a plan (answer, report, results, validation, figures) to `results/<date>-<plan title>-<id>/` beside `runs/` when it ends, keeps the index `results/README.md`, and rebuilds the folder for `abc-harness results`. A convenience copy; the evidence stays in `runs/`. |
@@ -175,11 +174,12 @@ holds the definition sent to the model and the harness code that runs it;
 name. The harness validates every
 proposed plan in code before the researcher sees it, records each decision
 itself, and refuses `run_plan` for any plan version without a recorded
-approval. A rejection ends the task without another model call. A plan's
-citations pass only if each paper came from `search_papers` in the same task
-or was opened from the local library,
-and its quote appears verbatim in the paper's abstract or saved full text or
-its figure reading names a figure the agent viewed, with an uncertainty.
+approval. A rejection ends the task without another model call. The harness
+checks each citation of a plan: the paper came from `search_papers` in the same
+task or was opened from the local library, and its quote appears verbatim in
+the paper's abstract or saved full text or its figure reading names a figure
+the agent viewed. It does not refuse the plan; the review shows each citation
+it could not confirm, and the researcher decides.
 
 ## Chat sessions
 
@@ -253,34 +253,40 @@ value fails its run with the entrypoint's message. This moves the per-
 simulator logic out of the harness into `docker/<name>/`; it does not
 remove it.
 
-**3. The agent writes the report.** Today `report.md` is a template filled by
-code. Instead, the agent's final answer is the report body, and the harness
-appends only what it measured itself: the plan version and approval, the
-planned-versus-completed table, each run's metric values with links to its
-raw output, the metric script's hash, the image IDs, limits, and cost.
+**3. The agent writes the report (built 2026-11-25).** The report's body is
+the agent's final answer, under `## Agent summary`; everything else in it is
+what the harness measured itself: the plan version and approval, the
+planned-versus-completed table, the metric means, each run's values with links
+to its raw output, the metric script, the image IDs, limits, and cost. Building
+it showed the report already had that shape; only the harness's own prose
+about the answer was removed.
 
-**4. Plan checks only what approval and safety need.** Kept: the simulator
+**4. Plan checks only what approval and safety need (built 2026-11-25).** Kept: the simulator
 exists; configuration names are unique and path-safe; seeds are unique
 integers; permitted edits are plain paths inside the source; a plan with edits
 has a validation check whose metric is one of the plan's metrics; each metric
 has a definition. Dropped: parameter names and ranges (the entrypoint's job),
-the built-in and custom metric rules, and the remaining format rules;
-the researcher reviews the rest.
+the built-in and custom metric rules, the pinned `execution_image`, a
+quote's length limit, and the `±` a figure reading had to state; the
+researcher reviews the rest.
 
-**5. Citations are checked, not refused.** The harness still looks for each
+**5. Citations are checked, not refused (built 2026-11-25).** The harness still looks for each
 quote in the saved full text and each figure reading in the viewed figures,
-and the review shows the result beside each citation ("found in section 3",
-"not found"). The researcher decides; the plan is no longer sent back.
+and the review lists each citation it could not confirm under "Citation check
+by the harness", as does the agent's tool result. The researcher decides; the
+plan is no longer sent back.
 
-**6. Grounded numbers are removed.** `execution/grounding.py` and its part
+**6. Grounded numbers are removed (built 2026-11-25).** `execution/grounding.py` and its part
 of `trace check` go; the [judge](#judge) already compares the answer with the
 results. A judge evaluation case swaps two configurations' values to check
 that it notices.
 
-**7. Search scope is the agent's.** `search_papers` takes an optional list
-of venues instead of the first-round default and the `broaden` switch. A
-researcher who wants FC, AFT, and ICBC first says so in a skill; the skills
-guide gives that example.
+**7. Search scope is the agent's (built 2026-11-25).** `search_papers`
+searches all venues and preprints by default and takes an optional list of
+venues, limited to the ones the services can filter by (FC, AFT, ICBC),
+instead of the first-round default and the `broaden` switch. A researcher who
+wants those venues first says so in a skill; the skills guide gives that
+example.
 
 **8. Runs in parts, several plans per task.** `run_plan` takes optional
 `configurations` and `seeds` and runs their cross product, all of the plan by

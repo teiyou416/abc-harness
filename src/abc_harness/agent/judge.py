@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from abc_harness.agent.model import ModelClient, ModelDeadlineExceeded, price_for
-from abc_harness.execution.grounding import final_answer
+from abc_harness.execution.report import final_answer
 from abc_harness.execution.trace_check import check_task
 
 JUDGE_CALLS = 2

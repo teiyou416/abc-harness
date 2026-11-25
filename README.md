@@ -182,11 +182,8 @@ validation before formal runs, checks that every completed run kept its raw outp
 script that measured it, and checks results.json against the two metric tables in report.md. It does not
 rerun metric scripts; see [Check a result](#check-a-result) for that.
 Exit codes: 0 for consistent evidence, 1 for a contradiction, 2 for insufficient evidence
-(including older run starts without a plan version). It does not grade the agent's prose,
-but it does look for every number of the agent's final answer in what the task saw or produced
-(tool results, your messages, the plan, results, and report tables, never the agent's own words).
-A number without a source is a `WARN` line, not a failure: it may be one the agent derived, such
-as a ratio, or one it got wrong, so check it. Warnings do not change the exit code.
+(including older run starts without a plan version). It does not grade the agent's prose; ask the
+judge for that.
 The harness runs this check by itself when a task that executed a plan ends:
 the run statistics show its verdict (with the problems found, if any), and
 `trace_check.json` in the task directory keeps the full result.

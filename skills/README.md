@@ -49,6 +49,11 @@ Your skills are yours, like `papers/`: git ignores everything here except this g
 Pin a skill when it must be followed, such as a fixed setup or a tone; leave it unpinned when it is a
 reference the agent may need.
 
+For example, the agent searches all venues and preprints by default. To have it look in the blockchain
+venues first, keep a skill `venues-first` whose description is "Use whenever you search for papers" and
+whose instructions say: "Search with venues FC, AFT, and ICBC first; search all venues only when those
+give nothing relevant."
+
 ## What a skill cannot do
 
 - It cannot change approval, the limits, the files a plan may edit, or the validation check. The

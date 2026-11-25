@@ -4,8 +4,7 @@ A plan version is the SHA-256 of the plan's canonical JSON form. Any change to
 the simulator, parameters, seeds, metrics, permitted edits, or execution image
 changes the version, so an approval recorded for one version never covers
 another. Plans do not pin an execution image: the task uses the simulator's
-current image and records its ID in the manifest. A plan.json from before
-2026-11-25 may still carry `execution_image`; it loads, and it is ignored.
+current image and records its ID in the manifest.
 
 Each metric is a name and a definition; the agent's metric script computes it
 from each run's raw output (`execution/metrics.py`). A plan.json from before
@@ -19,7 +18,7 @@ import hashlib
 import json
 import re
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -37,7 +36,7 @@ REQUIRED_FIELDS = {
     "baseline": dict,
     "configurations": list,
 }
-OPTIONAL_FIELDS = {"permitted_edits": list, "validation": dict, "execution_image": str, "citations": list}
+OPTIONAL_FIELDS = {"permitted_edits": list, "validation": dict, "citations": list}
 EDIT_FIELDS = {"path", "purpose"}
 METRIC_FIELDS = {"name", "definition"}
 METRIC_NAME = re.compile(r"[a-z][a-z0-9_]{0,47}")
@@ -46,8 +45,6 @@ VALIDATION_CONFIGURATION = "validation"
 # A citation rests on a quote, or on a figure reading: a value with its uncertainty read off a figure.
 QUOTE_FIELDS = {"paper", "supports", "quote"}
 FIGURE_FIELDS = {"paper", "supports", "figure", "reading"}
-MAX_QUOTE_CHARS = 600
-IMAGE_ID = re.compile(r"sha256:[0-9a-f]{64}")
 
 
 class PlanError(ValueError):
@@ -68,6 +65,8 @@ class SimulationRunSpec:
 @dataclass(frozen=True)
 class Plan:
     data: dict[str, Any]
+    # What the harness found when it checked the citations, shown at review; not part of the version.
+    citation_notes: tuple[str, ...] = field(default=(), compare=False)
 
     @property
     def version(self) -> str:
@@ -185,6 +184,8 @@ class Plan:
                     lines.append(f"  [figure] {c['paper']} {c['figure']} supports {c['supports']}: {c['reading']} "
                                  "(read off the figure by the model; approximate)")  # fmt: skip
                     lines.append(f"           image: {figure_image_glob(c['paper'], c['figure'])} in the task directory")
+            lines += ["", "Citation check by the harness:"]
+            lines += [f"  ! {note}" for note in self.citation_notes] or ["  every quote and figure reading was found"]
         return "\n".join(lines)
 
 
@@ -211,11 +212,11 @@ def validate_plan(data: dict[str, Any]) -> Plan:
     unknown = set(data) - set(REQUIRED_FIELDS) - set(OPTIONAL_FIELDS)
     if unknown:
         raise PlanError(f"unknown plan fields: {', '.join(sorted(unknown))}")
-    for field, kind in REQUIRED_FIELDS.items():
-        if field not in data:
-            raise PlanError(f"missing plan field: {field}")
-        if not isinstance(data[field], kind):
-            raise PlanError(f"plan field {field} must be {kind.__name__}")
+    for name, kind in REQUIRED_FIELDS.items():
+        if name not in data:
+            raise PlanError(f"missing plan field: {name}")
+        if not isinstance(data[name], kind):
+            raise PlanError(f"plan field {name} must be {kind.__name__}")
     if not data["seeds"] or not all(isinstance(s, int) and not isinstance(s, bool) for s in data["seeds"]):
         raise PlanError("seeds must be a non-empty list of integers")
     if len(set(data["seeds"])) != len(data["seeds"]):
@@ -235,17 +236,11 @@ def validate_plan(data: dict[str, Any]) -> Plan:
         names.append(config["name"])
     if len(set(names)) != len(names):
         raise PlanError("configuration names must be unique")
-    if "execution_image" in data and not IMAGE_ID.fullmatch(data["execution_image"]):
-        raise PlanError("execution_image must be a full image ID (sha256: followed by 64 hex digits)")
     for citation in data.get("citations", []):
-        if not isinstance(citation, dict) or set(citation) not in (QUOTE_FIELDS, FIGURE_FIELDS):
+        if not isinstance(citation, dict) or set(citation) not in (QUOTE_FIELDS, FIGURE_FIELDS) or not all(
+            isinstance(v, str) and v.strip() for v in citation.values()
+        ):
             raise PlanError("each citation needs either paper, supports, quote or paper, supports, figure, reading")
-        if not all(isinstance(v, str) and v.strip() for v in citation.values()):
-            raise PlanError("citation fields must be non-empty text")
-        if len(citation.get("quote", "")) > MAX_QUOTE_CHARS:
-            raise PlanError(f"a citation quote may be at most {MAX_QUOTE_CHARS} characters")
-        if "reading" in citation and "±" not in citation["reading"]:
-            raise PlanError("a figure reading must state its uncertainty with ±, for example '0.954 ± 0.003'")
     get_simulator(data["simulator"])
     _validate_metrics(data["metrics"])
     for config in data["configurations"]:

@@ -217,7 +217,7 @@ def test_the_agent_cannot_choose_the_execution_image(tmp_path):
     result, runner = run(model, review, tmp_path)
     assert result.status == "not_executed"
     assert review.seen == [] and runner.runs == []
-    assert "harness chooses the simulator's image" in model.calls[1][-1]["content"][0]["content"]
+    assert "unknown plan fields: execution_image" in model.calls[1][-1]["content"][0]["content"]
 
 
 def test_a_failure_while_the_task_is_set_up_still_ends_the_task_with_a_report(tmp_path):

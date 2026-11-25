@@ -31,7 +31,7 @@ from abc_harness.literature.pdf import PdfConvert, PdfError
 
 LITERATURE_FILE = "literature.json"
 PAPERS_DIR = "papers"
-# First-round venues (docs/project-spec.md, "Literature sources").
+# Venues a search can be limited to: the ones both services can filter by (openalex.py, semantic_scholar.py).
 VENUES = ("FC", "AFT", "ICBC")
 MIN_QUOTE_CHARS = 20
 MAX_RESULTS = 10
@@ -127,12 +127,12 @@ class Library:
             library.sources = data.get("sources", {})
         return library
 
-    def search(self, query: str, broaden: bool, limit: int, time_left: float) -> tuple[list[Paper], list[str]]:
-        """Search the first-round venues, or everything when `broaden`. Returns (papers, service errors)."""
+    def search(self, query: str, venues: list[str] | None, limit: int, time_left: float) -> tuple[list[Paper], list[str]]:
+        """Search all venues and preprints, or only `venues` (some of VENUES). Returns (papers, service errors)."""
         assert self.literature is not None
         limit = max(1, min(limit, MAX_RESULTS))
-        venues = None if broaden else list(VENUES)
-        if broaden:
+        venues = venues or None
+        if venues is None:
             services = ["openalex"] + (["semantic_scholar"] if self.literature.semantic_scholar_key else [])
         else:
             services = ["semantic_scholar" if self.literature.semantic_scholar_key else "openalex"]
@@ -154,7 +154,7 @@ class Library:
                 self.papers[paper.id] = paper
             if paper not in results:
                 results.append(paper)
-        self.searches.append({"query": query, "broaden": broaden, "venues": venues, "services": services,
+        self.searches.append({"query": query, "venues": venues, "services": services,
                               "results": [p.id for p in results], "errors": errors})  # fmt: skip
         self.save()
         return results, errors

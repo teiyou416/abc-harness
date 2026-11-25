@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 from doubles.fake_runner import FakeRunner
-from doubles.metrics import metrics
+from doubles.metrics import mean_check, metrics
 from doubles.scripted_model import (
     EXAMPLE_METRICS,
     last_tool_result,
@@ -46,7 +46,7 @@ out = {"stale_rate": float(sim["Stale Blocks"]) / float(sim["Total Blocks"]), "p
 def pool_plan(**overrides):
     plan = edit_plan(metrics=[*metrics("stale_rate"), SHARE],
                      validation={"description": "honest pool earns its hash share", "params": {}, "seeds": [7],
-                                 "metric": "pool_share", "expected": 0.30, "tolerance": 0.01})  # fmt: skip
+                                 "script": mean_check("pool_share", 0.30, 0.01)})  # fmt: skip
     plan.update(overrides)
     return plan
 
@@ -145,7 +145,8 @@ def test_values_name_the_kept_script_that_computed_them(tmp_path):
     assert result.status == "completed", result.stop_reason
     d = result.artifact_dir
     validation = json.loads((d / "validation.json").read_text())
-    assert validation["passed"] and validation["mean"] == 0.301
+    assert validation["passed"] and "mean pool_share 0.301," in validation["output"]
+    assert (d / validation["check_script"]).read_text() == pool_plan()["validation"]["script"]
     rows = json.loads((d / "results.json").read_text())
     scripts = {r["metric_script"] for r in rows}
     assert len(scripts) == 1 and (d / scripts.pop()).read_text() == POOL_SCRIPT

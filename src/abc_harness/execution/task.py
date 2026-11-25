@@ -13,7 +13,6 @@ import json
 import platform
 import secrets
 import shutil
-import statistics
 import sys
 import threading
 from collections.abc import Callable
@@ -463,36 +462,39 @@ class Task:
                 self.budget.check_time()
                 require_approval(self.artifact_dir, plan.version)
                 self._run_one(spec, record, edited, plan, simulator, script)
-        passed = self._judge_validation(execution, script)
-        if passed:
+        if self._judge_validation(execution, script):
             execution.validated_source = source
             return None
-        values = [r for r in execution.validation_records if r.status == "completed"]
-        if len(values) != len(specs):
-            failed = [f"{r.run_id}: {r.error}" for r in execution.validation_records if r.status != "completed"]
-            return (f"validation check failed: only {len(values)} of {len(specs)} validation runs completed "
-                    f"({'; '.join(failed)}); no configuration was run")  # fmt: skip
-        mean = execution.validation["mean"] if execution.validation else None
-        return (f"validation check failed: mean {check['metric']} {mean:.6g} is outside "
-                f"{check['expected']} ± {check['tolerance']}; no configuration was run")  # fmt: skip
+        assert execution.validation is not None
+        return f"validation check failed: {execution.validation['output']}; no configuration was run"
 
     def _judge_validation(self, execution: Execution, script: str) -> bool:
-        """The check's verdict on the validation runs' current metrics, written to validation.json."""
+        """The check script's verdict on the validation runs and their current metrics, written to validation.json.
+        The check runs only when every validation run completed."""
         check = execution.plan.validation
         assert check is not None
         runs = execution.validation_records
-        values = [r.metrics[check["metric"]] for r in runs if r.status == "completed" and check["metric"] in r.metrics]
-        mean = statistics.fmean(values) if values else None
-        passed = len(values) == len(runs) and mean is not None and abs(mean - check["expected"]) <= check["tolerance"]
-        execution.validation = {"plan_version": execution.plan.version, "passed": passed, "metric": check["metric"],
-                                "mean": mean, "n": len(values), "planned": len(runs), "expected": check["expected"],
-                                "tolerance": check["tolerance"], "metric_script": script,
-                                "source_sha256": runs[0].source_sha256 if runs else None,
+        completed = [r for r in runs if r.status == "completed"]
+        passed, kept = False, None
+        if len(completed) != len(runs):
+            failed = "; ".join(f"{r.run_id}: {r.error}" for r in runs if r.status != "completed")
+            output = f"only {len(completed)} of {len(runs)} validation runs completed ({failed})"
+        else:
+            with self._lock:
+                self.started_containers = True
+            try:
+                passed, output, kept = metric_scripts.check(
+                    self, check["script"], {r.run_id: (self.artifact_dir / "raw" / r.run_id, r.metrics) for r in runs})
+            except MetricError as e:
+                output = str(e)
+        execution.validation = {"plan_version": execution.plan.version, "passed": passed, "output": output,
+                                "check_script": kept, "metric_script": script, "n": len(completed),
+                                "planned": len(runs), "source_sha256": runs[0].source_sha256 if runs else None,
                                 "runs": [asdict(r) for r in runs]}  # fmt: skip
         write_json(self.artifact_dir / "validation.json", execution.validation)
         self.manifest["validation_passed"] = passed
-        self.trace.event("validation_finished", plan_version=execution.plan.version, passed=passed, mean=mean,
-                         n=len(values), expected=check["expected"], tolerance=check["tolerance"])  # fmt: skip
+        self.trace.event("validation_finished", plan_version=execution.plan.version, passed=passed, n=len(completed),
+                         planned=len(runs), check_script=kept)  # fmt: skip
         return passed
 
     def _remeasure(self, script: str) -> None:

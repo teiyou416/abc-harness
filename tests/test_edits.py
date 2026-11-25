@@ -7,7 +7,7 @@ import tarfile
 
 import pytest
 from doubles.fake_runner import FakeClock, FakeRunner
-from doubles.metrics import metrics
+from doubles.metrics import mean_check, metrics
 from doubles.scripted_model import (
     ScriptedModel,
     last_tool_result,
@@ -36,7 +36,7 @@ def edit_plan(**overrides):
         "configurations": [{"name": "selfish"}, {"name": "honest", "edits": False}],
         "permitted_edits": [{"path": STRATEGY, "purpose": "node 0 withholds blocks"}],
         "validation": {"description": "Eyal and Sirer closed form", "params": {"HASH_POWERS": [1, 2]}, "seeds": [7],
-                       "metric": "node0_block_share", "expected": 0.625, "tolerance": 0.01},
+                       "script": mean_check("node0_block_share", 0.625, 0.01)},
     }  # fmt: skip
     plan.update(overrides)
     return plan
@@ -62,7 +62,8 @@ def said(model, call):
     ({"permitted_edits": [{"path": "../evil.py", "purpose": "x"}]}, "plain path"),
     ({"permitted_edits": [{"path": "/etc/passwd", "purpose": "x"}]}, "plain path"),
     ({"permitted_edits": [{"path": STRATEGY}]}, "path and a purpose"),
-    ({"metrics": metrics("stale_rate")}, "validation metric must be one of"),
+    ({"validation": {**edit_plan()["validation"], "script": "def f(:"}}, "validation script is not valid Python"),
+    ({"validation": {**edit_plan()["validation"], "script": " "}}, "validation script must be Python source"),
 ])  # fmt: skip
 def test_edit_plans_are_validated(change, message):
     data = edit_plan(**change)
@@ -81,7 +82,7 @@ def test_edits_flag_needs_permitted_edits():
 def test_review_shows_edits_validation_and_which_source_each_configuration_runs():
     text = validate_plan(edit_plan()).render()
     assert f"{STRATEGY}: node 0 withholds blocks" in text
-    assert "passes if the mean node0_block_share is 0.625 ± 0.01" in text
+    assert "passes if this script exits 0" in text and "| print(f\"mean node0_block_share" in text
     assert "honest: baseline [original source]" in text and "selfish: baseline [edited source]" in text
 
 
@@ -135,13 +136,43 @@ def test_agent_writes_tests_validates_and_runs_both_sources(tmp_path):
 
 
 def test_failed_validation_stops_the_task_before_any_configuration(tmp_path):
-    plan = edit_plan(validation={**edit_plan()["validation"], "expected": 0.33, "tolerance": 0.02})
+    plan = edit_plan(validation={**edit_plan()["validation"], "script": mean_check("node0_block_share", 0.33, 0.02)})
     result, runner, _ = run(coding_steps(plan), tmp_path)
     assert result.status == "failed"
-    assert "validation check failed: mean node0_block_share 0.625 is outside 0.33 ± 0.02" in result.stop_reason
+    assert "validation check failed: mean node0_block_share 0.625, required 0.33 ± 0.02" in result.stop_reason
     assert len(runner.runs) == 1 and runner.runs[0].startswith("validation-")
     assert all(r.status == "missing" for r in result.runs)
     assert "**failed; no configuration was run**" in (result.artifact_dir / "report.md").read_text()
+
+
+EVENT_CHECK = """import json, os, sys
+DATA = "/data"
+for run in sorted(d for d in os.listdir(DATA) if os.path.isdir(os.path.join(DATA, d))):
+    seed = json.load(open(os.path.join(DATA, run, "params.json")))["seed"]
+    print(f"{run}: seed {seed}, files {sorted(os.listdir(os.path.join(DATA, run)))}")
+print("node 0 published its private chain one block early")
+sys.exit(1)
+"""
+
+
+def test_a_check_script_reads_raw_output_and_its_reason_stops_the_task(tmp_path):
+    plan = edit_plan(validation={**edit_plan()["validation"], "script": EVENT_CHECK})
+    result, runner, _ = run(coding_steps(plan), tmp_path)
+    assert result.status == "failed" and "published its private chain one block early" in result.stop_reason
+    assert "__seed-7: seed 7, files [" in result.stop_reason and "params.json" in result.stop_reason
+    assert len(runner.runs) == 1
+    validation = json.loads((result.artifact_dir / "validation.json").read_text())
+    assert validation["passed"] is False and validation["check_script"].startswith("analysis/validation-")
+    assert "one block early" in (result.artifact_dir / "report.md").read_text()
+
+
+def test_a_plan_with_the_old_numeric_check_loads_as_legacy():
+    from abc_harness.planning.plan import Plan
+
+    old = {**edit_plan()["validation"], "metric": "node0_block_share", "expected": 0.625, "tolerance": 0.01}
+    del old["script"]
+    plan = Plan(edit_plan(validation=old))
+    assert plan.legacy and "passes if the mean node0_block_share is 0.625 ± 0.01" in plan.render()
 
 
 @pytest.mark.parametrize(("tool", "args", "message"), [

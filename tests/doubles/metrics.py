@@ -21,3 +21,14 @@ def toml_metrics(*names: str) -> str:
     """The same as a TOML `metrics = [...]` line."""
     items = ", ".join(f'{{name = "{m["name"]}", definition = "{m["definition"]}"}}' for m in metrics(*names))
     return f"metrics = [{items}]"
+
+
+def mean_check(metric: str, expected: float, tolerance: float) -> str:
+    """A validation check script: the mean of one metric over the validation runs is expected ± tolerance."""
+    return f'''import json, statistics, sys
+DATA = "/data"
+values = [m["{metric}"] for m in json.load(open(DATA + "/metrics.json")).values()]
+mean = statistics.fmean(values)
+print(f"mean {metric} {{mean:.6g}}, required {expected} ± {tolerance}")
+sys.exit(0 if abs(mean - {expected}) <= {tolerance} else 1)
+'''

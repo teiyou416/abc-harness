@@ -71,7 +71,7 @@ A quantity a plan measures in every run, given as a name and a definition the re
 _Avoid_: built-in metric, custom metric (every metric is defined by its plan since M7)
 
 **Validation check**:
-The plan's test of agent-written code: a configuration whose metric must match an expected value within a tolerance. The harness runs it once before any configuration; if it fails, the task stops.
+The plan's test of agent-written code: validation runs of the edited source and a check script, part of the plan, that reads their raw output and metrics and exits 0 to pass. The harness runs it before any configuration on that source; if it fails, the task stops.
 _Avoid_: unit test, sanity check, acceptance test
 
 **Edited source**:

@@ -9,7 +9,9 @@ current image and records its ID in the manifest.
 Each metric is a name and a definition; the agent's metric script computes it
 from each run's raw output (`execution/metrics.py`). A plan.json from before
 metric scripts lists metric names, with `custom_metrics` for the ones it
-defined; it loads for reading, and `Plan.legacy` says it cannot run again.
+defined, and one from before validation scripts has a numeric validation check
+(metric, expected, tolerance); either loads for reading, and `Plan.legacy` says
+it cannot run again.
 """
 
 from __future__ import annotations
@@ -40,7 +42,8 @@ OPTIONAL_FIELDS = {"permitted_edits": list, "validation": dict, "citations": lis
 EDIT_FIELDS = {"path", "purpose"}
 METRIC_FIELDS = {"name", "definition"}
 METRIC_NAME = re.compile(r"[a-z][a-z0-9_]{0,47}")
-VALIDATION_FIELDS = {"description", "params", "seeds", "metric", "expected", "tolerance"}
+VALIDATION_FIELDS = {"description", "params", "seeds", "script"}
+MAX_CHECK_SCRIPT_CHARS = 20_000
 VALIDATION_CONFIGURATION = "validation"
 # A citation rests on a quote, or on a figure reading: a value with its uncertainty read off a figure.
 QUOTE_FIELDS = {"paper", "supports", "quote"}
@@ -87,15 +90,21 @@ class Plan:
     @property
     def metric_definitions(self) -> dict[str, str]:
         """Metric name -> definition, in plan order."""
-        if self.legacy:
-            custom = {m["name"]: m["definition"] for m in self.data.get("custom_metrics", [])}
-            return {m: custom.get(m, f"built-in metric of {self.simulator} before metric scripts") for m in self.data["metrics"]}
-        return {m["name"]: m["definition"] for m in self.data["metrics"]}
+        custom = {m["name"]: m["definition"] for m in self.data.get("custom_metrics", [])}  # before metric scripts
+        builtin = f"built-in metric of {self.simulator} before metric scripts"
+        definitions = {}
+        for m in self.data["metrics"]:
+            if isinstance(m, str):
+                definitions[m] = custom.get(m, builtin)
+            else:
+                definitions[m["name"]] = m["definition"]
+        return definitions
 
     @property
     def legacy(self) -> bool:
-        """A plan.json from before metric scripts: metric names only. It can be read, not run."""
-        return any(isinstance(m, str) for m in self.data.get("metrics", []))
+        """A plan.json from before metric scripts (metric names only) or validation scripts (a numeric check). It
+        can be read, not run."""
+        return any(isinstance(m, str) for m in self.data.get("metrics", [])) or "expected" in (self.validation or {})
 
     @property
     def run_timeout_seconds(self) -> int:
@@ -172,7 +181,7 @@ class Plan:
                 "Validation check (run by the harness on the edited source before any configuration):",
                 f"  {check['description']}",
                 f"  parameters: {params}; seeds: {', '.join(str(s) for s in check['seeds'])}",
-                f"  passes if the mean {check['metric']} is {check['expected']} ± {check['tolerance']}",
+                *_verdict_lines(check),
                 "  If it fails, the task stops; the agent cannot change this check without a new plan version.",
             ]
         if d.get("citations"):
@@ -267,6 +276,15 @@ def _validate_metrics(metrics: list[Any]) -> None:
         raise PlanError("metric names must be unique")
 
 
+def _verdict_lines(check: dict[str, Any]) -> list[str]:
+    """How the validation check decides, as the researcher sees it: the check script, or a legacy numeric rule."""
+    if "expected" in check:
+        return [f"  passes if the mean {check['metric']} is {check['expected']} ± {check['tolerance']}"]
+    header = ("  passes if this script exits 0 (it reads each validation run's raw output under /data/<run id>/ "
+              "and every run's metrics in /data/metrics.json):")
+    return [header, *(f"    | {line}" for line in check["script"].splitlines())]
+
+
 def _validate_edits(data: dict[str, Any]) -> None:
     """Permitted edits name plain relative files; a plan that edits code must state its validation check."""
     edits = data.get("permitted_edits", [])
@@ -301,11 +319,13 @@ def _validate_edits(data: dict[str, Any]) -> None:
         raise PlanError("validation seeds must be a non-empty list of integers")
     if len(set(seeds)) != len(seeds):
         raise PlanError("validation seeds must be unique")
-    numbers = [check["expected"], check["tolerance"]]
-    if any(isinstance(n, bool) or not isinstance(n, (int, float)) for n in numbers) or check["tolerance"] <= 0:
-        raise PlanError("validation expected must be a number and tolerance a positive number")
-    if check["metric"] not in {m["name"] for m in data["metrics"]}:
-        raise PlanError("the validation metric must be one of the plan's metrics")
+    script = check["script"]
+    if not isinstance(script, str) or not script.strip() or len(script) > MAX_CHECK_SCRIPT_CHARS:
+        raise PlanError(f"the validation script must be Python source of at most {MAX_CHECK_SCRIPT_CHARS} characters")
+    try:
+        compile(script, "validation check", "exec")
+    except SyntaxError as e:
+        raise PlanError(f"the validation script is not valid Python: line {e.lineno}: {e.msg}") from e
 
 
 def figure_image_glob(paper_id: str, label: str) -> str:

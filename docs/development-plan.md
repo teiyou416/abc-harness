@@ -256,7 +256,7 @@ All four passed. Live equality on 2026-11-25 (SimBlock's wall-clock line and the
 
 Dropped by the maintainer. The selfish-mining demonstration it planned is covered by the tuning tasks C1 (BlockSim) and C2 (SimBlock), which implement the strategy, pass a validation check against Eyal and Sirer (2014), sweep mining-power shares, and report; see [tuning](test/tuning.md). Two acceptance checks from the specification were never run against real components and are listed in [status](status.md): a deliberately omitted run reported as missing, and a task stopped by a limit on the Modal runner.
 
-**Open decision (2026-11-19), still open.** A task executes at most one plan. Whether one task may execute several plans, each approved separately and sharing the task's limits, is settled in [M7](#m7-lightweight-harness-planned): up to 4 plans per task.
+**Open decision (2026-11-19), settled.** A task executes at most one plan. Whether one task may execute several plans, each approved separately and sharing the task's limits, is settled in [M7](#m7-lightweight-harness-planned): up to 4 plans per task.
 
 ## M7: Lightweight harness (planned)
 

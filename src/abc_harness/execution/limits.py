@@ -8,7 +8,7 @@ from contextlib import contextmanager
 
 DEFAULT_TIME_LIMIT_SECONDS = 2 * 60 * 60
 DEFAULT_LLM_CALL_LIMIT = 500
-DEFAULT_CLOUD_LIMIT_USD = 2.0
+DEFAULT_CLOUD_LIMIT_USD = 3.0  # about an hour of 8 default sandboxes at once
 
 
 class LimitReached(Exception):

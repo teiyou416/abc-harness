@@ -15,6 +15,8 @@ history.
   capability cards and chooses a simulator, or reads only the card of the one
   the researcher names, asks clarification questions, and proposes plans; the approved version runs. [M2, M3]
 - Long tasks compress their context and archive it in `history.md`. [M2.5]
+- The agent's rules say which are required (Must) and which are defaults; it
+  plans one seed to check that a simulation runs, several to compare.
 - The agent searches for papers, reads arXiv full texts, views figures, and
   opens PDFs from the local library (`papers/`) on demand, parsed by
   MinerU, and keeps papers there with `save_paper`; the harness checks every
@@ -95,7 +97,7 @@ history.
   each start) under the input box and in `/status`. [M5.4 step 3]
 - `make check` runs ruff and 343 offline tests; `make test-docker` runs 11
   Docker tests, `make test-modal` runs 12 tests in real Modal Sandboxes, and
-  `make test-live` runs 19 tests against the model APIs and literature
+  `make test-live` runs 20 tests against the model APIs and literature
   services.
 
 ## Broken or not verified

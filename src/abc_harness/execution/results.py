@@ -2,8 +2,9 @@
 
 `runs/<task_id>/` stays the record and the evidence; `results/` is a convenience copy beside it
 (`runs_root.parent / "results"`). Each task that executed a plan gets one folder named by date, plan title,
-and the end of its task ID, and `results/README.md` lists them all, newest first, with the source directory
-of each. Copying is safe because a finished task's files no longer change; a judgment added later only
+and the end of its task ID, holding what the researcher reads: the answer, report, results, figures, and in
+`code/` the metric script that computed the values and any edits the agent made to the simulator, as a diff.
+`results/README.md` lists them all, newest first, with the source directory of each. Copying is safe because a finished task's files no longer change; a judgment added later only
 changes the index, which `write_index` rebuilds.
 """
 
@@ -32,9 +33,9 @@ def folder_name(task_id: str, title: str) -> str:
     return f"{day}-{slug}-{task_id.rsplit('-', 1)[-1]}"
 
 
-def publish(task_dir: Path, root: Path) -> Path | None:
-    """Copy a task that executed a plan into `root` and rebuild the index. Returns the folder, or None for a
-    task with no executed plan (a chat reply, a rejected plan), which has no results to show."""
+def publish(task_dir: Path, root: Path, index: bool = True) -> Path | None:
+    """Copy a task that executed a plan into `root` and, with `index`, rebuild the index. Returns the folder,
+    or None for a task with no executed plan (a chat reply, a rejected plan), which has no results to show."""
     plan = _read_json(task_dir / "plan.json")
     manifest = _read_json(task_dir / "manifest.json")
     if plan is None or manifest is None:
@@ -52,18 +53,41 @@ def publish(task_dir: Path, root: Path) -> Path | None:
             shutil.copy2(figure, out / "figures" / figure.name)
     if not any((out / "figures").iterdir()):
         (out / "figures").rmdir()
+    _copy_code(task_dir, out / "code")
     info = {"task_id": task_id, "source": str(task_dir.resolve()), "title": plan.get("title", ""),
             "question": manifest.get("question") or plan.get("question", ""), "status": manifest.get("status", "")}  # fmt: skip
     (out / TASK_FILE).write_text(json.dumps(info, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    write_index(root)
+    if index:
+        write_index(root)
     return out
+
+
+def _copy_code(task_dir: Path, code: Path) -> None:
+    """The metric scripts the results name (usually one) and the agent's edits to the simulator: one diff per
+    edited source version that ran, or the single diff of an older task."""
+    scripts = {r.get("metric_script") for r in _read_json(task_dir / "results.json") or [] if r.get("metric_script")}
+    edits = sorted((task_dir / "changes").glob("edits-*.diff")) or [task_dir / "changes" / "edits.diff"]
+    files = [task_dir / s for s in sorted(scripts)] + edits
+    for f in (f for f in files if f.is_file()):
+        code.mkdir(exist_ok=True)
+        shutil.copy2(f, code / f.name)
 
 
 def publish_all(runs_root: Path) -> list[Path]:
     """Rebuild `results/` from every task under `runs_root` that executed a plan, the older ones included."""
     root = results_root(runs_root)
     tasks = sorted(d for d in runs_root.iterdir() if d.is_dir() and (d / "plan.json").exists()) if runs_root.is_dir() else []
-    return [out for d in tasks if (out := publish(d, root)) is not None]
+    folders = [out for d in tasks if (out := publish(d, root, index=False)) is not None]
+    if folders:
+        write_index(root)  # once, after every copy
+    return folders
+
+
+def folder_of(task_dir: Path) -> Path | None:
+    """The task's folder in `results/`, if it was copied there."""
+    plan = _read_json(task_dir / "plan.json")
+    out = results_root(task_dir.parent) / folder_name(task_dir.name, str((plan or {}).get("title") or ""))
+    return out if plan is not None and (out / TASK_FILE).is_file() else None
 
 
 def write_index(root: Path) -> None:

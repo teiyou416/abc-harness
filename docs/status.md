@@ -12,9 +12,8 @@ history.
 - `abc-harness run <plan>` reviews a hand-written plan and, after approval,
   runs SimBlock or BlockSim (Bitcoin model) in Docker. [M1, M3]
 - `abc-harness ask` and `abc-harness chat` run the agent: it reads both
-  capability cards and chooses a simulator, or reads only the card of the
-  one the researcher names (live-tested 2026-11-26), asks clarification questions, and
-  proposes plans; the approved version runs. [M2, M3]
+  capability cards and chooses a simulator, or reads only the card of the one
+  the researcher names, asks clarification questions, and proposes plans; the approved version runs. [M2, M3]
 - Long tasks compress their context and archive it in `history.md`. [M2.5]
 - The agent searches for papers, reads arXiv full texts, views figures, and
   opens PDFs from the local library (`papers/`) on demand, parsed by
@@ -110,8 +109,6 @@ history.
 - MinerU quality was measured on two arXiv papers only.
 - M7, M7.1: no tuning run covers M7 steps 3 and 4 or M7.1, and no agent has
   yet written a check script live or faced one with a deliberately wrong strategy.
-- The judge no longer sees an evidence check (`trace check` was removed on
-  2026-11-26); `make eval-judge` has not been rerun with the changed rubric.
 - Semantic Scholar search has run only against a hand-written response; no
   key was available. Its venue names for FC, AFT, and ICBC are unchecked.
 

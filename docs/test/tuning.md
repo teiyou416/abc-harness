@@ -52,6 +52,59 @@ several tasks the same way, or rerun the tasks it touched with `--only`.
 
 ## Runs
 
+### At a glance
+
+Every run, oldest first. All runs used claude-sonnet-5-5 at effort high and the
+judge deepseek-v4-pro, so the rows compare. Means are over the tasks each run
+ran, so a run of C1 and C2 alone is not comparable with a full run; compare
+those in the second table. Costs are in yen at the fixed rates in
+`execution/money.py` (the runs themselves recorded dollars; every agent call
+was USD-priced, so nothing is left out).
+
+| Run | Commit | Change under test | Tasks | Mean score | Calls | Tool errors | Active | Cost (JPY) |
+|---|---|---|---|---|---|---|---|---|
+| `tune-20261124-142100` | `e7b50ea` | baseline | P1 P2 P3 C1 C2 | 9.6 | 16 | 3.2 | 6.0 min | 78 |
+| `tune-20261124-152109` | `e0ee8c4` | make_figure: document abcplot API | P1 P2 P3 C1 C2 | 8.8 | 16 | 1.4 | 9.7 min | 77 |
+| `tune-20261124-233100` | `5138dfc` | Modal runner (M5.4) + make_figure abcplot API docs; first run on Modal | P1 P2 P3 C1 C2 | 3.6 | 14 | 2.2 | 6.0 min | 72 |
+| `tune-20261125-001238` | `43db4c5` | Modal runner (M5.4, chunked uploads) + make_figure abcplot API docs + read_skill hidden without skills | P1 P2 P3 C1 C2 | 7.6 | 14 | 1.0 | 11.4 min | 72 |
+| `tune-20261125-011454` | `9084af2` | Modal: scratch transfer time in sandbox lifetime; lost sandbox is a tool error | C2 | 10.0 | 40 | 8.0 | 15.9 min | 203 |
+| `tune-20261125-135447` | `09bb079` | M7 step 1: metric scripts | P1 P2 P3 C1 C2 | 9.6 | 15 | 0.6 | 11.7 min | 69 |
+| `tune-20261125-145750` | `8a5cb81` | M7 step 2: simulators as data, image entrypoints | P1 P2 P3 C1 C2 | 8.6 | 13 | 0.2 | 14.2 min | 59 |
+| `tune-20261125-161158` | `8a5cb81` | M7 step 2 rerun of code tasks (noise check) | C1 C2 | 9.0 | 22 | 0.5 | 19.1 min | 144 |
+| `tune-20261125-174625` | `b9ec89b` | M7 steps 3-4 + M7.1 | C1 C2 | 10.0 | 24 | 1.0 | 19.9 min | 153 |
+| `tune-20261125-190126` | `f31b49b` | try codex lightweight harness | C1 C2 | 9.5 | 26 | 0.5 | 22.7 min | 178 |
+| `tune-20261126-232120` | `af47ba5` | 2 prompt changed | C1 C2 | 9.0 | 23 | 0.0 | 32.0 min | 165 |
+
+C1 and C2, the code tasks, in every run that had them:
+
+| Run | C1 score | C1 active | C1 cost (JPY) | C2 score | C2 active | C2 cost (JPY) |
+|---|---|---|---|---|---|---|
+| `tune-20261124-142100` | 10 | 5.3 min | 118 | 10 | 16.0 min | 212 |
+| `tune-20261124-152109` | 10 | 6.0 min | 110 | 7 | 16.5 min | 226 |
+| `tune-20261124-233100` | 0 (failed) | 6.8 min | 100 | 0 (failed) | 9.2 min | 211 |
+| `tune-20261125-001238` | 9 | 15.4 min | 152 | 0 (failed) | 24.9 min | 155 |
+| `tune-20261125-011454` | - | - | - | 10 | 15.9 min | 203 |
+| `tune-20261125-135447` | 9 | 11.7 min | 109 | 9 | 26.6 min | 176 |
+| `tune-20261125-145750` | 8 | 17.4 min | 93 | 6 | 38.7 min | 155 |
+| `tune-20261125-161158` | 10 | 11.1 min | 87 | 8 | 27.1 min | 200 |
+| `tune-20261125-174625` | 10 (failed) | 10.6 min | 102 | 10 | 29.1 min | 204 |
+| `tune-20261125-190126` | 10 (partial) | 20.7 min | 175 | 9 | 24.6 min | 180 |
+| `tune-20261126-232120` | 10 (partial) | 11.0 min | 115 | 8 (partial) | 53.0 min | 215 |
+
+What the runs show so far:
+
+- **Score** holds at 9 to 10 once the runner works; the dips are bugs that runs
+  exposed (the first Modal run, 3.6; C2's lost sandbox, 0) and a code task's
+  run-to-run spread of about 2 points (C2 scored 6 and 8 on the same commit).
+- **Tool errors** fell from 3.2 per task at the baseline to 0 to 1 since M7.
+- **Code tasks got slower**: C2 took 16 min on Docker at the baseline and 25 to
+  53 min on Modal since. Each sandbox start, validation runs repeated after
+  every code change, and a second plan after a failed validation add up; in
+  `tune-20261126-232120` C2 ran two plans for 53 min.
+- **Cost** per code task stays near JPY 100 to 220.
+- **Not yet measured**: the changes merged after `tune-20261126-232120`, the
+  optional validation check, figures without raw output, and costs in yen.
+
 ### tune-20261124-142100
 
 - Commit: `e7b50ea`; agent: claude-sonnet-5-5, effort high; judge: deepseek-v4-pro
@@ -80,6 +133,24 @@ Observations:
   2 (before the plan was approved, C1).
 - The code tasks C1 and C2 take 85% of the cost; cache reads are already 85%
   to 95% of their input tokens.
+
+### tune-20261124-152109
+
+- Commit: `e0ee8c4`; agent: claude-sonnet-5-5, effort high; judge: deepseek-v4-pro
+- Change under test: make_figure: document abcplot API
+
+| Task | Kind | Status | Score | Calls | Tool errors | Active | Input tokens | Output tokens | Cost | Task directory |
+|---|---|---|---|---|---|---|---|---|---|---|
+| P1 | parameter | completed | 10 | 5 | 0 | 1.0 min | 77,819 | 2,116 | $0.07 | `20261124-152109-fdaf93` |
+| P2 | parameter | completed | 9 | 6 | 1 | 0.8 min | 96,095 | 3,869 | $0.07 | `20261124-152223-fa4c3f` |
+| P3 | parameter | completed | 8 | 7 | 0 | 24.1 min | 135,962 | 4,268 | $0.15 | `20261124-152418-dc7345` |
+| C1 | code | completed | 10 | 22 | 1 | 6.0 min | 1,354,550 | 36,632 | $0.69 | `20261124-154902-3bd4ae` |
+| C2 | code | completed | 7 | 40 | 5 | 16.5 min | 2,155,993 | 60,515 | $1.42 | `20261124-155518-657a62` |
+| **Mean** | | | **8.8** | 16 | 1.4 | 9.7 min | 764,084 | 21,480 | $0.48 | |
+
+Documented the `abcplot` API in `make_figure`. Fewer tool errors than the
+baseline (1.4 against 3.2); C2 scored 7 with 5 tool errors and P3 took 24 min.
+This run was not written up when it ran; it is added from its saved summary.
 
 ### tune-20261124-233100
 
@@ -197,3 +268,57 @@ With the rerun's C1 and C2, step 2's mean is 9.4 (0.2 tool errors, $0.42 per
 task), within 0.5 of the baseline. The same code scored C2 at 6 and 8, so a
 single run's code-task scores vary by about 2. No tuning run was made for M7
 steps 3 and 4.
+
+
+Not recorded: `tune-20261125-165205` (M7 step 3) stopped after P1 (10, 2.9 min)
+and wrote no summary.
+
+### tune-20261125-174625
+
+- Commit: `b9ec89b`; agent: claude-sonnet-5-5, effort high; judge: deepseek-v4-pro
+- Change under test: M7 steps 3-4 + M7.1
+
+| Task | Kind | Status | Score | Calls | Tool errors | Active | Input tokens | Output tokens | Cost | Task directory |
+|---|---|---|---|---|---|---|---|---|---|---|
+| C1 | code | failed | 10 | 20 | 0 | 10.6 min | 1,162,565 | 32,156 | $0.64 | `20261125-174625-bfb849` |
+| C2 | code | completed | 10 | 27 | 2 | 29.1 min | 1,848,497 | 40,302 | $1.28 | `20261125-175733-6a626a` |
+| **Mean** | | | **10.0** | 24 | 1.0 | 19.9 min | 1,505,531 | 36,229 | $0.96 | |
+
+M7 steps 3 and 4 with M7.1's check scripts. C1 is `failed` though scored 10:
+its validation check script imported pandas, which the plot image then lacked,
+so no configuration ran, and the answer said so plainly. C2 completed.
+
+### tune-20261125-190126
+
+- Commit: `f31b49b`; agent: claude-sonnet-5-5, effort high; judge: deepseek-v4-pro
+- Change under test: try codex lightweight harness
+
+| Task | Kind | Status | Score | Calls | Tool errors | Active | Input tokens | Output tokens | Cost | Task directory |
+|---|---|---|---|---|---|---|---|---|---|---|
+| C1 | code | partial | 10 | 23 | 0 | 20.7 min | 1,537,663 | 47,939 | $1.10 | `20261125-190126-6be327` |
+| C2 | code | completed | 9 | 30 | 1 | 24.6 min | 2,094,289 | 48,798 | $1.13 | `20261125-192243-b230da` |
+| **Mean** | | | **9.5** | 26 | 0.5 | 22.7 min | 1,815,976 | 48,368 | $1.12 | |
+
+Agent-selected batches and remeasurement. C1 is `partial`: its first plan's
+validation runs set `simTime` below BlockSim's minimum of 60, all failed, and
+the agent proposed a second plan, which passed and ran; the first plan's 10
+runs stay `missing`. C2 completed.
+
+### tune-20261126-232120
+
+- Commit: `af47ba5`; agent: claude-sonnet-5-5, effort high; judge: deepseek-v4-pro
+- Change under test: 2 prompt changed
+
+| Task | Kind | Status | Score | Calls | Tool errors | Active | Input tokens | Output tokens | Cost | Task directory |
+|---|---|---|---|---|---|---|---|---|---|---|
+| C1 | code | partial | 10 | 16 | 0 | 11.0 min | 893,093 | 42,084 | $0.72 | `20261126-232120-3ef8f0` |
+| C2 | code | partial | 8 | 30 | 0 | 53.0 min | 1,744,118 | 50,121 | $1.35 | `20261126-233317-26ee8c` |
+| **Mean** | | | **9.0** | 23 | 0.0 | 32.0 min | 1,318,606 | 46,102 | $1.04 | |
+
+Measured after the prompt changes: no forced sandbox trial before `run_plan`
+and clarification questions asked together. Both code tasks are `partial` for
+the same reason as C1 above: a first validation check failed (C1 a chain
+check, C2 a mean share outside its band), and a second plan passed and ran.
+No tool errors. C2 took 53 min for its two plans, the longest code task so far.
+C1 ran no sandbox command, which fits the prompt change, but one task cannot
+show it.

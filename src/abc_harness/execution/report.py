@@ -178,6 +178,16 @@ def write_report(
     (artifact_dir / "report.md").write_text("\n".join(lines), encoding="utf-8")
 
 
+def metric_stats(records: list[RunRecord], metric: str) -> tuple[float | None, float | None, int]:
+    """(mean, sample standard deviation, n) of one metric over the completed runs that have a value for it; the
+    mean is None without values and the deviation None below two. The one rule for the report's table and the
+    statistics run_plan gives the agent, so the agent's answer and the table the judge reads agree."""
+    values = [r.metrics[metric] for r in records if r.status == "completed" and metric in r.metrics]
+    mean = statistics.fmean(values) if values else None
+    sd = statistics.stdev(values) if len(values) > 1 else None
+    return mean, sd, len(values)
+
+
 def metric_rows(records: list[RunRecord], metrics: list[str]) -> list[tuple[str, list[str]]]:
     """Per configuration, each metric as "mean ± sd (n=k)" over completed runs, or "no data"."""
     by_config: dict[str, list[RunRecord]] = {}
@@ -185,16 +195,15 @@ def metric_rows(records: list[RunRecord], metrics: list[str]) -> list[tuple[str,
         by_config.setdefault(r.configuration, []).append(r)
     rows = []
     for name, rs in by_config.items():
-        done = [r for r in rs if r.status == "completed"]
         cells = []
         for metric in metrics:
-            values = [r.metrics[metric] for r in done if metric in r.metrics]
-            if not values:
+            mean, sd, n = metric_stats(rs, metric)
+            if mean is None:
                 cells.append("no data")
-            elif len(values) == 1:
-                cells.append(f"{format_value(values[0])} (n=1)")
+            elif sd is None:
+                cells.append(f"{format_value(mean)} (n=1)")
             else:
-                cells.append(f"{format_value(statistics.fmean(values))} ± {format_value(statistics.stdev(values))} (n={len(values)})")
+                cells.append(f"{format_value(mean)} ± {format_value(sd)} (n={n})")
         rows.append((name, cells))
     return rows
 

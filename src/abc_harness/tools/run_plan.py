@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import json
-import statistics
 from typing import Any
 
 from abc_harness.execution.metrics import NoMetricScript
+from abc_harness.execution.report import metric_stats
 from abc_harness.execution.task import MAX_PLANS, STOPPED, RunRefused, Task
 from abc_harness.planning.approval import NotApproved
 from abc_harness.planning.plan import Plan
@@ -70,12 +70,8 @@ def run_summary(task: Task, plan: Plan, status: str, reason: str) -> dict[str, A
         done = [r for r in rs if r.status == "completed"]
         stats = {}
         for metric in plan.metrics:
-            values = [r.metrics[metric] for r in done if metric in r.metrics]
-            stats[metric] = {
-                "mean": statistics.fmean(values) if values else None,
-                "stdev": statistics.stdev(values) if len(values) > 1 else None,
-                "n": len(values),
-            }
+            mean, sd, n = metric_stats(rs, metric)
+            stats[metric] = {"mean": mean, "stdev": sd, "n": n}
         by_config[config["name"]] = {
             "planned_runs": len(rs),
             "completed_runs": len(done),

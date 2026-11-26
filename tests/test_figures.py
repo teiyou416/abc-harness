@@ -35,8 +35,8 @@ abcplot.save(fig)
 CAPTION = "Stale rate per configuration; mean ± sample standard deviation over 2 seeds."
 
 
-def figure_call(name="stale-rate", script=SCRIPT, caption=CAPTION):
-    return tool_turn("make_figure", {"name": name, "script": script, "caption": caption})
+def figure_call(name="stale-rate", script=SCRIPT, caption=CAPTION, **extra):
+    return tool_turn("make_figure", {"name": name, "script": script, "caption": caption, **extra})
 
 
 def run(tmp_path, steps, runner=None, budget=None):
@@ -64,7 +64,7 @@ def test_the_agent_draws_sees_and_reports_a_figure(tmp_path):
 
     call = runner.plot_calls[0]
     assert call["script"] == SCRIPT
-    assert call["data"] == ["plan.json", "raw", "results.json"]  # only this task's results
+    assert call["data"] == ["plan.json", "results.json"]  # only this task's results, no raw output unasked
     assert {r["status"] for r in call["results"]} == {"completed"}  # results.json was current when drawn
 
     task_dir = result.artifact_dir
@@ -158,3 +158,19 @@ def test_a_model_that_cannot_see_images_gets_the_figure_saved_but_not_shown(tmp_
     assert isinstance(drawn, str) and "cannot see images, so the figure is saved and in the report" in drawn
     assert (result.artifact_dir / "figures" / "stale-rate.png").exists()
     assert "cannot see images, so it cannot read a figure" in model.calls[5][-1]["content"][0]["content"]
+
+
+def test_raw_output_is_sent_only_for_the_runs_a_figure_names(tmp_path):
+    result, model, runner = run(tmp_path, after_run(
+        figure_call(name="one", raw_runs=["base__seed-1"]),
+        figure_call(name="every", raw_runs=["all"]),
+        figure_call(name="typo", raw_runs=["base__seed-9"]),
+        text_turn("Done.")))  # fmt: skip
+    assert result.status == "completed", result.stop_reason
+    one, every = runner.plot_calls
+    assert one["data"] == ["plan.json", "raw", "results.json"] and one["raw_runs"] == ["base__seed-1"]
+    assert len(every["raw_runs"]) == len({r.run_id for r in result.runs if r.status == "completed"}) > 1
+    assert "no raw output for base__seed-9" in str(model.calls[6][-1]["content"][0]["content"])
+    figures = result.artifact_dir / "figures"
+    assert not list(figures.glob(".raw-*"))  # the hard-linked selection is removed after drawing
+    assert json.loads((figures / "index.json").read_text())["one"]["raw_runs"] == ["base__seed-1"]

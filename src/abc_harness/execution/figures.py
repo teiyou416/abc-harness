@@ -14,6 +14,7 @@ cannot prevent; keeping the script beside the figure makes that visible.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 from dataclasses import dataclass
@@ -35,7 +36,8 @@ INDEX_FILE = "figures/index.json"
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,47}$")
 MAX_PNG_BYTES = 5_000_000
 MAX_PNG_EDGE = 4000
-DATA_FILES = ("results.json", "plan.json", "validation.json", "raw")
+DATA_FILES = ("results.json", "plan.json", "validation.json")
+RAW_DIR = "raw"  # sent only on request: a large task's raw output is hundreds of MB to upload per figure
 
 
 class FigureError(Exception):
@@ -57,8 +59,11 @@ def load_index(artifact_dir: Path) -> dict[str, dict[str, Any]]:
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
-def draw(task: Task, name: str, script: str, caption: str) -> DrawnFigure:
-    """Run one figure script in the plot image and keep its output. Raises FigureError or LimitReached."""
+def draw(task: Task, name: str, script: str, caption: str, raw_runs: list[str] | None = None) -> DrawnFigure:
+    """Run one figure script in the plot image and keep its output. Raises FigureError or LimitReached.
+
+    The script gets results.json, plan.json, and validation.json. `raw_runs` adds raw output under /data/raw/:
+    ["all"] for every run, or the run IDs named; without it no raw output is sent."""
     if not NAME.match(name):
         raise FigureError("name must be 1 to 48 lowercase letters, digits, or hyphens, e.g. 'revenue-vs-alpha'")
     try:
@@ -77,13 +82,20 @@ def draw(task: Task, name: str, script: str, caption: str) -> DrawnFigure:
     shutil.rmtree(staging, ignore_errors=True)
     staging.mkdir()
     data = [root / f for f in DATA_FILES if (root / f).exists()]
+    raw_copy = folder / f".raw-{name}"
+    shutil.rmtree(raw_copy, ignore_errors=True)
+    if raw_runs:
+        data.append(_raw_selection(root / RAW_DIR, raw_runs, raw_copy))
 
     task.figure_calls += 1
     timeout = min(PLOT_TIMEOUT_SECONDS, task.budget.remaining_seconds)
     task.started_containers = True
     task.trace.event("figure_started", name=name, call=task.figure_calls, timeout_seconds=timeout)
-    outcome = task.runner.plot(image_id, task.task_id, f"figure-{task.figure_calls}", data, script_path, staging,
-                               timeout)  # fmt: skip
+    try:
+        outcome = task.runner.plot(image_id, task.task_id, f"figure-{task.figure_calls}", data, script_path, staging,
+                                   timeout)  # fmt: skip
+    finally:
+        shutil.rmtree(raw_copy, ignore_errors=True)
     output = outcome.output[-4000:]
     (folder / f"{name}.log").write_text(outcome.output, encoding="utf-8")
     try:
@@ -117,9 +129,32 @@ def draw(task: Task, name: str, script: str, caption: str) -> DrawnFigure:
     index[name] = {"caption": caption, "png": f"{FIGURES_DIR}/{name}.png", "svg": svg,
                    "script": f"{FIGURES_DIR}/{name}.py", "log": f"{FIGURES_DIR}/{name}.log",
                    "plot_image_id": image_id, "drawn_at": datetime.now().astimezone().isoformat(timespec="seconds"),
-                   "data": [p.name for p in data]}  # fmt: skip
+                   "data": [p.name for p in data], "raw_runs": raw_runs or []}  # fmt: skip
     (root / INDEX_FILE).write_text(json.dumps(index, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     task.manifest["plot_image_id"] = image_id
     task.trace.event("figure_finished", name=name, ok=True, exit_code=0, png=f"{FIGURES_DIR}/{name}.png",
                      duration_seconds=round(outcome.duration_seconds, 3))  # fmt: skip
     return DrawnFigure(name, f"{FIGURES_DIR}/{name}.png", svg, f"{FIGURES_DIR}/{name}.py", png, output)
+
+
+def _raw_selection(raw: Path, runs: list[str], copy: Path) -> Path:
+    """The raw output to send: the whole folder for ["all"], else a folder of hard links to the named runs."""
+    if not raw.is_dir():
+        raise FigureError("this task has no raw output yet")
+    if runs == ["all"]:
+        return raw
+    unknown = [r for r in runs if not (raw / r).is_dir()]
+    if unknown:
+        known = ", ".join(sorted(p.name for p in raw.iterdir() if p.is_dir())[:20])
+        raise FigureError(f"no raw output for {', '.join(unknown)}; runs with raw output include: {known}")
+    target = copy / RAW_DIR
+    for run in runs:
+        shutil.copytree(raw / run, target / run, copy_function=_link_or_copy)
+    return target
+
+
+def _link_or_copy(src: str, dst: str) -> None:
+    try:
+        os.link(src, dst)
+    except OSError:
+        shutil.copy2(src, dst)

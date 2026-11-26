@@ -203,3 +203,21 @@ def test_run_summary_tolerates_records_without_a_metric():
     execution = SimpleNamespace(plan=plan, records=[done], validation=None)
     summary = run_summary(SimpleNamespace(executions=[execution], manifest={}), plan, "ok", "")
     assert summary["configurations"]["honest"]["metrics"]["pool_share"]["n"] == 0
+
+
+def test_one_statistics_rule_for_the_report_table_and_the_agents_run_summary():
+    import statistics
+
+    from abc_harness.execution.report import metric_rows, metric_stats
+    from abc_harness.execution.task import RunRecord
+
+    def run(seed, status, **metrics):
+        return RunRecord(f"a__seed-{seed}", "a", seed, {}, status=status, metrics=metrics)
+
+    records = [run(1, "completed", t90_ms=400.0, share=0.4), run(2, "completed", t90_ms=440.0),  # share null here
+               run(3, "failed", t90_ms=9999.0), run(4, "missing")]
+    assert metric_stats(records, "t90_ms") == (420.0, statistics.stdev([400.0, 440.0]), 2)  # failed runs left out
+    assert metric_stats(records, "share") == (0.4, None, 1)  # one value: no deviation
+    assert metric_stats(records, "orphan_rate") == (None, None, 0)
+    assert metric_rows(records, ["t90_ms", "share", "orphan_rate"]) == [
+        ("a", [f"420.0 ± {statistics.stdev([400.0, 440.0]):.1f} (n=2)", "0.4000 (n=1)", "no data"])]

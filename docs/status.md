@@ -97,7 +97,7 @@ history.
   each start) under the input box and in `/status`. [M5.4 step 3]
 - `make check` runs ruff and 343 offline tests; `make test-docker` runs 11
   Docker tests, `make test-modal` runs 12 tests in real Modal Sandboxes, and
-  `make test-live` runs 20 tests against the model APIs and literature
+  `make test-live` runs 21 tests against the model APIs and literature
   services.
 
 ## Broken or not verified

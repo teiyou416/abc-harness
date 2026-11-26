@@ -162,6 +162,26 @@ def test_real_model_reads_only_the_card_of_a_named_simulator(tmp_path):
     assert "BS-" not in reviewed[0].data["rationale"]
 
 
+def test_real_model_asks_independent_questions_together(tmp_path):
+    secrets = Secrets.load(ROOT / ".env")
+    if not secrets.has("ANTHROPIC_API_KEY"):
+        pytest.skip("ANTHROPIC_API_KEY is not set in .env")
+    asked = []
+
+    def answer(question):
+        asked.append(question)
+        return "Use your defaults."
+
+    question = ("Use SimBlock to compare block propagation between a small and a large network. I have specific "
+                "network sizes in mind, and a specific propagation metric; ask me for both before planning.")
+    result = run_agent_task(question, AnthropicModel(secrets.get("ANTHROPIC_API_KEY")), FakeRunner(), answer,
+                            lambda plan: ("reject", "live test: stop before running"), runs_root=tmp_path / "runs",
+                            budget=Budget(llm_call_limit=15), redact=secrets.redact)  # fmt: skip
+    print(f"\nASKED {len(asked)} time(s): {asked}")
+    assert result.status == "rejected", result.stop_reason
+    assert len(asked) == 1 and asked[0].count("?") >= 2, "two independent questions belong in one call"
+
+
 def test_real_model_plans_code_for_a_missing_capability(tmp_path):
     """Selfish mining is in neither simulator (SB-N1, BS-N2). Since M5 the agent proposes permitted edits and a
     validation check instead of giving up; the review rejects the plan, so no code is written."""

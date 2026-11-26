@@ -18,7 +18,7 @@ once, unattended:
   [AGENTS.md](../../AGENTS.md).
 - After each task, the judge scores the final answer
   (`conclusion_supported`, 0 to 10). A task the judge cannot score (no plan
-  executed, no answer, a failed evidence check, no verdict) counts as **0**,
+  executed, no answer, no verdict) counts as **0**,
   with the reason in the table.
 - Efficiency comes from `trace.jsonl`: model calls, tool errors (tool calls
   the harness refused or that failed), active runtime (time

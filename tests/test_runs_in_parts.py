@@ -11,7 +11,6 @@ from test_agent import decisions, plan_input
 from test_agent import run as run_simblock
 from test_edits import STRATEGY, edit_plan
 from test_edits import run as run_blocksim
-from test_trace_check import check
 
 from abc_harness.execution.task import MAX_PLANS
 
@@ -47,7 +46,6 @@ def test_a_pilot_then_the_rest_runs_each_run_once(tmp_path):
     assert pilot["task_status"] == "partial" and pilot["configurations"]["fast"]["not_run"] == ["fast__seed-2"]
     status = json.loads(said(model, 4))
     assert status["configurations"]["slow"]["completed_runs"] == 1 and status["plans_run"] == f"1 of {MAX_PLANS}"
-    assert check(result.artifact_dir) == 0
 
 
 def test_a_task_that_stops_after_a_pilot_is_partial_with_the_rest_missing(tmp_path):
@@ -57,7 +55,6 @@ def test_a_task_that_stops_after_a_pilot_is_partial_with_the_rest_missing(tmp_pa
     assert result.status == "partial" and runner.runs == ["fast__seed-2"]
     assert sorted(r.run_id for r in result.runs if r.status == "missing") == ["fast__seed-1", "slow__seed-1",
                                                                               "slow__seed-2"]  # fmt: skip
-    assert check(result.artifact_dir) == 0
 
 
 def test_a_selection_outside_the_plan_is_refused(tmp_path):
@@ -89,7 +86,6 @@ def test_changed_source_is_validated_again_before_it_runs(tmp_path):
     assert sources["selfish__seed-1"] != sources["selfish__seed-2"] and sources["honest__seed-1"] is None
     d = result.artifact_dir
     assert len(list((d / "changes").glob("edits-*.diff"))) == 2
-    assert check(d) == 0
 
 
 def second_plan(**overrides):
@@ -110,7 +106,6 @@ def test_a_second_approved_plan_runs_in_the_same_task(tmp_path):
     assert len(manifest["executed_plans"]) == 2
     assert {r["plan_version"] for r in json.loads((d / "results.json").read_text())} == set(manifest["executed_plans"])
     assert "the last of 2 plans this task ran" in (d / "report.md").read_text()
-    assert check(d) == 0
 
 
 def test_a_later_plan_may_not_reuse_a_configuration_name(tmp_path):

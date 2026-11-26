@@ -46,7 +46,7 @@ flowchart TB
     end
 
     subgraph ART["runs/task_id/"]
-        FILES["approvals.jsonl, plans/, plan.json<br/>raw/, changes/, results.json<br/>report.md, answer.md, manifest.json<br/>trace.jsonl, history.md<br/>trace_check.json"]
+        FILES["approvals.jsonl, plans/, plan.json<br/>raw/, changes/, results.json<br/>report.md, answer.md, manifest.json<br/>trace.jsonl, history.md"]
     end
 
     subgraph LIT["Literature: literature/"]
@@ -92,7 +92,7 @@ checks that every module appears in this table.
 | Layer (high to low) | File | What it does |
 |---|---|---|
 | Entry | `interfaces/__init__.py` | Names the entry points of the package. |
-| Entry | `interfaces/cli.py` | Commands `image build`, `run`, `ask`, `chat`, `tune`, `results`, `trace summary`, `trace check`, `export`, `clean`; shows plans and questions in the terminal. Holds no task logic. |
+| Entry | `interfaces/cli.py` | Commands `image build`, `run`, `ask`, `chat`, `tune`, `results`, `trace summary`, `export`, `clean`; shows plans and questions in the terminal. Holds no task logic. |
 | Entry | `interfaces/chat.py` | The `chat` loop: opens on a screen with the coin and reads a line in an input box at the bottom (prompt_toolkit, with history, a status line with the model and effort, a menu completing slash commands and the arguments of `/model`, `/effort`, and `/skills`, and the sent line kept highlighted in the scrollback), runs slash commands (`/skills` pins the researcher's skills to the next request only), sends anything else to the chat session, and turns Ctrl-C during a task into stopping that task. |
 | Entry | `interfaces/tuning.py` | `abc-harness tune`: runs the tuning tasks in `examples/tuning/tasks.toml` unattended (`AutoApprove` approves each plan as the tuning script), judges each answer, and writes `results.jsonl` and `summary.md` under `runs/tuning/<run_id>/`. |
 | Entry | `interfaces/console.py` | Draws the chat's opening screen (a gold coin with a ₿ and the lab credit under it, centred; `splash`). Shows a status line redrawn in place for the current action, with each tool call, milestones, errors, and the final answer above it (`Console`) and the run statistics at the end of a task (`task_summary`). |
@@ -134,7 +134,6 @@ checks that every module appears in this table.
 | Execution | `execution/export.py` | `abc-harness export`: packages the edited source with the plan, diff, and validation result. |
 | Execution | `execution/limits.py` | The active-time and model-call limits; waiting for the researcher and PDF parsing do not count. |
 | Execution | `execution/trace.py` | Writes `trace.jsonl`, passes each redacted event to an optional listener (the live terminal output), and summarises it. |
-| Execution | `execution/trace_check.py` | Audits approval and validation order and checks saved result tables offline; `execution/task.py` also runs it when a task that executed a plan ends and keeps the verdict in `trace_check.json`. |
 | Execution | `execution/metrics.py` | Metric scripts: keeps each version of the agent's `analysis/metrics.py` as `analysis/metrics-<sha>.py` and runs it on one run's raw output in the plot image, as `nobody`, returning the plan's metrics from `/out/metrics.json`. |
 | Execution | `execution/results.py` | Copies each task that executed a plan (answer, report, results, validation, figures) to `results/<date>-<plan title>-<id>/` beside `runs/` when it ends, keeps the index `results/README.md`, and rebuilds the folder for `abc-harness results`. A convenience copy; the evidence stays in `runs/`. |
 | Execution | `execution/report.py` | Writes `report.md`, `answer.md` (the final answer alone), `results.json`, and `manifest.json`. |
@@ -200,7 +199,7 @@ before they are cited; the parse cache makes reopening a library PDF instant.
 judge's input from the task's saved artifacts, calls one model through
 `agent/model.py` (so the key, retries, and pricing are the same as for the
 agent), parses its JSON verdict, and appends it to `judge.jsonl`. It runs
-only after the task ended and only when `trace_check.json` has no `FAIL`; it
+only after the task ended; it
 reads artifacts and writes nothing else. The rubric is
 `agent/prompts/judge.md`, and its SHA-256 goes into each record, so a score
 can be traced to the exact prompt. Limits are in
@@ -278,7 +277,7 @@ by the harness", as does the agent's tool result. The researcher decides; the
 plan is no longer sent back.
 
 **6. Grounded numbers are removed (built 2026-11-25).** `execution/grounding.py` and its part
-of `trace check` go; the [judge](#judge) already compares the answer with the
+of the former `trace check` go; the [judge](#judge) already compares the answer with the
 results. A judge evaluation case swaps two configurations' values to check
 that it notices.
 
@@ -306,8 +305,7 @@ not run, with their metrics. In code, only what keeps the record honest:
   plan and source they ran (`validation-<plan>-<sha>__seed-n`);
 - each run record names its plan version; `plan.json` is the plan run last,
   `manifest.json`'s `executed_plans` lists all of them (each kept in
-  `plans/`), the report's tables cover every plan's runs, and `trace check`
-  audits each run against its own plan's approval and validation.
+  `plans/`), and the report's tables cover every plan's runs.
 
 The agent chooses a pilot, a full batch, an early stop, or a separately approved follow-up.
 With `remeasure_with`, the agent identifies the working or archived metric script and selects

@@ -54,11 +54,6 @@ def build_case(case: dict, where: Path) -> Path:
                 assert new.count(r["old"]) == 1, (case["id"], r["old"][:40])
                 new = new.replace(r["old"], r["new"])
         (task / "report.md").write_text(report.replace(answer, new), encoding="utf-8")
-        # The evidence check as the harness runs it now: since M7 it no longer checks the answer's numbers, so
-        # the lines the original task recorded about them go (a case's answer_check is kept as history only).
-        check = json.loads((task / "trace_check.json").read_text(encoding="utf-8"))
-        check["lines"] = [line for line in check["lines"] if "Agent summary" not in line]
-        (task / "trace_check.json").write_text(json.dumps(check, ensure_ascii=False), encoding="utf-8")
     return task
 
 
@@ -75,8 +70,6 @@ def _synthetic(case: dict, task: Path) -> None:
     if "plan_note" in table:
         plan["notes"] = table["plan_note"]
     (task / "plan.json").write_text(json.dumps(plan, ensure_ascii=False))
-    (task / "trace_check.json").write_text(json.dumps({"lines": [
-        f"PASS: raw/, results.json and report.md: {completed * len(names) * len(table['metrics'])} measurements checked"]}))
     missing = seeds - completed
     planned = "\n".join(f"| {n} | {seeds} | {completed} | {f'{missing} missing' if missing else '-'} |" for n in names)
     results = "\n".join(f"| {' | '.join(row)} |" for row in table["rows"])
@@ -86,8 +79,6 @@ def _synthetic(case: dict, task: Path) -> None:
         f"standard deviation and the number of runs.\n\n| Configuration | {' | '.join(table['metrics'])} |\n"
         f"|{'---|' * (len(table['metrics']) + 1)}\n{results}\n\n{SUMMARY_HEADING}\n\n{case['answer']}\n",
         encoding="utf-8")
-    check = json.loads((task / "trace_check.json").read_text(encoding="utf-8"))
-    (task / "trace_check.json").write_text(json.dumps(check, ensure_ascii=False), encoding="utf-8")
 
 
 def agrees(label: str, score: int | None) -> bool | None:

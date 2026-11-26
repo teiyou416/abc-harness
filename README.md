@@ -176,17 +176,6 @@ the following tasks to another listed model,
 `uv run abc-harness trace summary runs/<task_id>` counts the task's model
 calls, tokens, tool calls, and errors.
 
-Run `uv run abc-harness trace check runs/<task_id>` to audit saved evidence offline.
-It compares run starts with the plan version and approval records, checks that edited plans passed
-validation before formal runs, checks that every completed run kept its raw output and names the kept metric
-script that measured it, and checks results.json against the two metric tables in report.md. It does not
-rerun metric scripts; see [Check a result](#check-a-result) for that.
-Exit codes: 0 for consistent evidence, 1 for a contradiction, 2 for insufficient evidence
-(including older run starts without a plan version). It does not grade the agent's prose; ask the
-judge for that.
-The harness runs this check by itself when a task that executed a plan ends:
-the run statistics show its verdict (with the problems found, if any), and
-`trace_check.json` in the task directory keeps the full result.
 
 ## Ask a model to judge the answer
 
@@ -197,9 +186,9 @@ or generalise past the tested parameters? It shows the judge model and an
 estimated cost first; Enter judges. The default judge is another model than
 the task's own, since a model favours its own answers; `--model` picks one.
 
-It only judges a task that executed a plan and whose evidence check found no
-contradiction, and it sees only saved artifacts: your question, the plan, the
-harness's tables, the validation check, the evidence check, and the answer.
+It only judges a task that executed a plan, and it sees only saved artifacts:
+your question, the plan, the harness's tables, the validation check, and the
+answer.
 The score (0 to 10), the reason, and the sentences it faults go to
 `judge.jsonl` and the run statistics, labelled as model-assessed. It is
 advice: it never changes the task, its report, or its status.
@@ -257,12 +246,11 @@ The values must equal that run's row in `report.md` and its entry in
 | `manifest.json` | simulator commit, image ID, command, limits, PDF parses, and task status; `images` names each image the task ran and its versions file |
 | `images/<name>.txt` | what each image the task ran holds: Python and system packages, simulator commit |
 | `results.json`, `report.md` | per-run status and metrics, and the readable report |
-| `answer.md` | the agent's final answer on its own (also in `report.md` under "Agent summary"); the judge and the number check read it |
+| `answer.md` | the agent's final answer on its own (also in `report.md` under "Agent summary"); the judge reads it |
 | `raw/<run_id>/` | the simulator's own output: `stdout.txt`, `blockList.txt`, `static.json` from SimBlock; `result.xlsx` and one CSV per sheet from BlockSim |
 | `changes/<run_id>.diff`, `changes/edits.diff` | the parameter and seed edits applied to each run's source, and the agent's permitted edits |
 | `validation.json` | the validation check's runs and verdict, for a plan with permitted edits |
 | `judge.jsonl` | every judgment you asked for: score, reason, faulted sentences, judge model, prompt hash, tokens, and estimated cost |
-| `trace_check.json` | the verdict and findings of the `trace check` the harness ran when the task ended (only for a task that executed a plan) |
 | `sandbox/` | every sandbox exec command and its output |
 | `workspace/` | `original/` (the simulator source copied from the image, never changed), `edited/` (the agent's copy), `scratch/` (its builds and tests), and `runs/` (each simulation run's source copy, removed after its output is saved) |
 

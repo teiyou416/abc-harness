@@ -23,10 +23,8 @@ from abc_harness.execution.cleanup import LARGE_RUNS_BYTES, apply_cleanup, descr
 from abc_harness.execution.results import results_root, write_index
 from abc_harness.interfaces.console import (
     CURRENCY_SIGNS,
+    Spend,
     Write,
-    cloud_usd_this_month,
-    cost_line,
-    estimated_cost,
     judgment_lines,
     splash,
     task_summary,
@@ -85,6 +83,7 @@ def run_chat(
     limits: Callable[[], tuple[float, int]] | None = None,
     judge: Callable[[Path], None] | None = None,
     skills: SkillControl | None = None,
+    spend: Spend | None = None,
 ) -> int:
     """Run the conversation until the researcher leaves. Returns the exit status.
 
@@ -114,7 +113,7 @@ def run_chat(
             elif command == "/tasks":
                 write(_task_list(session))
             elif command == "/status":
-                write(_status(session, models, limits))
+                write(_status(session, models, limits, spend))
             elif command == "/judge":
                 _judge_command(session, argument.strip(), judge, write)
             elif command == "/clean":
@@ -158,7 +157,8 @@ def _task_list(session: ChatSession) -> str:
 
 
 def _status(
-    session: ChatSession, models: ModelControl | None, limits: Callable[[], tuple[float, int]] | None
+    session: ChatSession, models: ModelControl | None, limits: Callable[[], tuple[float, int]] | None,
+    spend: Spend | None = None,
 ) -> str:
     lines = [f"Conversation {session.session_id} (log: {session.dir / 'session.jsonl'})"]
     if models is not None:
@@ -168,30 +168,19 @@ def _status(
         seconds, calls = limits()
         lines.append(f"Limits per task: {seconds:g} s of active runtime, {calls} LLM calls")
     lines.append(f"Disk: {session.runs_root} uses {human_size(dir_size(session.runs_root))}; /clean frees space")
-    month = cloud_usd_this_month(session.runs_root)
-    if month:
-        lines.append(f"Cloud this month: an estimated ${month:.2f} on Modal sandboxes at list prices, all tasks "
-                     "under this runs folder (Modal's usage page is the bill)")  # fmt: skip
+    if spend is not None:
+        lines += spend.lines()
     if not session.turns:
         lines.append("Tasks: none yet")
         return "\n".join(lines)
     counts: dict[str, int] = {}
-    totals: dict[str, float] = {}
-    priced, unknown = set[str](), set[str]()
     for t in session.turns:
         if not t.is_reply:
             counts[t.status] = counts.get(t.status, 0) + 1
-        trace = t.artifact_dir / "trace.jsonl"
-        if trace.exists():
-            costs, p, u = estimated_cost(trace, t.model)
-            for currency, amount in costs.items():
-                totals[currency] = totals.get(currency, 0.0) + amount
-            priced, unknown = priced | p, unknown | u
     tasks = sum(counts.values())
     by_status = f" ({', '.join(f'{n} {s}' for s, n in counts.items())})" if tasks else ""
     lines.append(f"Tasks with a plan: {tasks}{by_status}; replies without a plan: {len(session.turns) - tasks}; "
                  "/tasks lists both")  # fmt: skip
-    lines.append(cost_line(totals, priced, unknown) if priced or unknown else "Estimated cost: no model call yet")
     return "\n".join(lines)
 
 
@@ -218,6 +207,7 @@ def _judge_command(
 def judge_task(
     task_dir: Path, model_name: str | None, make: Callable[[str], Any], has_key: Callable[[str], bool],
     confirm: Callable[[], bool], redact: Callable[[str], str], write: Write = print,
+    on_record: Callable[[dict[str, Any]], None] | None = None,
 ) -> int:
     """Check the task can be judged, show the judge and its estimated cost, and judge it if `confirm()` says yes.
 
@@ -254,6 +244,8 @@ def judge_task(
         write("Not judged.")
         return 0
     record = judge(prepared, model)
+    if on_record is not None:
+        on_record(record)  # the chat's running cost
     if (root := results_root(task_dir.parent)).is_dir():
         write_index(root)  # the index shows the new score
     for line in judgment_lines(record):
@@ -403,9 +395,10 @@ def terminal_reader(
     status: Callable[[], str] | None = None,
     models: ModelControl | None = None,
     skills: SkillControl | None = None,
+    cost: Callable[[], str] | None = None,
 ) -> Read:
     """A prompt_toolkit line reader drawn as an input box: a rule above the prompt and below it a rule and a
-    status line (`status`, for example the model). History with the arrow keys, Enter sends, Alt+Enter (Esc
+    status line (`status`, for example the model, with `cost` in color at its right end). History with the arrow keys, Enter sends, Alt+Enter (Esc
     Enter) adds a line. On a terminal it starts by pushing the cursor to the last row, so the box sits at
     the bottom from the first prompt. When a line is sent, the box is erased and the prompt with the answer stays in the
     scrollback, the answer highlighted, so the conversation reads as history above the next box.
@@ -431,11 +424,19 @@ def terminal_reader(
         return "─" * max(1, get_app().output.get_size().columns)
 
     def toolbar() -> list[tuple[str, str]]:
-        line = [("class:rule", rule())]
-        text = status() if status else ""
-        return line + ([("", "\n"), ("class:status", f" {text}")] if text else [])
+        from prompt_toolkit.utils import get_cwidth
 
-    style = Style.from_dict({"rule": "#808080", "prompt": "bold", "status": "#808080",
+        line = [("class:rule", rule())]
+        text = f" {status()}" if status else ""
+        right = f"{cost()} " if cost else ""
+        if not (text or right):
+            return line
+        gap = get_app().output.get_size().columns - get_cwidth(text) - get_cwidth(right)
+        if gap < 2:  # too narrow for both: the cost wins, the settings can be read with /status
+            text, gap = "", max(0, get_app().output.get_size().columns - get_cwidth(right))
+        return line + [("", "\n"), ("class:status", text), ("", " " * gap), ("class:cost", right)]
+
+    style = Style.from_dict({"rule": "#808080", "prompt": "bold", "status": "#808080", "cost": "bold #e5b72e",
                              "bottom-toolbar": "noreverse bg:default", "bottom-toolbar.text": ""})  # fmt: skip
     if sys.stdout.isatty():
         # Fill one screen: the coin in the middle, then the cursor on the last row, so the box starts at the

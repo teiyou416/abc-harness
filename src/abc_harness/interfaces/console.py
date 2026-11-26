@@ -319,17 +319,54 @@ def task_summary(task_dir: Path) -> list[str]:
 CURRENCY_SIGNS = {"USD": "$", "CNY": "¥"}
 
 
-def cloud_usd_this_month(runs_root: Path, now: datetime | None = None) -> float:
-    """The estimated cloud spend of every task under `runs_root` created this calendar month, chat replies
-    included, from their manifests."""
-    now = now or datetime.now().astimezone()
-    total = 0.0
-    for manifest_file in [*runs_root.glob("*/manifest.json"), *runs_root.glob("sessions/*/replies/*/manifest.json")]:
-        manifest = _read_json(manifest_file) or {}
-        created = str(manifest.get("created_at", ""))
-        if created[:7] == now.strftime("%Y-%m") and manifest.get("cloud_usd"):
-            total += float(manifest["cloud_usd"])
-    return total
+class Spend:
+    """What this chat process has spent so far, estimated at list prices: model calls per currency (tasks,
+    context summaries, and judgments) and Modal sandboxes. It lives in memory, so it starts at zero with each
+    `abc-harness chat` and ends when the chat ends."""
+
+    def __init__(self) -> None:
+        self.models: dict[str, float] = {}
+        self.priced: set[str] = set()
+        self.unpriced: set[str] = set()
+        self.cloud_usd = 0.0
+        self._lock = threading.Lock()
+
+    def __call__(self, event: dict[str, Any]) -> None:
+        """Count one trace event: a model call or summary, or a Modal charge."""
+        with self._lock:
+            if event.get("event") == "cloud_cost":
+                self.cloud_usd += float(event.get("usd") or 0.0)
+            elif event.get("event") in MODEL_CALL_EVENTS:
+                model = str(event.get("model") or "unknown")
+                price = price_for(model)
+                if price is None:
+                    self.unpriced.add(model)
+                    return
+                self.priced.add(model)
+                when = datetime.fromisoformat(event["ts"]) if event.get("ts") else None
+                self.models[price.currency] = self.models.get(price.currency, 0.0) + price.cost(
+                    event.get("usage") or {}, when)
+
+    def add_judgment(self, record: dict[str, Any]) -> None:
+        with self._lock:
+            if record.get("estimated_cost"):
+                self.priced.add(str(record.get("judge_model") or "judge"))
+            for currency, amount in (record.get("estimated_cost") or {}).items():
+                self.models[currency] = self.models.get(currency, 0.0) + float(amount)
+
+    def short(self) -> str:
+        """For the bottom line of the input box: `model $0.42 · Modal $0.08`."""
+        amounts = " + ".join(f"{CURRENCY_SIGNS.get(c, c + ' ')}{v:.2f}"
+                             for c, v in sorted(self.models.items(), key=_usd_first)) or "$0.00"  # fmt: skip
+        return f"model {amounts}{'+?' if self.unpriced else ''} · Modal ${self.cloud_usd:.2f}"
+
+    def lines(self) -> list[str]:
+        """For /status."""
+        line = cost_line(self.models, self.priced, self.unpriced) if self.priced or self.unpriced \
+            else "Estimated cost: no model call yet"
+        return [f"Models this chat (since it started; /quit ends it): {line.removeprefix('Estimated cost: ')}",
+                (f"Modal this chat: an estimated ${self.cloud_usd:.2f} on sandboxes at list prices "
+                 "(Modal's usage page is the bill)")]
 
 
 def judgment_lines(record: dict[str, Any]) -> list[str]:

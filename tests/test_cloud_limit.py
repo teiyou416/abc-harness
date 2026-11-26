@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime
 
 import pytest
 from doubles.fake_modal import FakeModal
@@ -13,7 +12,7 @@ from abc_harness.execution.limits import Budget, LimitReached
 from abc_harness.execution.modal_runner import ModalRunner, estimated_usd
 from abc_harness.execution.task import run_task
 from abc_harness.execution.trace import read_trace
-from abc_harness.interfaces.console import cloud_usd_this_month, task_summary
+from abc_harness.interfaces.console import task_summary
 from abc_harness.simulators import SIMULATORS
 
 
@@ -80,17 +79,6 @@ def test_the_modal_runner_charges_each_sandbox_lifetime(tmp_path):
     runner.run(SIMULATORS["simblock"].image_tag, "t", "r", tmp_path / "run", "x", 5)
     assert runner.spent_usd > 0
     assert estimated_usd(3600, 2.0, 4096) == pytest.approx(3600 * (2 * 0.0000394 + 4 * 0.0000067))
-
-
-def test_the_month_sums_only_this_months_tasks(tmp_path):
-    for name, created, usd in (("a", "2026-11-03T10:00:00+09:00", 0.5), ("b", "2026-11-20T10:00:00+09:00", 0.25),
-                               ("c", "2026-10-30T10:00:00+09:00", 9.0)):  # fmt: skip
-        (tmp_path / name).mkdir()
-        (tmp_path / name / "manifest.json").write_text(json.dumps({"created_at": created, "cloud_usd": usd}))
-    reply = tmp_path / "sessions" / "s1" / "replies" / "d"
-    reply.mkdir(parents=True)
-    (reply / "manifest.json").write_text(json.dumps({"created_at": "2026-11-21T10:00:00+09:00", "cloud_usd": 0.1}))
-    assert cloud_usd_this_month(tmp_path, datetime(2026, 11, 25)) == pytest.approx(0.85)
 
 
 class ParallelRunner(SpendingRunner):

@@ -34,7 +34,7 @@ from abc_harness.execution.runner import DockerRunner, RunnerError, build_image
 from abc_harness.execution.task import EXAMPLE_METRICS, TaskResult, run_task
 from abc_harness.execution.trace import summarize_trace
 from abc_harness.interfaces.chat import ModelControl, SkillControl, clean_runs, judge_task, run_chat, terminal_reader
-from abc_harness.interfaces.console import Console, task_summary
+from abc_harness.interfaces.console import Console, Spend, task_summary
 from abc_harness.literature.pdf import PARSER_IMAGE
 from abc_harness.planning.plan import Plan, PlanError, load_plan
 from abc_harness.simulators import SIMULATORS, SimulatorError, get_simulator
@@ -205,6 +205,12 @@ def _chat(
         return f"{m.name} · effort {m.effort}{pinned} · /help for commands · Alt+Enter for a new line"
 
     console = None if args.quiet else Console()
+    spend = Spend()  # this chat's running cost, shown at the right of the input box; gone when the chat ends
+
+    def on_event(event: dict[str, Any]) -> None:
+        spend(event)
+        if console:
+            console(event)
 
     def switch(name: str, effort: str | None = None) -> str | None:
         try:
@@ -232,22 +238,23 @@ def _chat(
             lambda plan: prompt_decision(plan, read=read, allow_revise=True),
             budget=lambda: Budget(time_limit_seconds=args.time_limit_seconds, llm_call_limit=args.llm_call_limit,
                                  cloud_limit_usd=args.cloud_limit_usd),
-            literature=literature, redact=redact, on_event=console, on_start=_announce, library_dir=args.library,
+            literature=literature, redact=redact, on_event=on_event, on_start=_announce, library_dir=args.library,
             skills_dir=args.skills_dir, pinned_skills=list(skills.pinned),
         )  # fmt: skip
 
     def judge(task_dir: Path) -> None:
         judge_task(task_dir, None, lambda name: make_model(name, JUDGE_EFFORT, key),
-                   lambda name: key(name) is not None, lambda: _confirm_yes(read), redact)  # fmt: skip
+                   lambda name: key(name) is not None, lambda: _confirm_yes(read), redact,
+                   on_record=spend.add_judgment)  # fmt: skip
 
     models = ModelControl(lambda: current["model"].name, switch, available,
                           effort=lambda: current["model"].effort,
                           set_effort=lambda level: switch(current["model"].name, level))
-    read = terminal_reader(args.runs_dir / ".chat_history", status, models, skills)  # draws the opening screen
+    read = terminal_reader(args.runs_dir / ".chat_history", status, models, skills, cost=spend.short)  # draws the opening screen
     print(f"ABC Harness chat with {model.name}.")
     return run_chat(lambda: ChatSession(args.runs_dir), turn, read, show_answers=args.quiet,
                     models=models, limits=lambda: (args.time_limit_seconds, args.llm_call_limit),
-                    judge=judge, skills=skills)  # fmt: skip
+                    judge=judge, skills=skills, spend=spend)  # fmt: skip
 
 
 def _tune(

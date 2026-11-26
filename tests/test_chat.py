@@ -19,6 +19,7 @@ from test_literature import blocksim_plan
 
 from abc_harness.agent.session import ChatSession
 from abc_harness.interfaces.chat import HELP, ModelControl, _echo, run_chat
+from abc_harness.interfaces.console import Spend
 
 
 class Inputs:
@@ -249,19 +250,40 @@ def test_status_command_shows_settings_tasks_and_cost(tmp_path):
                           effort=lambda: "medium", set_effort=lambda _l: None)  # fmt: skip
     model = ScriptedModel([text_turn("Hi.")])
 
-    def turn(session, text):
-        return session.run_turn(text, model, FakeRunner(), lambda q: "", lambda p: ("approve", ""))
-
     out = []
+    spend = Spend()
+
+    def turn(session, text):
+        return session.run_turn(text, model, FakeRunner(), lambda q: "", lambda p: ("approve", ""), on_event=spend)
+
     inputs = Inputs("/status", "hello", "/status", "/quit")
     run_chat(lambda: ChatSession(tmp_path / "runs"), turn, inputs, out.append, models=models,
-             limits=lambda: (7200.0, 500))  # fmt: skip
+             limits=lambda: (7200.0, 500), spend=spend)  # fmt: skip
     before, after = [line for line in out if line.startswith("Conversation ") and "\n" in line]
     assert "Model: claude-opus-5-5, effort medium (for the following tasks)" in before
     assert "Limits per task: 7200 s of active runtime, 500 LLM calls" in before
-    assert "Tasks: none yet" in before
+    assert "Tasks: none yet" in before and "Models this chat (since it started; /quit ends it): no model call yet" in before
     assert "Tasks with a plan: 0; replies without a plan: 1; /tasks lists both" in after
-    assert "Estimated cost:" in after
+    assert "Models this chat" in after and "no model call yet" not in after
+    assert "Modal this chat: an estimated $0.00" in after
+
+
+def test_the_chat_cost_adds_model_calls_summaries_modal_and_judgments():
+    spend = Spend()
+    assert spend.short() == "model $0.00 · Modal $0.00"
+    usage = {"input_tokens": 1_000_000, "output_tokens": 0}
+    spend({"event": "model_call", "model": "claude-opus-5-5", "usage": usage})
+    spend({"event": "compaction", "model": "claude-opus-5-5", "usage": usage})
+    spend({"event": "cloud_cost", "usd": 0.05, "total_usd": 0.05})
+    spend({"event": "cloud_cost", "usd": 0.03, "total_usd": 0.08})
+    spend({"event": "tool_call", "tool": "read_file"})
+    spend.add_judgment({"judge_model": "deepseek-v4-pro", "estimated_cost": {"CNY": 0.5}})
+    from abc_harness.agent.model import price_for
+    once = price_for("claude-opus-5-5").cost(usage, None)
+    assert spend.short() == f"model ${2 * once:.2f} + ¥0.50 · Modal $0.08"
+    spend({"event": "model_call", "model": "no-such-model", "usage": usage})
+    assert spend.short().startswith(f"model ${2 * once:.2f} + ¥0.50+?")
+    assert "calls to no-such-model are not included" in spend.lines()[0]
 
 
 def test_switching_to_a_model_without_the_current_effort_moves_to_its_nearest_level(tmp_path):

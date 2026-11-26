@@ -119,6 +119,28 @@ def test_real_model_chooses_the_simulator_that_fits(tmp_path, question, expected
     assert other_card in plan.data["rationale"], "the rationale must cite the other simulator's card"
 
 
+def test_real_model_reads_only_the_card_of_a_named_simulator(tmp_path):
+    secrets = Secrets.load(ROOT / ".env")
+    if not secrets.has("ANTHROPIC_API_KEY"):
+        pytest.skip("ANTHROPIC_API_KEY is not set in .env")
+    reviewed = []
+
+    def reject_after_review(plan):
+        reviewed.append(plan)
+        return "reject", "live test: stop before running"
+
+    question = "Use SimBlock. How does the time for a block to reach 90% of nodes change between 300 and 600 nodes?"
+    result = run_agent_task(question, AnthropicModel(secrets.get("ANTHROPIC_API_KEY")), FakeRunner(),
+                            lambda q: "Use your defaults.", reject_after_review, runs_root=tmp_path / "runs",
+                            budget=Budget(llm_call_limit=15), redact=secrets.redact)  # fmt: skip
+    assert result.status == "rejected", result.stop_reason
+    described = [e["input"]["simulator"] for e in read_trace(result.artifact_dir / "trace.jsonl")
+                 if e["event"] == "tool_call" and e["tool"] == "describe_simulator"]  # fmt: skip
+    print(f"\nDESCRIBED: {described}\nRATIONALE: {reviewed[0].data['rationale']}")
+    assert reviewed[0].simulator == "simblock" and set(described) == {"simblock"}
+    assert "BS-" not in reviewed[0].data["rationale"]
+
+
 def test_real_model_plans_code_for_a_missing_capability(tmp_path):
     """Selfish mining is in neither simulator (SB-N1, BS-N2). Since M5 the agent proposes permitted edits and a
     validation check instead of giving up; the review rejects the plan, so no code is written."""

@@ -21,7 +21,7 @@ PLAN_SCHEMA: dict[str, Any] = {
         "simulator": {"type": "string", "enum": sorted(SIMULATORS)},
         "rationale": {
             "type": "string",
-            "description": "Why this simulator fits, citing capability card entry IDs, plus assumptions and limits.",
+            "description": "Why this simulator fits, citing capability card entry IDs, plus assumptions and limits; compare with the other simulators only if you chose it.",
         },
         "seeds": {"type": "array", "items": {"type": "integer"}, "description": "Distinct integer seeds."},
         "metrics": {

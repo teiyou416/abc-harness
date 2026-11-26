@@ -50,7 +50,7 @@ Every number that bounds a task lives in this table; other documents name the li
 
 ## Simulator selection
 
-Each supported simulator has a capability card in the repository. A card lists what the simulator models, which parameters can be changed and how, which outputs and metrics it produces, known limitations, and the pinned revision. The plan must justify the chosen simulator by citing entries from the cards. When neither simulator can represent the experiment, even with permitted edits, the agent names the missing capability and stops before execution.
+Each supported simulator has a capability card in the repository. A card lists what the simulator models, which parameters can be changed and how, which outputs and metrics it produces, known limitations, and the pinned revision. The plan must justify the simulator by citing entries from its card. When the researcher names a simulator, the agent reads only that card and does not compare; otherwise it reads every card and justifies its choice against the others. When neither simulator can represent the experiment, even with permitted edits, the agent names the missing capability and stops before execution.
 
 ## Approval lifecycle
 

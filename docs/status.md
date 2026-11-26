@@ -92,8 +92,9 @@ history.
   figure, a 20 MB upload, and parallel runs. The five tuning tasks on Modal
   scored a mean 9.6, as on Docker, at $0.51 per task. [M5.4, done]
 - On the Modal runner each task has a third limit, estimated cloud spend ($3
-  by default, `--cloud-limit-usd`); the report, run statistics, and `/status`
-  (this month) show the estimate. [M5.4 step 3]
+  by default, `--cloud-limit-usd`); the report and run statistics show the
+  estimate, and `chat` shows this chat's model and Modal cost (from zero at
+  each start) under the input box and in `/status`. [M5.4 step 3]
 - `make check` runs ruff and 351 offline tests; `make test-docker` runs 11
   Docker tests, `make test-modal` runs 12 tests in real Modal Sandboxes, and
   `make test-live` runs 18 tests against the model APIs and literature

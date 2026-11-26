@@ -167,7 +167,8 @@ conversation's tasks,
 `/model` shows the model and the available ones and `/model <name>` switches
 the following tasks to another listed model,
 `/effort` shows the effort and `/effort <level>` sets it for the following tasks,
-`/status` shows the model, effort, limits, task count, estimated cost, and disk use,
+`/status` shows the model, effort, limits, task count, this chat's estimated model and Modal cost, and disk use,
+the cost also shown in color at the right of the line under the input box (it counts from zero each time `chat` starts),
 `/judge [n]` asks a model to judge a task's answer (see [Ask a model to judge the answer](#ask-a-model-to-judge-the-answer)),
 `/clean [days]` frees disk space (see [Free disk space](#free-disk-space)),
 `/new` starts over, `/help`, and `/quit`. The conversation's log is

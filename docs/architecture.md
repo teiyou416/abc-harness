@@ -516,7 +516,8 @@ local work and tests. Each researcher uses their own Modal account.
   task charges the new spend to its budget (`Task.check_cloud`, a
   `cloud_cost` trace event) and stops like any other limit when the estimate
   reaches the [cloud spend limit](project-spec.md#limits). The manifest keeps
-  `cloud_usd`; the report and run statistics show it, and `/status` sums this
-  month's tasks. Modal's own workspace budget is the researcher's backstop.
+  `cloud_usd`; the report and run statistics show it, and `chat` sums the
+  `cloud_cost` events of its own tasks in memory (`Spend` in `interfaces/console.py`),
+  under the input box and in `/status`. Modal's own workspace budget is the researcher's backstop.
 - **Credentials.** `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET` live in `.env` and
   go only to the Modal client. No key enters a sandbox.

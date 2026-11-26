@@ -135,7 +135,7 @@ checks that every module appears in this table.
 | Execution | `execution/limits.py` | The active-time and model-call limits; waiting for the researcher and PDF parsing do not count. |
 | Execution | `execution/trace.py` | Writes `trace.jsonl`, passes each redacted event to an optional listener (the live terminal output), and summarises it. |
 | Execution | `execution/metrics.py` | Metric scripts: keeps each version of the agent's `analysis/metrics.py` as `analysis/metrics-<sha>.py` and runs it on one run's raw output in the plot image, as `nobody`, returning the plan's metrics from `/out/metrics.json`. |
-| Execution | `execution/results.py` | Copies each task that executed a plan (answer, report, results, validation, figures) to `results/<date>-<plan title>-<id>/` beside `runs/` when it ends, keeps the index `results/README.md`, and rebuilds the folder for `abc-harness results`. A convenience copy; the evidence stays in `runs/`. |
+| Execution | `execution/results.py` | Copies each task that executed a plan (answer, report, results, validation, figures, and in `code/` the metric scripts and edit diffs) to `results/<date>-<plan title>-<id>/` beside `runs/` when it ends, keeps the index `results/README.md`, and rebuilds the folder for `abc-harness results`, writing the index once after every copy. A convenience copy; the evidence stays in `runs/`. |
 | Execution | `execution/report.py` | Writes `report.md`, `answer.md` (the final answer alone), `results.json`, and `manifest.json`. |
 | Planning | `planning/plan.py` | Plan format, validation, version hash, and the text the researcher reviews. |
 | Planning | `planning/approval.py` | Records decisions in `approvals.jsonl` and refuses unapproved versions. |

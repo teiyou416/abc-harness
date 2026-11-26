@@ -88,7 +88,8 @@ def test_summary_lists_run_statistics_not_results(tmp_path, write_plan):
     assert "── Run statistics of task" in summary and "Status: completed" in summary
     assert "Time: " in summary and "waiting for you" in summary
     runs = len(result.runs)
-    assert f"Simulation runs: {runs} of {runs} completed" in summary and "Report: " in summary
+    assert f"Simulation runs: {runs} of {runs} completed" in summary and "Results: " in summary
+    assert "(answer, report, figures, code); full record in" in summary
     plan = json.loads((result.artifact_dir / "plan.json").read_text())
     assert not any(m["name"] in summary for m in plan["metrics"])  # results stay in report.md
 

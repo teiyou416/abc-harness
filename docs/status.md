@@ -44,8 +44,8 @@ history.
   task's system prompt for the agent to read with `read_skill`, or pinned
   whole for the next request with `/skills <name>` in chat, or with
   `ask --skill`; the manifest and report name each skill used with its SHA-256.
-- Each task that executed a plan is copied, answer, report, results, and
-  figures, to `results/<date>-<plan title>-<id>/` with an index in
+- Each task that executed a plan is copied, answer, report, results,
+  figures, and code (metric script, edits diff), to `results/<date>-<plan title>-<id>/` with an index in
   `results/README.md`; `abc-harness results` rebuilds it from `runs/`.
 - Fourteen models: four Claude models, two DeepSeek models, three Kimi models
   (China platform; all three pass the live tool-call test, and `kimi-k3.1-pro` ran a full BlockSim task on

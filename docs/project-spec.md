@@ -108,7 +108,7 @@ Since [M5.4](development-plan.md#m54-cloud-runner-done-2026-11-25), the same ima
 
 Give each task an ID and an artifact directory. Save the approved plan and all decisions, cited sources, simulator revisions and image digest, configuration, code changes, validation results, random seeds where available, raw output, figures with the scripts that drew them, and a short report.
 
-When a task that executed a plan ends, the harness also copies its answer, report, results, validation, and figures to the results folder `results/<date>-<plan title>-<id>/` and lists it in `results/README.md` with its source directory, so the researcher can find a figure by topic. The copy is for reading; the artifact directory stays the evidence. `abc-harness results` rebuilds the folder from `runs/`.
+When a task that executed a plan ends, the harness also copies its answer, report, results, validation, figures, and code (the metric script and the agent's edits as a diff, in `code/`) to the results folder `results/<date>-<plan title>-<id>/` and lists it in `results/README.md` with its source directory, so the researcher finds every result there, and the run statistics name that folder. The copy is for reading; the artifact directory stays the evidence. `abc-harness results` rebuilds the folder from `runs/`.
 
 A chat session (`abc-harness chat`) is a conversation of several tasks: each researcher request runs as its own task with its own approval, report, and limits. The harness gives each new task the earlier tasks' questions, plans, results, figures, and final answers from their records, and lets the agent read their artifact directories; a paper is cited only if found or opened again in the new task.
 

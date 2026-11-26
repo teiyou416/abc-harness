@@ -15,6 +15,7 @@ from typing import Any, TextIO
 
 from abc_harness.agent.judge import latest as latest_judgment
 from abc_harness.agent.model import price_for
+from abc_harness.execution.results import folder_of
 from abc_harness.execution.trace import MODEL_CALL_EVENTS, read_trace, summarize_trace
 
 Write = Callable[[str], None]
@@ -312,7 +313,11 @@ def task_summary(task_dir: Path) -> list[str]:
     record = latest_judgment(task_dir)
     if record:
         lines += judgment_lines(record)
-    lines.append(f"Report: {task_dir / 'report.md'}")
+    folder = folder_of(task_dir)
+    if folder is not None:
+        lines.append(f"Results: {folder}/ (answer, report, figures, code); full record in {task_dir}")
+    else:
+        lines.append(f"Report: {task_dir / 'report.md'}")
     return lines
 
 

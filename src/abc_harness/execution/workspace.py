@@ -93,19 +93,27 @@ class Workspace:
 
     def save_diff(self, simulator_name: str, dest: Path) -> list[str]:
         """Write the full diff of the edited copy against the original. Returns the changed files."""
-        original = self.root / "original" / simulator_name
         changed = self.changed_files(simulator_name)
-        chunks: list[str] = []
-        for name in changed:
-            before = _lines(original / name)
-            after = _lines(self.edited_dir / name)
-            chunks.extend(difflib.unified_diff(before, after, f"a/src/{name}", f"b/src/{name}"))
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_text("".join(chunks), encoding="utf-8")
+        write_diff(self.root / "original" / simulator_name, self.edited_dir, changed, dest)
         return changed
 
 
+def write_diff(before_root: Path, after_root: Path, files: list[str], dest: Path) -> None:
+    """Write a unified diff of `files` (paths relative to both roots) to `dest`. A file missing on one side
+    counts as empty, so added and removed files show in full; a file that is not UTF-8 text on either side
+    gets git's one-line "Binary files ... differ" instead of its bytes."""
+    chunks: list[str] = []
+    for name in files:
+        a, b = f"a/src/{name}", f"b/src/{name}"
+        try:
+            before, after = _lines(before_root / name), _lines(after_root / name)
+        except UnicodeDecodeError:
+            chunks.append(f"Binary files {a} and {b} differ\n")
+            continue
+        chunks.extend(difflib.unified_diff(before, after, a, b))
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text("".join(chunks), encoding="utf-8")
+
+
 def _lines(path: Path) -> list[str]:
-    if not path.exists():
-        return []
-    return path.read_text(encoding="utf-8", errors="replace").splitlines(keepends=True)
+    return path.read_bytes().decode("utf-8").splitlines(keepends=True) if path.is_file() else []

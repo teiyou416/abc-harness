@@ -7,7 +7,6 @@ everything that touches the artifact directory.
 
 from __future__ import annotations
 
-import difflib
 import hashlib
 import json
 import platform
@@ -30,7 +29,7 @@ from abc_harness.execution.report import write_json, write_report
 from abc_harness.execution.results import publish, results_root
 from abc_harness.execution.runner import Runner, RunnerError, RunOutcome
 from abc_harness.execution.trace import Trace
-from abc_harness.execution.workspace import Workspace
+from abc_harness.execution.workspace import Workspace, write_diff
 from abc_harness.literature.pdf import (
     OUTPUT_FILE,
     PARSE_TIMEOUT_SECONDS,
@@ -728,13 +727,7 @@ def _last_line(path: Path) -> str:
 
 
 def _save_diff(original_root: Path, changed_root: Path, files: list[str], dest: Path) -> str:
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    chunks = []
-    for rel in files:
-        before = (original_root / rel).read_text(encoding="utf-8").splitlines(keepends=True)
-        after = (changed_root / rel).read_text(encoding="utf-8").splitlines(keepends=True)
-        chunks.extend(difflib.unified_diff(before, after, f"a/src/{rel}", f"b/src/{rel}"))
-    dest.write_text("".join(chunks), encoding="utf-8")
+    write_diff(original_root, changed_root, files, dest)
     return str(dest.relative_to(dest.parents[1]))
 
 

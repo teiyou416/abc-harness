@@ -39,7 +39,7 @@ Common metrics, with the definition a plan can use. The plan may define others; 
 
 ## Plan parameters
 
-Required: simTime, HASH_POWERS. Any other name, or a value outside its range, fails each run with the reason in its `stderr.txt`.
+Required: simTime, HASH_POWERS. A plan that sets any other name, or a value outside its range, is refused when you propose it, with the reason.
 
 | Name | Meaning | Allowed | Upstream value |
 |---|---|---|---|

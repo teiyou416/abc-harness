@@ -133,6 +133,12 @@ def run(ctx: ToolContext, args: dict[str, Any]) -> str:
         raise ToolError(f"this task already ran {MAX_PLANS} plans, its limit; write your final answer instead")
     try:
         plan = validate_plan(dict(args))
+        simulator = SIMULATORS[plan.simulator]
+        for name, params in _parameter_sets(plan):
+            try:
+                simulator.check_params(params)
+            except SimulatorError as e:
+                raise PlanError(f"configuration {name}: {e}") from e
     except (PlanError, SimulatorError) as e:
         raise ToolError(f"plan refused: {e}") from e
     # Citations are checked, not refused: the researcher sees what was not found and decides.
@@ -150,6 +156,12 @@ def run(ctx: ToolContext, args: dict[str, Any]) -> str:
     if problems:
         result["citation_problems"] = problems  # shown to the researcher with the plan
     return json.dumps(result)
+
+
+def _parameter_sets(plan: Any) -> list[tuple[str, dict[str, Any]]]:
+    """Each configuration's parameters (baseline merged in), and the validation check's."""
+    sets = {spec.configuration: spec.params for spec in plan.runs() + plan.validation_runs()}
+    return list(sets.items())
 
 
 def check_citations(ctx: ToolContext, citations: list[dict[str, str]]) -> list[str]:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 
+import pytest
 from doubles.fake_runner import FakeClock, FakeRunner
 from doubles.metrics import metrics
 from doubles.scripted_model import (
@@ -229,3 +230,17 @@ def test_a_failure_while_the_task_is_set_up_still_ends_the_task_with_a_report(tm
     assert result.status == "failed" and "FileNotFoundError" in result.stop_reason
     assert (result.artifact_dir / "report.md").exists()
     assert read_trace(result.artifact_dir / "trace.jsonl")[-1]["event"] == "task_finished"
+
+
+
+@pytest.mark.parametrize(("change", "reason"), [
+    ({"baseline": {"NUM_OF_NODE": 10, "END_BLOCK_HEIGHT": 3}}, "does not accept parameters: NUM_OF_NODE"),
+    ({"configurations": [{"name": "huge", "params": {"NUM_OF_NODES": 20000}}]}, "huge: NUM_OF_NODES must be between"),
+])
+def test_a_parameter_the_simulator_would_refuse_is_refused_before_review(tmp_path, change, reason):
+    reviewed = []
+    model = ScriptedModel([tool_turn("propose_plan", {**plan_input(), **change}), text_turn("I will fix it.")])
+    _, runner = run(model, lambda plan: reviewed.append(plan) or ("approve", ""), tmp_path)
+    refusal = str(model.calls[1][-1]["content"][0]["content"])
+    assert "plan refused" in refusal and reason in refusal
+    assert reviewed == [] and runner.runs == []  # the researcher never saw the plan

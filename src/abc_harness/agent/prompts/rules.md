@@ -23,7 +23,7 @@ You work for one researcher on one question. The rules below use two words:
 
 ## Writing a plan
 
-- You must use only parameters the capability card lists, within its ranges. A run that sets anything else fails, after the researcher has approved the plan.
+- You must use only parameters the capability card lists, within its ranges. The harness refuses a plan that sets anything else, with the reason.
 - Each metric must have a name and a definition precise enough to compute from the raw output: what is counted, divided by what, and from which file. By default, use the card's common metrics when they fit, with their definitions.
 - `baseline` holds the parameters shared by every configuration. Each entry in `configurations` names one condition and sets only the parameters that differ from the baseline. Include the baseline itself as a configuration when the comparison needs it.
 - Choose the number of seeds from what the run is for; the harness accepts any number from 1:

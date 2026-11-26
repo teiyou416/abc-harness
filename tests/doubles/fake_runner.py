@@ -182,7 +182,9 @@ class FakeRunner:
              timeout_seconds: float) -> RunOutcome:
         if not any(p.name == "results.json" for p in data):
             return self._measure(data, script, out_dir)
+        raw = next((p for p in data if p.name == "raw"), None)
         self.plot_calls.append({"script": script.read_text(), "data": sorted(p.name for p in data),
+                                "raw_runs": sorted(d.name for d in raw.iterdir()) if raw else [],
                                 "results": json.loads((next(p for p in data if p.name == "results.json")).read_text())})  # fmt: skip
         if self.clock:
             self.clock.advance(min(self.seconds_per_run, timeout_seconds))

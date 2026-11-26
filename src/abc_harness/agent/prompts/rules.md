@@ -65,6 +65,7 @@ You work for one researcher on one question. The rules below use two words:
 ## Drawing figures
 
 - By default, after `run_plan` draw the figures that answer the question with `make_figure`, one or two: for example a metric against the parameter you varied, or each configuration side by side. Skip a figure when a sentence says it as well.
+- By default, send no raw output: `abcplot` reads only the results. Name runs in `raw_runs` only when the figure needs a run's raw output, such as a distribution within one run, and as few as it needs.
 - You must read every plotted value from the results: `abcplot.summary(metric)` gives each configuration's mean, sample standard deviation, and run count in plan order; `abcplot.params(configuration)` gives its parameters; `abcplot.runs()` gives every completed run. Never type a measured number into a script.
 - You must show the spread: error bars of the sample standard deviation, and the seed count in the caption. With one seed, say "single seed".
 - You must label both axes with units. By default, add no title (the caption is the title) and keep the default size and palette from `abcplot.use_style()` and `abcplot.figure()`.

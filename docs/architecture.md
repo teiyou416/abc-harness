@@ -299,8 +299,8 @@ not run, with their metrics. In code, only what keeps the record honest:
 
 - a run already recorded is not run again;
 - each run record holds the SHA-256 of the edited source it ran, and the
-  validation must pass for the edited source and metric script before launching
-  a batch. A changed metric script can reuse the saved validation raw output;
+  plan's validation check, if it has one, must pass for the edited source and
+  metric script before launching a batch. A changed metric script can reuse the saved validation raw output;
 - a task executes at most 4 plan versions (`MAX_PLANS`), and every run
   counts toward the task's shared limits and its 8 parallel runs; a later
   plan's configuration names must differ from the earlier plans', so run IDs
@@ -315,7 +315,9 @@ With `remeasure_with`, the agent identifies the working or archived metric scrip
 configurations and seeds from one approved plan. Earlier measurements remain in the trace.
 Task progress is derived from recorded runs and validation verdicts.
 
-A validation check must exercise the changed behaviour and should fail on a plausible bug.
+A validation check is optional since 2026-11-26: the agent proposes one by default for new
+behaviour a known result can check, and the review and report label edited source without one
+as not validated. A check must exercise the changed behaviour and should fail on a plausible bug.
 The answer explains any code changes between batches.
 
 **What the agent takes on.** Writing a metric script per plan, the report

@@ -23,8 +23,8 @@ history.
   opens PDFs from the local library (`papers/`) on demand, parsed by
   MinerU, and keeps papers there with `save_paper`; the harness checks every
   citation. [M4, M4.1, M4.2]
-- With permitted edits, the agent changes simulator source in the sandbox
-  and must pass a validation check before any configuration runs;
+- With permitted edits, the agent changes simulator source in the sandbox;
+  a plan's optional validation check must pass before any configuration runs;
   `abc-harness export` packages the edited source. [M5]
 - M7 (lighter harness): the agent's metric script (`analysis/metrics.py`)
   computes every plan-defined metric from raw output; simulators are data
@@ -97,7 +97,7 @@ history.
   each start) under the input box and in `/status`. [M5.4 step 3]
 - `make check` runs ruff and 343 offline tests; `make test-docker` runs 11
   Docker tests, `make test-modal` runs 12 tests in real Modal Sandboxes, and
-  `make test-live` runs 21 tests against the model APIs and literature
+  `make test-live` runs 22 tests against the model APIs and literature
   services.
 
 ## Broken or not verified

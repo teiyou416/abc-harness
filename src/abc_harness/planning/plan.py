@@ -174,16 +174,21 @@ class Plan:
         else:
             lines += ["", "Permitted edits (the agent may create or change only these files):"]
             lines += [f"  {e['path']}: {e['purpose']}" for e in d["permitted_edits"]]
-            check = d["validation"]
-            params = ", ".join(f"{k} = {v}" for k, v in check["params"].items()) or "baseline"
-            lines += [
-                "",
-                "Validation check (run by the harness on the edited source before any configuration):",
-                f"  {check['description']}",
-                f"  parameters: {params}; seeds: {', '.join(str(s) for s in check['seeds'])}",
-                *_verdict_lines(check),
-                "  If it fails, the task stops; the agent cannot change this check without a new plan version.",
-            ]
+            check = d.get("validation")
+            if check is None:
+                lines += ["", ("Validation check: none. The edited source is NOT validated: its results rest on the "
+                               "agent's code alone. Ask for a check with revise if you want one.")]
+            else:
+                params = ", ".join(f"{k} = {v}" for k, v in check["params"].items()) or "baseline"
+                lines += [
+                    "",
+                    "Validation check (run by the harness on the edited source before any configuration):",
+                    f"  {check['description']}",
+                    f"  parameters: {params}; seeds: {', '.join(str(s) for s in check['seeds'])}",
+                    *_verdict_lines(check),
+                    ("  If it fails, no configuration runs until the code passes; the agent cannot change this "
+                     "check without a new plan version."),
+                ]
         if d.get("citations"):
             lines += ["", "Citations:"]
             for c in d["citations"]:
@@ -286,7 +291,8 @@ def _verdict_lines(check: dict[str, Any]) -> list[str]:
 
 
 def _validate_edits(data: dict[str, Any]) -> None:
-    """Permitted edits name plain relative files; a plan that edits code must state its validation check."""
+    """Permitted edits name plain relative files. A validation check is optional; one that is given must be
+    complete, and belongs only to a plan that edits code."""
     edits = data.get("permitted_edits", [])
     paths = []
     for edit in edits:
@@ -308,8 +314,10 @@ def _validate_edits(data: dict[str, Any]) -> None:
         if check is not None:
             raise PlanError("a validation check belongs to a plan with permitted edits")
         return
+    if check is None:
+        return  # an unvalidated edit: the review and the report say so
     if not isinstance(check, dict) or set(check) != VALIDATION_FIELDS:
-        raise PlanError(f"a plan with permitted edits needs a validation check with {', '.join(sorted(VALIDATION_FIELDS))}")
+        raise PlanError(f"a validation check needs exactly {', '.join(sorted(VALIDATION_FIELDS))}")
     if not isinstance(check["description"], str) or not check["description"].strip():
         raise PlanError("the validation check needs a description")
     if not isinstance(check["params"], dict):

@@ -11,17 +11,18 @@ history.
 
 - `abc-harness run <plan>` reviews a hand-written plan and, after approval,
   runs SimBlock or BlockSim (Bitcoin model) in Docker. [M1, M3]
-- `abc-harness ask` and `abc-harness chat` run the agent: it reads both
-  capability cards and chooses a simulator, or reads only the card of the one
-  the researcher names, asks clarification questions, and proposes plans; the approved version runs. [M2, M3]
-- Long tasks compress their context and archive it in `history.md`. [M2.5]
-- The agent's rules say which are required (Must) and which are defaults; it
-  plans one seed to check that a simulation runs, several to compare.
+- `abc-harness ask` and `chat` run the agent: it reads every card and chooses
+  a simulator (or only the named one's card), asks its open questions together,
+  and proposes plans; the approved version runs. Long tasks compress their
+  context into `history.md`. [M2, M2.5, M3]
+- Auto mode (`--auto`, `/auto`) approves every plan without a review; records
+  and report name it, and `tune` uses the same approver.
+- The agent's rules mark each one Must or By default; it plans one seed to
+  check that a simulation runs, several to compare.
 - The agent searches for papers, reads arXiv full texts, views figures, and
   opens PDFs from the local library (`papers/`) on demand, parsed by
   MinerU, and keeps papers there with `save_paper`; the harness checks every
-  citation.
-  [M4, M4.1, M4.2]
+  citation. [M4, M4.1, M4.2]
 - With permitted edits, the agent changes simulator source in the sandbox
   and must pass a validation check before any configuration runs;
   `abc-harness export` packages the edited source. [M5]
@@ -42,8 +43,7 @@ history.
 - The researcher's skills (`skills/<name>/SKILL.md`) are listed in each
   task's system prompt for the agent to read with `read_skill`, or pinned
   whole for the next request with `/skills <name>` in chat, or with
-  `ask --skill`; the manifest and
-  report name each skill used with its SHA-256.
+  `ask --skill`; the manifest and report name each skill used with its SHA-256.
 - Each task that executed a plan is copied, answer, report, results, and
   figures, to `results/<date>-<plan title>-<id>/` with an index in
   `results/README.md`; `abc-harness results` rebuilds it from `runs/`.

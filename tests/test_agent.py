@@ -244,3 +244,17 @@ def test_a_parameter_the_simulator_would_refuse_is_refused_before_review(tmp_pat
     refusal = str(model.calls[1][-1]["content"][0]["content"])
     assert "plan refused" in refusal and reason in refusal
     assert reviewed == [] and runner.runs == []  # the researcher never saw the plan
+
+
+def test_auto_mode_approves_without_asking_and_says_so(tmp_path):
+    from abc_harness.interfaces.cli import AUTO_MODE
+    from abc_harness.planning.approval import AutoApprove, read_decisions
+
+    shown = []
+    model = ScriptedModel([tool_turn("propose_plan", plan_input()), write_metrics(), run_last_proposed,
+                           text_turn("Done.")])  # fmt: skip
+    result, runner = run(model, AutoApprove(AUTO_MODE, show=shown.append), tmp_path)
+    assert result.status == "completed", result.stop_reason
+    assert len(runner.runs) == 4 and "Approved by auto mode, without your review." in shown[0]
+    assert read_decisions(result.artifact_dir)[-1].decided_by == AUTO_MODE
+    assert "Approved by auto mode, not by the researcher" in (result.artifact_dir / "report.md").read_text()

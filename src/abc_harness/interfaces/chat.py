@@ -38,6 +38,7 @@ HELP = """Type a research request and press Enter (Alt+Enter for a new line). Ea
   /model [name]   show the model, or switch the following tasks to another one
   /effort [level] show the effort, or set it for the following tasks
   /skills [name]  list your skills, or pin one to your next request only; /skills off [name] unpins
+  /auto [on|off]  approve every plan without asking (auto mode), or ask again; shows the mode without an argument
   /status         show the model, effort, limits, tasks, estimated cost, and disk use
   /judge [n]      ask a model whether task n's answer (default: the latest with a plan) follows from its results
   /clean [days]   free disk space: list sandbox files (and with days, unrun tasks older than that), then ask
@@ -84,8 +85,11 @@ def run_chat(
     judge: Callable[[Path], None] | None = None,
     skills: SkillControl | None = None,
     spend: Spend | None = None,
+    auto: dict[str, bool] | None = None,
 ) -> int:
     """Run the conversation until the researcher leaves. Returns the exit status.
+
+    `auto["on"]` is auto mode: the turn approves every plan without asking. /auto switches it.
 
     `show_answers` prints each final answer after its task; leave it off when the live output already shows it.
     `limits` returns the active runtime limit in seconds and the LLM call limit that each following task gets.
@@ -113,7 +117,7 @@ def run_chat(
             elif command == "/tasks":
                 write(_task_list(session))
             elif command == "/status":
-                write(_status(session, models, limits, spend))
+                write(_status(session, models, limits, spend, auto))
             elif command == "/judge":
                 _judge_command(session, argument.strip(), judge, write)
             elif command == "/clean":
@@ -125,6 +129,8 @@ def run_chat(
                 write(_model_command(models, argument.strip()))
             elif command == "/effort":
                 write(_effort_command(models, argument.strip().lower()))
+            elif command == "/auto":
+                write(_auto_command(auto, argument.strip().lower()))
             elif command == "/skills":
                 write(_skills_command(skills, argument.strip()))
             else:
@@ -147,6 +153,19 @@ def run_chat(
             write(out)
 
 
+def _auto_command(auto: dict[str, bool] | None, argument: str) -> str:
+    if auto is None:
+        return "! auto mode is not available here"
+    if argument in ("on", "off"):
+        auto["on"] = argument == "on"
+    elif argument:
+        return "! /auto takes on or off"
+    if auto["on"]:
+        return ("Auto mode is on: every plan is approved without asking you, and its record and report say so. "
+                "/auto off asks again.")
+    return "Auto mode is off: you approve each plan. /auto on approves them without asking."
+
+
 def _task_list(session: ChatSession) -> str:
     if not session.turns:
         return "No task yet in this conversation."
@@ -158,9 +177,12 @@ def _task_list(session: ChatSession) -> str:
 
 def _status(
     session: ChatSession, models: ModelControl | None, limits: Callable[[], tuple[float, int]] | None,
-    spend: Spend | None = None,
+    spend: Spend | None = None, auto: dict[str, bool] | None = None,
 ) -> str:
     lines = [f"Conversation {session.session_id} (log: {session.dir / 'session.jsonl'})"]
+    if auto is not None:
+        lines.append("Auto mode: on, plans are approved without asking you (/auto off)" if auto["on"]
+                     else "Auto mode: off, you approve each plan")  # fmt: skip
     if models is not None:
         effort = f", effort {models.effort()}" if models.effort else ""
         lines.append(f"Model: {models.current()}{effort} (for the following tasks)")
@@ -377,6 +399,9 @@ def completions(
             options = [(name, ("pinned · " if name in skills.pinned else "") + about) for name, about in available.items()]
             options += [("off", "unpin a skill, or all of them")] if " " not in argument else []
         return [(name, about, len(word)) for name, about in options if name.startswith(word)]
+    if command == "/auto":
+        options = [("on", "approve every plan without asking"), ("off", "ask me to approve each plan")]
+        return [(name, about, len(argument)) for name, about in options if name.startswith(argument)]
     if models is None or " " in argument:
         return []
     if command == "/model":

@@ -9,12 +9,12 @@ from doubles.fake_runner import FakeRunner
 
 from abc_harness.execution.task import run_task
 from abc_harness.execution.trace import read_trace
-from abc_harness.interfaces.tuning import DECIDED_BY, AutoApprove, load_tasks, run_tuning, summary_markdown
+from abc_harness.interfaces.tuning import DECIDED_BY, load_tasks, run_tuning, summary_markdown, tuning_approver
 from abc_harness.planning.approval import read_decisions
 
 
 def test_the_script_approval_names_the_tuning_script_in_the_record_trace_and_report(write_plan, tmp_path):
-    result = run_task(write_plan(), FakeRunner(), AutoApprove(), runs_root=tmp_path / "runs")
+    result = run_task(write_plan(), FakeRunner(), tuning_approver(), runs_root=tmp_path / "runs")
     assert result.status == "completed"
     assert read_decisions(result.artifact_dir)[-1].decided_by == DECIDED_BY
     decisions = [e for e in read_trace(result.artifact_dir / "trace.jsonl") if e["event"] == "plan_decision"]

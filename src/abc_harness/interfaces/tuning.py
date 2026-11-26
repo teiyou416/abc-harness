@@ -18,6 +18,7 @@ from typing import Any
 
 from abc_harness.execution.trace import summarize_trace
 from abc_harness.interfaces.console import Write, estimated_cost
+from abc_harness.planning.approval import AutoApprove
 
 DECIDED_BY = "tuning script"
 NO_RESEARCHER_REPLY = (
@@ -26,13 +27,9 @@ NO_RESEARCHER_REPLY = (
 )
 
 
-class AutoApprove:
+def tuning_approver() -> AutoApprove:
     """Approves every plan it is shown; the approval record names the tuning script."""
-
-    decided_by = DECIDED_BY
-
-    def __call__(self, plan: Any) -> tuple[str, str]:
-        return "approve", "approved by the tuning script without review"
+    return AutoApprove(DECIDED_BY)
 
 
 def load_tasks(path: Path) -> list[dict[str, str]]:

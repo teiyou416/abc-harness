@@ -44,8 +44,9 @@ as defined there, and add a term there before using a new one.
    change to the simulator, parameters, metrics, permitted edits, or validation
    check requires a new plan version and fresh approval. The execution image is
    not part of the approval; the manifest records the one each task used.
-   Only `abc-harness tune` approves without the researcher, and its records
-   and reports say so ([tuning](docs/test/tuning.md)).
+   Only `abc-harness tune` and auto mode (`--auto` or `/auto`, which the
+   researcher turns on) approve without a review, and their records and
+   reports say so ([tuning](docs/test/tuning.md)).
 4. **Enforce limits in code.** Write only inside the task workspace. There,
    change simulator source only in the files the approved plan permits, and
    put builds and tests in `scratch/`. The harness itself may save a paper the

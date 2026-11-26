@@ -22,6 +22,10 @@ _Avoid_: plugin, prompt template, rule (rules.md is the harness's own)
 One unattended pass over the fixed tuning tasks (`abc-harness tune`) to measure the harness before and after a change: the tuning script approves each first plan, a judge scores each answer, and the trace gives the efficiency numbers. Recorded in [tuning](test/tuning.md).
 _Avoid_: benchmark (a comparison of models, which this is not), eval
 
+**Auto mode**:
+The researcher's choice to have every plan approved without a review: `ask --auto`, `chat --auto`, or `/auto on` in chat. The plan is still shown and the agent's questions still reach the researcher; the approval record and the report name auto mode as the approver.
+_Avoid_: unattended mode (that is a tuning run), yolo
+
 **Metric script**:
 The agent's `analysis/metrics.py`, which computes the plan's metrics from one run's raw output. Every metric value records the script's SHA-256.
 _Avoid_: analysis code, metric parser

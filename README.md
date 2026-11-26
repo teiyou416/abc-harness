@@ -72,6 +72,11 @@ The agent may ask clarification questions, then shows a plan and asks
 `Approve this plan? [approve(default)/revise/reject]:`. Choose `revise` to send it
 back with a comment; every new version needs a fresh approval.
 
+Auto mode skips that question: `ask --auto` (or `chat --auto`, or `/auto on` in
+chat) approves every plan as soon as the agent proposes it. The plan is still
+shown and the agent can still ask you questions; `approvals.jsonl` and the
+report say auto mode approved it, not you. `/auto off` asks again.
+
 Each task stops at its limits on active runtime and model calls; change them
 with `--time-limit-seconds` and `--llm-call-limit` (defaults in
 [Limits](docs/project-spec.md#limits)).
@@ -167,6 +172,7 @@ conversation's tasks,
 `/model` shows the model and the available ones and `/model <name>` switches
 the following tasks to another listed model,
 `/effort` shows the effort and `/effort <level>` sets it for the following tasks,
+`/auto [on|off]` switches [auto mode](#ask-the-agent),
 `/status` shows the model, effort, limits, task count, this chat's estimated model and Modal cost, and disk use,
 the cost also shown in color at the right of the line under the input box (it counts from zero each time `chat` starts),
 `/judge [n]` asks a model to judge a task's answer (see [Ask a model to judge the answer](#ask-a-model-to-judge-the-answer)),

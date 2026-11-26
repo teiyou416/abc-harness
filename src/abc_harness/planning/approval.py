@@ -3,15 +3,18 @@
 The harness, not the model, writes every decision to `approvals.jsonl` in the
 artifact directory. Code that modifies experiment files or starts a simulator
 calls `require_approval` first. Each record names who decided: the researcher,
-or in a tuning run the tuning script, which approves every first plan by itself.
+or `AutoApprove`, which approves every plan without a review: the tuning script,
+or auto mode, which the researcher turns on with `--auto` or `/auto`.
 """
 
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 APPROVALS_FILE = "approvals.jsonl"
 DECISIONS = ("approve", "reject", "revise")
@@ -28,6 +31,20 @@ class Decision:
     comment: str = ""
     decided_at: str = ""
     decided_by: str = "researcher"
+
+
+class AutoApprove:
+    """A decision function that approves every plan without a review. `decided_by` goes into each approval
+    record, so the report says who approved instead of the researcher. `show` displays the plan as it is approved."""
+
+    def __init__(self, decided_by: str, show: Callable[[str], None] | None = None) -> None:
+        self.decided_by = decided_by
+        self.show = show
+
+    def __call__(self, plan: Any) -> tuple[str, str]:
+        if self.show is not None:
+            self.show(f"{plan.render()}\n\nApproved by {self.decided_by}, without your review.")
+        return "approve", f"approved by {self.decided_by} without review"
 
 
 def record_decision(

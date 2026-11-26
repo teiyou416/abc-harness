@@ -14,8 +14,8 @@ once, unattended:
 - The tuning script approves every plan a task proposes and answers every question
   from the agent with a fixed reply telling it to decide and state its
   assumption. `approvals.jsonl` and `report.md` name the tuning script as the
-  approver. This is the only exception to hard rule 3 in
-  [AGENTS.md](../../AGENTS.md).
+  approver. It and auto mode are the two exceptions to hard rule 3 in
+  [AGENTS.md](../../AGENTS.md), and both use the same `AutoApprove`.
 - After each task, the judge scores the final answer
   (`conclusion_supported`, 0 to 10). A task the judge cannot score (no plan
   executed, no answer, no verdict) counts as **0**,

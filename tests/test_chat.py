@@ -360,3 +360,13 @@ def test_scroll_back_returns_the_screen_and_puts_the_cursor_at_the_top_of_a_bott
 
     assert _scroll_back(9, 30) == "\033[1;1H" + "\033M" * 9 + f"\033[{30 - BOX_ROWS + 1};1H"
     assert _scroll_back(40, 10).count("\033M") == 10 - BOX_ROWS  # never more than the screen could scroll
+
+
+def test_auto_command_switches_auto_mode(tmp_path):
+    auto = {"on": False}
+    out = []
+    run_chat(lambda: ChatSession(tmp_path / "runs"), lambda s, t: None,
+             Inputs("/auto", "/auto on", "/status", "/auto maybe", "/auto off", "/quit"), out.append, auto=auto)  # fmt: skip
+    assert out[1].startswith("Auto mode is off") and out[2].startswith("Auto mode is on")
+    assert "Auto mode: on, plans are approved without asking you" in out[3]
+    assert out[4] == "! /auto takes on or off" and out[5].startswith("Auto mode is off") and auto == {"on": False}

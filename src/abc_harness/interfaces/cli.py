@@ -36,6 +36,7 @@ from abc_harness.execution.trace import summarize_trace
 from abc_harness.interfaces.chat import ModelControl, SkillControl, clean_runs, judge_task, run_chat, terminal_reader
 from abc_harness.interfaces.console import Console, Spend, task_summary
 from abc_harness.literature.pdf import PARSER_IMAGE
+from abc_harness.planning.approval import AutoApprove
 from abc_harness.planning.plan import Plan, PlanError, load_plan
 from abc_harness.simulators import SIMULATORS, SimulatorError, get_simulator
 from abc_harness.tools.read_skill import SkillError, load_skills, skill_name
@@ -59,7 +60,8 @@ IMAGE_VERSIONS_DOC = Path("docs/image-versions.md")
 # The researcher's defaults in .env, read but never written by the harness; --model and --effort override them.
 MODEL_SETTING, EFFORT_SETTING = "ABC_HARNESS_MODEL", "ABC_HARNESS_EFFORT"
 RUNNER_SETTING, RUNNERS, DEFAULT_RUNNER = "ABC_HARNESS_RUNNER", ("docker", "modal"), "modal"
-MODAL_TOKEN_NAMES = ("MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET")  # the researcher's skills, one <name>/SKILL.md each  # the researcher's local papers, read on demand
+MODAL_TOKEN_NAMES = ("MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET")
+AUTO_MODE = "auto mode"  # who approves when the researcher turned on --auto or /auto  # the researcher's skills, one <name>/SKILL.md each  # the researcher's local papers, read on demand
 
 
 def prompt_decision(
@@ -153,6 +155,10 @@ def build_parser() -> argparse.ArgumentParser:
     agent_options(ask)
     chat = sub.add_parser("chat", help="a conversation with the agent; each request runs as its own task")
     agent_options(chat)
+    for p in (ask, chat):
+        p.add_argument("--auto", action="store_true",
+                       help="auto mode: approve every plan without asking you; the plan is still shown, and its "
+                            "approval record and report say auto mode approved it")  # fmt: skip
     tune = sub.add_parser("tune", help="run the tuning tasks unattended, judge each answer, and sum up the metrics; "
                                        "the script approves every first plan itself")  # fmt: skip
     tune.add_argument("--tasks", type=Path, default=Path("examples/tuning/tasks.toml"))
@@ -196,13 +202,15 @@ def _chat(
     from abc_harness.agent.session import ChatSession
 
     current = {"model": model}
+    auto = {"on": args.auto}
 
     skills = SkillControl(lambda: {n: s.description for n, s in load_skills(args.skills_dir).items()}, [])
 
     def status() -> str:
         m = current["model"]
         pinned = f" · skills (next task): {', '.join(skills.pinned)}" if skills.pinned else ""
-        return f"{m.name} · effort {m.effort}{pinned} · /help for commands · Alt+Enter for a new line"
+        mode = " · AUTO-APPROVE (/auto off)" if auto["on"] else ""
+        return f"{m.name} · effort {m.effort}{mode}{pinned} · /help for commands · Alt+Enter for a new line"
 
     console = None if args.quiet else Console()
     spend = Spend()  # this chat's running cost, shown at the right of the input box; gone when the chat ends
@@ -235,6 +243,7 @@ def _chat(
         return session.run_turn(
             text, current["model"], runner,
             lambda question: prompt_answer(question, read=read),
+            AutoApprove(AUTO_MODE, show=print) if auto["on"] else
             lambda plan: prompt_decision(plan, read=read, allow_revise=True),
             budget=lambda: Budget(time_limit_seconds=args.time_limit_seconds, llm_call_limit=args.llm_call_limit,
                                  cloud_limit_usd=args.cloud_limit_usd),
@@ -254,7 +263,7 @@ def _chat(
     print(f"ABC Harness chat with {model.name}.")
     return run_chat(lambda: ChatSession(args.runs_dir), turn, read, show_answers=args.quiet,
                     models=models, limits=lambda: (args.time_limit_seconds, args.llm_call_limit),
-                    judge=judge, skills=skills, spend=spend)  # fmt: skip
+                    judge=judge, skills=skills, spend=spend, auto=auto)  # fmt: skip
 
 
 def _tune(
@@ -266,7 +275,7 @@ def _tune(
     from abc_harness.agent.judge import JudgeRefused, default_model, judge, prepare
     from abc_harness.agent.loop import run_agent_task
     from abc_harness.execution.results import results_root, write_index
-    from abc_harness.interfaces.tuning import NO_RESEARCHER_REPLY, AutoApprove, load_tasks, new_run_id, run_tuning
+    from abc_harness.interfaces.tuning import NO_RESEARCHER_REPLY, load_tasks, new_run_id, run_tuning, tuning_approver
 
     tasks = load_tasks(args.tasks)
     if args.only:
@@ -295,7 +304,7 @@ def _tune(
 
     def run_one(request: str) -> Path:
         result = run_agent_task(
-            request, model, runner, lambda question: NO_RESEARCHER_REPLY, AutoApprove(),
+            request, model, runner, lambda question: NO_RESEARCHER_REPLY, tuning_approver(),
             runs_root=args.runs_dir,
             budget=Budget(time_limit_seconds=args.time_limit_seconds, llm_call_limit=args.llm_call_limit,
                                  cloud_limit_usd=args.cloud_limit_usd),
@@ -493,7 +502,7 @@ def main(argv: list[str] | None = None) -> int:
             model,
             runner,
             prompt_answer,
-            lambda plan: prompt_decision(plan, allow_revise=True),
+            AutoApprove(AUTO_MODE, show=print) if args.auto else lambda plan: prompt_decision(plan, allow_revise=True),
             runs_root=args.runs_dir,
             budget=Budget(time_limit_seconds=args.time_limit_seconds, llm_call_limit=args.llm_call_limit,
                                  cloud_limit_usd=args.cloud_limit_usd),

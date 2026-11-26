@@ -212,6 +212,28 @@ def test_real_model_plans_code_for_a_missing_capability(tmp_path):
     assert "SB-N1" in plan.data["rationale"] or "BS-N2" in plan.data["rationale"]
 
 
+def test_real_model_adds_no_validation_check_for_a_print_only_change(tmp_path):
+    secrets = Secrets.load(ROOT / ".env")
+    if not secrets.has("ANTHROPIC_API_KEY"):
+        pytest.skip("ANTHROPIC_API_KEY is not set in .env")
+    reviewed = []
+
+    def reject_after_review(plan):
+        reviewed.append(plan)
+        return "reject", "live test: stop before running"
+
+    question = ("Use BlockSim. Change only its output so that each run also prints the number of transactions "
+                "in the main chain, and measure that number for the default Bitcoin model with 3 seeds.")
+    result = run_agent_task(question, AnthropicModel(secrets.get("ANTHROPIC_API_KEY")), FakeRunner(),
+                            lambda q: "Use your defaults.", reject_after_review, runs_root=tmp_path / "runs",
+                            budget=Budget(llm_call_limit=25), redact=secrets.redact)  # fmt: skip
+    assert result.status == "rejected", result.stop_reason
+    plan = reviewed[0]
+    print(f"\nEDITS: {plan.permitted_paths}\nVALIDATION: {plan.validation}\nRATIONALE: {plan.data['rationale']}")
+    assert plan.permitted_paths and plan.validation is None
+    assert "not validated" in plan.data["rationale"].lower()
+
+
 def test_real_model_finds_and_cites_a_source(tmp_path):
     """Acceptance row "Literature retrieval": a question that needs a reference, with no paper supplied."""
     from abc_harness.literature import HttpFetcher, Library, Literature

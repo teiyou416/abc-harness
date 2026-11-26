@@ -10,7 +10,7 @@ Terms such as task, plan version, simulation run, and citation are defined in th
 
 1. **Describe an experiment.** Enter a question in natural language. The agent identifies the comparison, the variable to change, and the metric to measure. It asks for clarification when a missing detail would change the meaning of the result.
 2. **Review the evidence.** When the plan needs a reference, the agent searches academic indexes and preprints, limited to named venues when that fits the question. The plan links each cited paper to the assumption, parameter, or metric it supports.
-3. **Approve a plan.** The plan names the simulator, explains why it fits, and lists the baseline, parameters, repetitions, seeds, metrics, permitted edits, and the validation check for any new code. The researcher can approve, request changes, or reject it through the CLI.
+3. **Approve a plan.** The plan names the simulator, explains why it fits, and lists the baseline, parameters, repetitions, seeds, metrics, permitted edits, and, when the agent proposes one, a validation check for new code. The researcher can approve, request changes, or reject it through the CLI.
 4. **Inspect the result.** The agent executes the approved plan, checks which simulation runs completed, and reports measurements with links to the raw output. When a simulator cannot represent an assumption, the agent explains the limitation before execution. On request, the researcher can export the modified simulator source.
 
 ## MVP boundaries
@@ -65,8 +65,8 @@ Each supported simulator has a capability card in the repository. A card lists w
 ## Permitted edits
 
 - **Parameters.** The harness applies parameter values from the approved plan to the task workspace. The agent does not edit parameter files directly.
-- **New or modified code.** When a simulator lacks a required capability, such as a selfish mining strategy, the plan lists the files the agent may create or change, describes the intended behavior, and states a validation check. For selfish mining, the check can compare the simulated revenue share against the closed-form result of Eyal and Sirer (2014) within a stated tolerance, check that the strategy publishes its private chain at the right events, or both.
-- Approval covers the scope of the edit, not a specific diff. After approval, the agent writes, builds, and tests the code in the task workspace. If the validation check passes, the experiment proceeds without another review. If it fails, the task stops and the report explains why. The agent cannot relax the validation check without a new plan version.
+- **New or modified code.** When a simulator lacks a required capability, such as a selfish mining strategy, the plan lists the files the agent may create or change, describes the intended behavior, and may state a validation check. The agent proposes one by default when it adds new behaviour that a known result can check, and none for a small change or when nothing exists to check against; a plan without one is shown and reported as not validated, and the researcher can ask for a check. For selfish mining, the check can compare the simulated revenue share against the closed-form result of Eyal and Sirer (2014) within a stated tolerance, check that the strategy publishes its private chain at the right events, or both.
+- Approval covers the scope of the edit, not a specific diff. After approval, the agent writes, builds, and tests the code in the task workspace. If the plan has a validation check and it passes, the experiment proceeds without another review. If it fails, no configuration runs until the agent's fixed code passes, and the report explains any failure. The agent cannot relax the validation check without a new plan version.
 - The validation check runs a stated configuration and seeds on the edited source, then a check script that is part of the plan: it reads those runs' raw output and metrics and passes if it exits 0. The researcher approves the script with the plan, and the harness runs it and records its output; the agent cannot change it after approval. It runs before the first run of the edited source, and again before any later run whose edited source differs from the one it passed on, so it always gates the code that runs.
 - The agent edits files only with its write tools, and only the files the approved plan permits. Its own tests and builds go to a scratch directory. At every `run_plan` the harness refuses to run if any other source file differs from the original, and saves the diff of the source it runs; each run records that source's hash.
 - A configuration can run the original source instead of the edited one, for example an honest-mining baseline next to a selfish-mining strategy.
@@ -77,7 +77,7 @@ Each supported simulator has a capability card in the repository. A card lists w
 
 - Sandbox exec runs the agent's build and test commands in the execution image after approval of a plan with permitted edits. The edited source is read-only there; only the scratch directory is writable. It has no network and no host environment.
 - Sandbox exec output never counts as a result. Only simulation runs of the approved plan enter `results.json` and the report.
-- The plan's validation check still gates the experiment, whatever the agent's own tests show.
+- A plan's validation check, when it has one, still gates the experiment, whatever the agent's own tests show.
 - Every sandbox command and its output go to `trace.jsonl` and `sandbox/`, and the agent's test files stay in the artifact directory.
 - Sandbox exec time and the model calls around it count toward the task's limits.
 
@@ -143,7 +143,7 @@ After a task that executed a plan, the researcher may ask a model to judge wheth
 | Library paper | Put a paper's PDF in the local library and name it in the request. Verify that the report cites it, that the citation is labelled as machine-recognized, and that a value from one of its tables is cited as a figure reading. |
 | Simulator selection | Verify that the agent explains its choice using the capabilities required by the experiment. If neither simulator fits, it identifies the missing capability. |
 | Plan approval | Approving a plan allows the corresponding run to start. Rejecting it starts no simulator container. Revising it requires approval of the new version. |
-| Permitted edits | A change to a simulator source file the approved plan does not permit, and any write outside the task workspace, is refused; builds and tests in `scratch/` are allowed. Agent-written code that fails its validation check stops the task, and the report explains why. |
+| Permitted edits | A change to a simulator source file the approved plan does not permit, and any write outside the task workspace, is refused; builds and tests in `scratch/` are allowed. Agent-written code that fails its plan's validation check does not run the configurations, and the report explains why; edited source without a check is labelled not validated. |
 | Result verification | Match planned configurations and repetitions against completed runs. Recalculate a reported metric from raw output with the kept metric script. A deliberately omitted run must appear as missing in the report. |
 | Controlled stopping | Exercise the time and call limits using smaller test budgets. Verify that the harness stops, removes active containers, and retains the trace and available results. |
 

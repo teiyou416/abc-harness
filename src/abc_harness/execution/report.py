@@ -322,10 +322,14 @@ def _code_changes(artifact_dir: Path, plan: Plan, manifest: dict[str, Any]) -> l
                      f"`uv run abc-harness export {artifact_dir}`.")  # fmt: skip
     else:
         lines.append("The plan permitted edits, but the agent changed no file.")
-    check = plan.validation or {}
+    check = plan.validation
     result_path = artifact_dir / "validation.json"
-    lines += ["", f"Validation check: {check.get('description', '')}"]
-    if result_path.exists():
+    if check is None:
+        lines += ["", ("**No validation check: the edited source was not validated.** Its results rest on the "
+                       "agent's code alone; read the diff before relying on them.")]
+    else:
+        lines += ["", f"Validation check: {check.get('description', '')}"]
+    if check is not None and result_path.exists():
         result = json.loads(result_path.read_text(encoding="utf-8"))
         verdict = "**passed**" if result["passed"] else "**failed**"
         if "expected" in result:  # a task from before validation scripts
@@ -340,7 +344,7 @@ def _code_changes(artifact_dir: Path, plan: Plan, manifest: dict[str, Any]) -> l
                            "Runs, raw output, and the script's output: [validation.json](validation.json).")]  # fmt: skip
             if result.get("output"):
                 lines += ["", "```text", result["output"], "```"]
-    elif edited is not None:
+    elif check is not None and edited is not None:
         lines += ["", "The validation check did not finish."]
     logs = sorted((artifact_dir / "sandbox").glob("*.log")) if (artifact_dir / "sandbox").exists() else []
     if logs:

@@ -20,7 +20,7 @@ SPEC: dict[str, Any] = {
     "configurations and seeds it runs the whole plan; with them, their cross product, for example one seed of "
     "each configuration as a pilot. Run only missing selections. To measure existing outputs without a simulation, "
     "supply remeasure_with and select the configurations and seeds to analyze. Prior values are kept in the trace. "
-    "For edited source the approved validation runs first and must pass with the metric script used; if it fails, "
+    "For edited source with a validation check, the check runs first and must pass with the metric script used; if it fails, "
     "no configuration runs and the result says why: fix the code and call again. A task may run up "
     f"to {MAX_PLANS} plan versions, each approved, with distinct configuration names; they share its limits.",
     "input_schema": {

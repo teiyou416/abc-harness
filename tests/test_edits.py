@@ -57,7 +57,7 @@ def said(model, call):
 
 
 @pytest.mark.parametrize(("change", "message"), [
-    ({"validation": None}, "needs a validation check"),
+    ({"validation": {"description": "incomplete"}}, "validation check needs exactly"),
     ({"permitted_edits": [], "configurations": [{"name": "a"}]}, "validation check belongs"),
     ({"permitted_edits": [{"path": "../evil.py", "purpose": "x"}]}, "plain path"),
     ({"permitted_edits": [{"path": "/etc/passwd", "purpose": "x"}]}, "plain path"),
@@ -273,3 +273,14 @@ def test_the_validation_checks_parameters_are_checked_before_review(tmp_path):
     _, runner, model = run([tool_turn("propose_plan", bad), text_turn("I will fix it.")], tmp_path,
                                 review=lambda plan: reviewed.append(plan) or ("approve", ""))  # fmt: skip
     assert "validation: Bdelay must be a number between" in said(model, 1) and reviewed == [] and runner.runs == []
+
+
+def test_an_edit_plan_without_a_validation_check_runs_unvalidated_and_says_so(tmp_path):
+    plan = {k: v for k, v in edit_plan().items() if k != "validation"}
+    assert "The edited source is NOT validated" in validate_plan(plan).render()
+    result, runner, _ = run(coding_steps(plan), tmp_path)
+    assert result.status == "completed", result.stop_reason
+    assert not any(r.startswith("validation") for r in runner.runs) and len(runner.runs) == 4
+    d = result.artifact_dir
+    assert not (d / "validation.json").exists()
+    assert "**No validation check: the edited source was not validated.**" in (d / "report.md").read_text()

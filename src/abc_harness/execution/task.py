@@ -375,7 +375,7 @@ class Task:
         edited, source = None, None
         if plan.permitted_paths:
             edited, source = self._freeze_edits(plan, image)
-            if not self._validate(execution, simulator, edited, source, script):
+            if plan.validation and not self._validate(execution, simulator, edited, source, script):
                 return
 
         def run(spec: SimulationRunSpec, record: RunRecord) -> None:

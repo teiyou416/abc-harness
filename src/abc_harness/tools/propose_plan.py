@@ -47,7 +47,8 @@ PLAN_SCHEMA: dict[str, Any] = {
             "type": "array",
             "description": "Only when the simulator lacks a capability the question needs: the source files you "
             "will create or change after approval, each with its purpose. Paths are relative to the source root "
-            "(the card's 'Where the code is' section). Needs a validation check.",
+            "(the card's 'Where the code is' section). A validation check is optional; without one the review and "
+            "report say the edited source is not validated.",
             "items": {
                 "type": "object",
                 "properties": {"path": {"type": "string"}, "purpose": {"type": "string"}},
@@ -56,9 +57,10 @@ PLAN_SCHEMA: dict[str, Any] = {
         },
         "validation": {
             "type": "object",
-            "description": "Required with permitted_edits. A check the harness runs on your edited source before "
-            "any configuration: it runs the simulator with these params and seeds, measures each run with your "
-            "metric script, then runs `script`, which must exit 0 to pass. If it fails, the task stops.",
+            "description": "Optional, only with permitted_edits. A check the harness runs on your edited source "
+            "before any configuration: it runs the simulator with these params and seeds, measures each run with "
+            "your metric script, then runs `script`, which must exit 0 to pass. If it fails, no configuration "
+            "runs; fix the code and call run_plan again.",
             "properties": {
                 "description": {"type": "string", "description": "What the check shows and why it passes only if "
                                 "the changed behaviour is right; where any expected value comes from."},

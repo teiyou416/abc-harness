@@ -1,7 +1,6 @@
 """The on-demand judge: a model's advice on whether a finished task's final answer is supported by its results.
 
-It runs only when the researcher asks, after the task ended, for a task that executed a plan and whose
-`trace check` found no FAIL. It reads the task's saved artifacts, calls one model through the same client as
+It runs only when the researcher asks, after the task ended, for a task that executed a plan. It reads the task's saved artifacts, calls one model through the same client as
 the agent (at most JUDGE_CALLS calls: one retry for an unreadable verdict), and appends one record to
 `judge.jsonl`. It changes nothing else: the judgment is advice labelled as model-assessed, never evidence.
 See docs/project-spec.md#judge.
@@ -21,7 +20,6 @@ from typing import Any
 
 from abc_harness.agent.model import ModelClient, ModelDeadlineExceeded, price_for
 from abc_harness.execution.report import final_answer
-from abc_harness.execution.trace_check import check_task
 
 JUDGE_CALLS = 2
 # Thinking counts toward it; 4,096 let deepseek-v4-pro think past its verdict on a 45-configuration task. Billing
@@ -37,13 +35,13 @@ JUDGE_PREFERENCE = ("claude-sonnet-5-5", "kimi-k3.1-pro", "deepseek-v4-pro", "de
                     "gpt-6.2-astra", "gpt-6-luna", "qwen4-max")  # fmt: skip
 TYPICAL_OUTPUT_TOKENS = 1000  # for the estimate; JUDGE_MAX_TOKENS bounds it
 # Length caps on each part of the judge's input, in characters.
-CAPS = {"question": 2000, "plan": 6000, "tables": 10000, "validation": 2000, "check": 3000, "answer": 8000}
+CAPS = {"question": 2000, "plan": 6000, "tables": 10000, "validation": 2000, "answer": 8000}
 REPORT_SECTIONS = ("## Planned versus completed runs", "## Results", "## Code changes and validation")
 RETRY_NOTE = "Your reply could not be read. Reply with ONLY the JSON object the instructions describe."
 
 
 class JudgeRefused(Exception):
-    """The task cannot be judged: it executed no plan, has no final answer, or its evidence check failed."""
+    """The task cannot be judged: it executed no plan or has no final answer."""
 
 
 @dataclass(frozen=True)
@@ -82,12 +80,6 @@ def prepare(task_dir: Path, redact: Callable[[str], str] = lambda s: s) -> Judge
     answer, rest = final_answer(task_dir, report)
     if not answer.strip():
         raise JudgeRefused("this task has no final answer from the agent to judge")
-    check = _read_json(task_dir / "trace_check.json")
-    lines = check["lines"] if check else check_task(task_dir)[1]
-    failures = [line for line in lines if line.startswith("FAIL")]
-    if failures:
-        raise JudgeRefused("the evidence check found contradictions, so judging the answer would not mean "
-                           f"anything; fix those first: {failures[0]}")  # fmt: skip
     plan = _read_json(task_dir / "plan.json") or {}
     plan_text = json.dumps({k: v for k, v in plan.items() if k not in ("citations",)}, ensure_ascii=False, indent=1)
     tables = "\n\n".join(_section(rest, heading) for heading in REPORT_SECTIONS if heading in rest)
@@ -97,7 +89,6 @@ def prepare(task_dir: Path, redact: Callable[[str], str] = lambda s: s) -> Judge
         ("The executed plan (plan.json)", plan_text, "plan"),
         ("Tables computed by the harness from the raw output", tables, "tables"),
         ("Validation check (validation.json)", validation or "(the plan had none)", "validation"),
-        ("The harness's evidence check", "\n".join(lines), "check"),
         ("The agent's final answer", answer.strip(), "answer"),
     ]
     message = "\n\n".join(f"## {title}\n\n{_cap(text, CAPS[key])}" for title, text, key in parts)

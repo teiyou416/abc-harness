@@ -8,11 +8,9 @@ You get, from the experiment's saved records:
 - the planned-versus-completed table and the Results table, which the harness computed from the raw
   simulator output (mean ± sample standard deviation over completed runs, with n);
 - the validation check, if the plan had one;
-- the findings of the harness's own evidence check, including numbers in the answer that it found no
-  source for;
 - the agent's final answer.
 
-Treat the tables as correct: the harness checked them against the raw output. Judge only the final
+Treat the tables as correct: the harness computed them from the raw output. Judge only the final
 answer.
 
 Before you score, go through the final answer sentence by sentence. For each number, find it in the

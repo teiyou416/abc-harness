@@ -5,7 +5,7 @@ append to it. Demonstration numbers and acceptance runs belong to their
 milestone in [development-plan.md](development-plan.md), and git records the
 history.
 
-**Last updated:** 2026-11-25
+**Last updated:** 2026-11-26
 
 ## What works
 
@@ -58,8 +58,6 @@ history.
 - Per-task limits on active runtime and model calls, changed with
   `--time-limit-seconds` and `--llm-call-limit`
   ([values](project-spec.md#limits)).
-- `trace check` audits saved approval, validation order, and reported metrics offline,
-  and runs by itself when a task that executed a plan ends (`trace_check.json`).
 - `abc-harness judge` and `/judge` ask another model whether a finished task's
   answer follows from its results, on request, and keep the judgment in
   `judge.jsonl` as model-assessed advice. [M5.2]
@@ -94,7 +92,7 @@ history.
 - On the Modal runner each task has a third limit, estimated cloud spend ($3
   by default, `--cloud-limit-usd`); the report, run statistics, and `/status`
   (this month) show the estimate. [M5.4 step 3]
-- `make check` runs ruff and 351 offline tests; `make test-docker` runs 11
+- `make check` runs ruff and 343 offline tests; `make test-docker` runs 11
   Docker tests, `make test-modal` runs 12 tests in real Modal Sandboxes, and
   `make test-live` runs 18 tests against the model APIs and literature
   services.
@@ -110,6 +108,8 @@ history.
 - MinerU quality was measured on two arXiv papers only.
 - M7, M7.1: no tuning run covers M7 steps 3 and 4 or M7.1, and no agent has
   yet written a check script live or faced one with a deliberately wrong strategy.
+- The judge no longer sees an evidence check (`trace check` was removed on
+  2026-11-26); `make eval-judge` has not been rerun with the changed rubric.
 - Semantic Scholar search has run only against a hand-written response; no
   key was available. Its venue names for FC, AFT, and ICBC are unchecked.
 

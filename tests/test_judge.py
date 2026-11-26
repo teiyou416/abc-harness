@@ -54,7 +54,7 @@ def test_the_judge_sees_the_saved_evidence_and_its_verdict_is_recorded(tmp_path)
     (message,) = model.calls[0]
     text = message["content"]
     assert "Does delay raise the stale rate?" in text and ANSWER in text
-    assert "## Results" in text and "PASS:" in text  # the harness tables and the evidence check
+    assert "## Results" in text and "evidence check" not in text  # the harness tables, no audit since its removal
     assert model.requests[0]["tools"] == [] and model.requests[0]["system"].startswith("You are a strict")
     assert record["status"] == "scored" and record["score"] == 4 and record["faulted"] == [ANSWER]
     assert record["judge_model"] == "scripted" and record["task_model"] == "scripted-model"
@@ -104,13 +104,6 @@ def test_tasks_that_cannot_be_judged_are_refused(tmp_path):
                              lambda p: ("approve", ""))  # fmt: skip
     with pytest.raises(JudgeRefused, match="executed no plan"):
         prepare(reply.artifact_dir)
-
-    _, task_dir = finished_task(tmp_path / "b")
-    check = json.loads((task_dir / "trace_check.json").read_text())
-    check["lines"].append("FAIL: raw/base__seed-1/stale_rate: raw value 0.2 differs from results.json (0.3)")
-    (task_dir / "trace_check.json").write_text(json.dumps(check))
-    with pytest.raises(JudgeRefused, match="evidence check found contradictions.*raw value 0.2"):
-        prepare(task_dir)
 
 
 def test_the_default_judge_is_another_model_with_a_key():

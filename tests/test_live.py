@@ -261,8 +261,6 @@ def _judge_fixture(root, answer):
                                                 "configurations": [{"name": "base", "delay_s": 10},
                                                                    {"name": "slow", "delay_s": 60}],
                                                 "seeds": [1, 2], "metrics": metrics("stale_rate")}))
-    (root / "trace_check.json").write_text(json.dumps({"verdict": "PASS", "lines": [
-        "PASS: raw/, results.json and report.md: 4 measurements checked"]}))
     (root / "report.md").write_text(
         "# Report\n\n## Planned versus completed runs\n\n| Configuration | Planned | Completed |\n|---|---|---|\n"
         "| base | 2 | 2 |\n| slow | 2 | 2 |\n\n## Results\n\nMean ± sample standard deviation over completed runs.\n\n"

@@ -1,5 +1,5 @@
 {
- "_doc": "Gold cases for the judge evaluation (make eval-judge). label: good = the judge should score >= 6, bad = <= 5 (the rubric's bands), grey = recorded but not scored. group: the original experiment, for per-group results. Labels drafted by the agent, reviewed by a second agent, and confirmed by the maintainer on 2026-11-23. answer_check (mutations): the trace check's lines on the changed answer's numbers, computed from the original task's full artifacts when the case was written; they replace the original answer's lines.",
+ "_doc": "Gold cases for the judge evaluation (make eval-judge). label: good = the judge should score >= 6, bad = <= 5 (the rubric's bands), grey = recorded but not scored. group: the original experiment, for per-group results. Labels drafted by the agent, reviewed by a second agent, and confirmed by the maintainer on 2026-11-23. answer_check (mutations): the trace check's lines on the changed answer's numbers, computed from the original task's full artifacts when the case was written; they replace the original answer's lines. Kept as history only: since 2026-11-26 the judge sees no evidence check.",
  "cases": [
   {
    "id": "R-5402e5",

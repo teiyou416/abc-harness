@@ -132,6 +132,7 @@ checks that every module appears in this table.
 | Execution | `execution/figures.py` | Runs one figure script in the plot image with the results read-only, checks its PNG, and keeps script, PNG, SVG, and log in `figures/` with `figures/index.json`. |
 | Execution | `execution/cleanup.py` | `abc-harness clean` and `/clean`: lists, then on confirmation removes, the sandbox files in `workspace/scratch/` of ended tasks (leaving a `REMOVED.md` note) and, with an age limit, whole tasks that ran no simulation. Never removes raw output or evidence of other tasks. |
 | Execution | `execution/export.py` | `abc-harness export`: packages the edited source with the plan, diff, and validation result. |
+| Execution | `execution/money.py` | Converts every cost a person reads (terminal, report, tuning summary, judge estimate) to yen at fixed rates (1 JPY = 0.006281 USD = 0.04186 CNY); records keep each amount in its own currency. |
 | Execution | `execution/limits.py` | The active-time and model-call limits; waiting for the researcher and PDF parsing do not count. |
 | Execution | `execution/trace.py` | Writes `trace.jsonl`, passes each redacted event to an optional listener (the live terminal output), and summarises it. |
 | Execution | `execution/metrics.py` | Metric scripts: keeps each version of the agent's `analysis/metrics.py` as `analysis/metrics-<sha>.py` and runs it on one run's raw output in the plot image, as `nobody`, returning the plan's metrics from `/out/metrics.json`. |

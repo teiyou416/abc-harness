@@ -23,7 +23,10 @@ once, unattended:
 - Efficiency comes from `trace.jsonl`: model calls, tool errors (tool calls
   the harness refused or that failed), active runtime (time
   waiting for the researcher excluded), input tokens (cache reads and writes
-  included), output tokens, and the estimated cost at list prices.
+  included), output tokens, and the estimated cost at list prices. Since
+  2026-11-27 the cost is in yen (`cost_jpy`), summed over USD- and CNY-priced
+  models at the fixed rates in `execution/money.py`; earlier runs below show
+  dollars, and left out CNY-priced calls.
 
 Each run writes `runs/tuning/<run_id>/` (`meta.json`, `results.jsonl`, and
 `summary.md`). Copy `summary.md` under [Runs](#runs), newest last, and commit

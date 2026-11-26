@@ -135,7 +135,7 @@ def test_judging_shows_the_cost_first_and_can_be_declined(tmp_path):
     code = judge_task(task_dir, None, lambda name: model, lambda k: k == "ANTHROPIC_API_KEY", lambda: False,
                       lambda s: s, out.append)  # fmt: skip
     assert code == 0 and out[-1] == "Not judged." and not (task_dir / "judge.jsonl").exists()
-    assert out[0].startswith(f"Judge {task_dir.name} with claude-sonnet-5-5, effort low: about $")
+    assert out[0].startswith(f"Judge {task_dir.name} with claude-sonnet-5-5, effort low: about JPY ")
     assert model.calls == []
 
     out.clear()

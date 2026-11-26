@@ -265,12 +265,12 @@ def test_status_command_shows_settings_tasks_and_cost(tmp_path):
     assert "Tasks: none yet" in before and "Models this chat (since it started; /quit ends it): no model call yet" in before
     assert "Tasks with a plan: 0; replies without a plan: 1; /tasks lists both" in after
     assert "Models this chat" in after and "no model call yet" not in after
-    assert "Modal this chat: an estimated $0.00" in after
+    assert "Modal this chat: an estimated JPY 0.0" in after
 
 
 def test_the_chat_cost_adds_model_calls_summaries_modal_and_judgments():
     spend = Spend()
-    assert spend.short() == "model $0.00 · Modal $0.00"
+    assert spend.short() == "model JPY 0.0 · Modal JPY 0.0"
     usage = {"input_tokens": 1_000_000, "output_tokens": 0}
     spend({"event": "model_call", "model": "claude-opus-5-5", "usage": usage})
     spend({"event": "compaction", "model": "claude-opus-5-5", "usage": usage})
@@ -279,10 +279,12 @@ def test_the_chat_cost_adds_model_calls_summaries_modal_and_judgments():
     spend({"event": "tool_call", "tool": "read_file"})
     spend.add_judgment({"judge_model": "deepseek-v4-pro", "estimated_cost": {"CNY": 0.5}})
     from abc_harness.agent.model import price_for
+    from abc_harness.execution.money import jpy, to_jpy
     once = price_for("claude-opus-5-5").cost(usage, None)
-    assert spend.short() == f"model ${2 * once:.2f} + ¥0.50 · Modal $0.08"
+    models = jpy(to_jpy({"USD": 2 * once, "CNY": 0.5}))  # one total in yen, whatever each model is priced in
+    assert spend.short() == f"model {models} · Modal JPY 12.7"  # $0.08 at 0.006281 USD per yen
     spend({"event": "model_call", "model": "no-such-model", "usage": usage})
-    assert spend.short().startswith(f"model ${2 * once:.2f} + ¥0.50+?")
+    assert spend.short().startswith(f"model {models}+?")
     assert "calls to no-such-model are not included" in spend.lines()[0]
 
 

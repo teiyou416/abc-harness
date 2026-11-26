@@ -51,7 +51,7 @@ def test_run_tuning_scores_an_unjudged_task_as_zero_and_keeps_every_row(tmp_path
     assert [(r["score"], r["scored"]) for r in rows] == [(8, True), (0, False)]
     assert rows[1]["score_note"] == "this task executed no plan"
     assert rows[0]["model_calls"] == 3 and rows[0]["input_tokens"] == 2010 and rows[0]["output_tokens"] == 105
-    assert rows[0]["cost_usd"] > 0 and rows[0]["cost_unpriced"] == []
+    assert rows[0]["cost_jpy"] > 0 and rows[0]["cost_unpriced"] == []
     assert len((out / "results.jsonl").read_text().splitlines()) == 2
     summary = (out / "summary.md").read_text()
     assert rows[0]["tool_errors"] == 1
@@ -65,3 +65,14 @@ def test_summary_of_no_rows_has_no_mean():
 def test_the_tuning_tasks_file_loads():
     tasks = load_tasks(Path("examples/tuning/tasks.toml"))
     assert [t["id"] for t in tasks] == ["P1", "P2", "P3", "C1", "C2"]
+
+
+def test_a_cny_priced_model_costs_yen_in_the_tuning_summary_not_zero(tmp_path):
+    tasks = [{"id": "a", "request": "q"}]
+    task_dir = _task_dir(tmp_path, "t1", 2)
+    lines = (task_dir / "trace.jsonl").read_text().splitlines()
+    (task_dir / "trace.jsonl").write_text("\n".join(line.replace("claude-sonnet-5-5", "deepseek-v4-pro")
+                                                    for line in lines) + "\n")
+    rows = run_tuning(tasks, lambda _r: task_dir, lambda d: ({"status": "scored", "score": 7}, ""),
+                      tmp_path / "out", {"run_id": "run", "model": "deepseek-v4-pro"}, write=lambda line: None)
+    assert rows[0]["cost_jpy"] > 0 and "Cost (JPY)" in (tmp_path / "out" / "summary.md").read_text()

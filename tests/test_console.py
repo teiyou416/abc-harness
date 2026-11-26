@@ -121,7 +121,7 @@ def test_estimated_cost_prices_each_call_from_its_usage(tmp_path):
     totals, priced, unknown = console.estimated_cost(tmp_path / "trace.jsonl", "claude-opus-5-5")
     assert round(totals["USD"], 6) == 1.06 and priced == {"claude-opus-5-5"} and unknown == set()
     line = console.estimated_cost_line(tmp_path / "trace.jsonl", "claude-opus-5-5")
-    assert line == "Estimated cost: $1.06 at list prices for claude-opus-5-5 (an estimate, not a bill)"
+    assert line == "Estimated cost: JPY 169 at list prices for claude-opus-5-5 (an estimate, not a bill)"  # $1.06
 
 
 def test_cny_and_usd_prices_are_summed_apart(tmp_path):
@@ -135,7 +135,8 @@ def test_cny_and_usd_prices_are_summed_apart(tmp_path):
     trace.close()
     totals, _, _ = console.estimated_cost(tmp_path / "trace.jsonl")
     assert round(totals["USD"], 6) == 4.0 and round(totals["CNY"], 6) == 9.4
-    assert console.estimated_cost_line(tmp_path / "trace.jsonl").startswith("Estimated cost: $4.00 + ¥9.40 at")
+    # one total in yen: $4.00 / 0.006281 + CNY 9.40 / 0.04186 = 636.8 + 224.6
+    assert console.estimated_cost_line(tmp_path / "trace.jsonl").startswith("Estimated cost: JPY 861 at")
 
 
 def test_unknown_models_are_named_not_guessed(tmp_path):

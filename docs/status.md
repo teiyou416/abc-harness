@@ -12,7 +12,8 @@ history.
 - `abc-harness run <plan>` reviews a hand-written plan and, after approval,
   runs SimBlock or BlockSim (Bitcoin model) in Docker. [M1, M3]
 - `abc-harness ask` and `abc-harness chat` run the agent: it reads both
-  capability cards, chooses a simulator, asks clarification questions, and
+  capability cards and chooses a simulator, or reads only the card of the
+  one the researcher names (live-tested 2026-11-26), asks clarification questions, and
   proposes plans; the approved version runs. [M2, M3]
 - Long tasks compress their context and archive it in `history.md`. [M2.5]
 - The agent searches for papers, reads arXiv full texts, views figures, and
@@ -95,7 +96,7 @@ history.
   each start) under the input box and in `/status`. [M5.4 step 3]
 - `make check` runs ruff and 343 offline tests; `make test-docker` runs 11
   Docker tests, `make test-modal` runs 12 tests in real Modal Sandboxes, and
-  `make test-live` runs 18 tests against the model APIs and literature
+  `make test-live` runs 19 tests against the model APIs and literature
   services.
 
 ## Broken or not verified

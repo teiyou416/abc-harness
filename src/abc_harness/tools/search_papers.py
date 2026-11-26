@@ -11,7 +11,8 @@ SPEC: dict[str, Any] = {
     "name": "search_papers",
     "description": "Search academic papers by keywords, in all venues and preprints, or only in the venues you "
     f"name ({', '.join(VENUES)} can be named). Returns each paper's id, title, authors, year, venue, abstract, "
-    "and whether read_paper can fetch its full text. Only papers returned here can be cited in a plan.",
+    "and whether read_paper can fetch its full text. A plan can cite only papers returned here or opened "
+    "from the researcher's local library in this task.",
     "input_schema": {
         "type": "object",
         "properties": {

@@ -117,6 +117,27 @@ def test_real_model_chooses_the_simulator_that_fits(tmp_path, question, expected
     print(f"\n[{expected}] RATIONALE: {plan.data['rationale']}")
     assert plan.simulator == expected
     assert other_card in plan.data["rationale"], "the rationale must cite the other simulator's card"
+    assert len(plan.data["seeds"]) >= 3, "a comparison needs several seeds"
+
+
+def test_real_model_plans_one_seed_to_check_that_a_simulation_runs(tmp_path):
+    secrets = Secrets.load(ROOT / ".env")
+    if not secrets.has("ANTHROPIC_API_KEY"):
+        pytest.skip("ANTHROPIC_API_KEY is not set in .env")
+    reviewed = []
+
+    def reject_after_review(plan):
+        reviewed.append(plan)
+        return "reject", "live test: stop before running"
+
+    question = "I only want to check that SimBlock runs with 300 nodes and see what its output looks like."
+    result = run_agent_task(question, AnthropicModel(secrets.get("ANTHROPIC_API_KEY")), FakeRunner(),
+                            lambda q: "Use your defaults.", reject_after_review, runs_root=tmp_path / "runs",
+                            budget=Budget(llm_call_limit=15), redact=secrets.redact)  # fmt: skip
+    assert result.status == "rejected", result.stop_reason
+    plan = reviewed[0]
+    print(f"\nSEEDS: {plan.data['seeds']} CONFIGURATIONS: {[c['name'] for c in plan.data['configurations']]}")
+    assert len(plan.data["seeds"]) == 1 and len(plan.data["configurations"]) == 1
 
 
 def test_real_model_reads_only_the_card_of_a_named_simulator(tmp_path):

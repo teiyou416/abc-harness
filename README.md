@@ -90,7 +90,8 @@ the final answer stay on screen above it. Use
 `--quiet` to hide live progress. See `trace.jsonl` and `history.md` for details. At the
 end, `ask` and `run` print the agent's summary and the run statistics: active
 and waiting time, model calls and tokens, an estimated cost at list prices
-(`MODELS` in `src/abc_harness/agent/model.py`, from the official pricing page; not a bill), tool
+(`MODELS` in `src/abc_harness/agent/model.py`, from the official pricing page; not a bill), shown in yen
+like every cost the harness prints (1 JPY = 0.006281 USD = 0.04186 CNY, in `src/abc_harness/execution/money.py`), tool
 calls, and completed simulation runs. The experiment's results are in `report.md`.
 
 To have the agent read a paper you choose, put its PDF in `papers/` and name

@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from abc_harness.execution.task import RunRecord
 
 from abc_harness.execution.figures import load_index
+from abc_harness.execution.money import usd_in_jpy
 from abc_harness.literature.library import Library
 from abc_harness.planning.approval import read_decisions
 from abc_harness.planning.plan import Plan, load_plan
@@ -202,7 +203,7 @@ def _cloud_line(manifest: dict[str, Any]) -> list[str]:
     if manifest.get("runner") != "modal" and not manifest.get("cloud_usd"):
         return []
     usd = manifest.get("cloud_usd", 0)
-    return [f"- Runner: {manifest.get('runner')}; estimated cloud spend ${usd:.4f} at list prices"]
+    return [f"- Runner: {manifest.get('runner')}; estimated cloud spend {usd_in_jpy(usd)} at list prices"]
 
 
 def _skills_line(manifest: dict[str, Any]) -> list[str]:

@@ -39,7 +39,7 @@ def test_the_budget_stops_at_the_cloud_limit():
     budget.cloud_usd = 0.49
     budget.check_cloud()
     budget.cloud_usd = 0.5
-    with pytest.raises(LimitReached, match=r"cloud_spend limit reached: an estimated \$0.50 of \$0.50"):
+    with pytest.raises(LimitReached, match=r"cloud_spend limit reached: an estimated JPY 79.6 of JPY 79.6"):
         budget.check_cloud()
 
 
@@ -54,8 +54,8 @@ def test_a_task_stops_at_its_cloud_limit_and_keeps_its_finished_runs(write_plan,
     assert sum(e["event"] == "cloud_cost" for e in events) == 3
     assert any(e["event"] == "limit_reached" and e["limit"] == "cloud_spend" for e in events)
     assert result.task_id in runner.cleanups
-    assert "estimated cloud spend $0.3000" in (result.artifact_dir / "report.md").read_text()
-    assert any(line.startswith("Cloud: an estimated $0.3000 of $0.25") for line in task_summary(result.artifact_dir))
+    assert "estimated cloud spend JPY 47.8" in (result.artifact_dir / "report.md").read_text()  # $0.30
+    assert any(line.startswith("Cloud: an estimated JPY 47.8 of JPY 39.8") for line in task_summary(result.artifact_dir))
 
 
 def test_a_shared_runner_charges_each_task_only_its_own_spend(write_plan, tmp_path):

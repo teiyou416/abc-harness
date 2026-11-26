@@ -20,9 +20,9 @@ from typing import Any
 from abc_harness.agent.model import EFFORTS, MODELS, efforts_of
 from abc_harness.agent.session import ChatSession, Turn
 from abc_harness.execution.cleanup import LARGE_RUNS_BYTES, apply_cleanup, describe, dir_size, human_size, plan_cleanup
+from abc_harness.execution.money import jpy, to_jpy
 from abc_harness.execution.results import results_root, write_index
 from abc_harness.interfaces.console import (
-    CURRENCY_SIGNS,
     Spend,
     Write,
     judgment_lines,
@@ -257,8 +257,8 @@ def judge_task(
     estimate = prepared.estimate(name)
     if estimate:
         typical, most, currency = estimate
-        sign = CURRENCY_SIGNS.get(currency, currency + " ")
-        cost = f"about {sign}{typical:.3f}, at most {sign}{most:.3f} at list prices"
+        cost = (f"about {jpy(to_jpy({currency: typical}))}, at most {jpy(to_jpy({currency: most}))} "
+                "at list prices")
     else:
         cost = "cost unknown (no list price)"
     write(f"Judge {task_dir.name} with {name}{same}, effort {JUDGE_EFFORT}: {cost}.")

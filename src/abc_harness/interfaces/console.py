@@ -15,6 +15,7 @@ from typing import Any, TextIO
 
 from abc_harness.agent.judge import latest as latest_judgment
 from abc_harness.agent.model import price_for
+from abc_harness.execution.money import jpy, to_jpy, usd_in_jpy
 from abc_harness.execution.results import folder_of
 from abc_harness.execution.trace import MODEL_CALL_EVENTS, read_trace, summarize_trace
 
@@ -301,8 +302,8 @@ def task_summary(task_dir: Path) -> list[str]:
         lines.append(estimated_cost_line(task_dir / "trace.jsonl", str(manifest.get("model") or "")))
     if manifest.get("runner") == "modal" or manifest.get("cloud_usd"):
         limit = (manifest.get("limits") or {}).get("cloud_limit_usd")
-        of = f" of ${limit:.2f}" if limit is not None else ""
-        lines.append(f"Cloud: an estimated ${manifest.get('cloud_usd', 0):.4f}{of} on Modal sandboxes at list prices "
+        of = f" of {usd_in_jpy(limit)}" if limit is not None else ""
+        lines.append(f"Cloud: an estimated {usd_in_jpy(manifest.get('cloud_usd', 0))}{of} on Modal sandboxes at list prices "
                      "(Modal's usage page is the bill)")  # fmt: skip
     if trace.get("tool_calls"):
         calls = ", ".join(f"{name} {n}" for name, n in sorted(trace["tool_calls"].items()))
@@ -320,8 +321,6 @@ def task_summary(task_dir: Path) -> list[str]:
         lines.append(f"Report: {task_dir / 'report.md'}")
     return lines
 
-
-CURRENCY_SIGNS = {"USD": "$", "CNY": "¥"}
 
 
 class Spend:
@@ -354,17 +353,15 @@ class Spend:
                 self.models[currency] = self.models.get(currency, 0.0) + float(amount)
 
     def short(self) -> str:
-        """For the bottom line of the input box: `model $0.42 · Modal $0.08`."""
-        amounts = " + ".join(f"{CURRENCY_SIGNS.get(c, c + ' ')}{v:.2f}"
-                             for c, v in sorted(self.models.items(), key=_usd_first)) or "$0.00"  # fmt: skip
-        return f"model {amounts}{'+?' if self.unpriced else ''} · Modal ${self.cloud_usd:.2f}"
+        """For the bottom line of the input box: `model JPY 66.9 · Modal JPY 12.7`."""
+        return f"model {jpy(to_jpy(self.models))}{'+?' if self.unpriced else ''} · Modal {usd_in_jpy(self.cloud_usd)}"
 
     def lines(self) -> list[str]:
         """For /status."""
         line = cost_line(self.models, self.priced, self.unpriced) if self.priced or self.unpriced \
             else "Estimated cost: no model call yet"
         return [f"Models this chat (since it started; /quit ends it): {line.removeprefix('Estimated cost: ')}",
-                (f"Modal this chat: an estimated ${self.cloud_usd:.2f} on sandboxes at list prices "
+                (f"Modal this chat: an estimated {usd_in_jpy(self.cloud_usd)} on sandboxes at list prices "
                  "(Modal's usage page is the bill)")]
 
 
@@ -416,15 +413,10 @@ def estimated_cost_line(trace_file: Path, default_model: str = "") -> str:
 def cost_line(totals: dict[str, float], priced: set[str], unknown: set[str]) -> str:
     if not priced:
         return f"Estimated cost: unknown (no list price for {', '.join(sorted(unknown))})"
-    amount = " + ".join(f"{CURRENCY_SIGNS.get(c, c + ' ')}{v:.2f}" for c, v in sorted(totals.items(), key=_usd_first))
-    line = f"Estimated cost: {amount} at list prices for {', '.join(sorted(priced))} (an estimate, not a bill)"
+    line = f"Estimated cost: {jpy(to_jpy(totals))} at list prices for {', '.join(sorted(priced))} (an estimate, not a bill)"
     if unknown:
         line += f"; calls to {', '.join(sorted(unknown))} are not included"
     return line
-
-
-def _usd_first(item: tuple[str, float]) -> tuple[bool, str]:
-    return item[0] != "USD", item[0]
 
 
 def _read_json(path: Path) -> Any:

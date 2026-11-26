@@ -334,6 +334,7 @@ class Spend:
         self.priced: set[str] = set()
         self.unpriced: set[str] = set()
         self.cloud_usd = 0.0
+        self._last_model = ""  # prices a call whose event names no model, as estimated_cost does with the task's
         self._lock = threading.Lock()
 
     def __call__(self, event: dict[str, Any]) -> None:
@@ -342,15 +343,8 @@ class Spend:
             if event.get("event") == "cloud_cost":
                 self.cloud_usd += float(event.get("usd") or 0.0)
             elif event.get("event") in MODEL_CALL_EVENTS:
-                model = str(event.get("model") or "unknown")
-                price = price_for(model)
-                if price is None:
-                    self.unpriced.add(model)
-                    return
-                self.priced.add(model)
-                when = datetime.fromisoformat(event["ts"]) if event.get("ts") else None
-                self.models[price.currency] = self.models.get(price.currency, 0.0) + price.cost(
-                    event.get("usage") or {}, when)
+                self._last_model = str(event.get("model") or self._last_model)
+                _add_call(event, self._last_model, self.models, self.priced, self.unpriced)
 
     def add_judgment(self, record: dict[str, Any]) -> None:
         with self._lock:
@@ -393,19 +387,26 @@ def estimated_cost(trace_file: Path, default_model: str = "") -> tuple[dict[str,
     from its own usage: uncached input, output (thinking included), cache reads, and cache writes.
     """
     totals: dict[str, float] = {}
-    priced, unknown = set(), set()
+    priced: set[str] = set()
+    unknown: set[str] = set()
     for e in read_trace(trace_file):
-        if e["event"] not in MODEL_CALL_EVENTS:
-            continue
-        model = str(e.get("model") or default_model)
-        price = price_for(model)
-        if price is None:
-            unknown.add(model or "unknown")
-            continue
-        priced.add(model)
-        when = datetime.fromisoformat(e["ts"]) if e.get("ts") else None  # DeepSeek prices by time of day
-        totals[price.currency] = totals.get(price.currency, 0.0) + price.cost(e.get("usage") or {}, when)
+        if e["event"] in MODEL_CALL_EVENTS:
+            _add_call(e, default_model, totals, priced, unknown)
     return totals, priced, unknown
+
+
+def _add_call(event: dict[str, Any], default_model: str, totals: dict[str, float], priced: set[str],
+              unknown: set[str]) -> None:  # fmt: skip
+    """Price one model call or summary call into `totals`, the one pricing rule for the live chat cost and the
+    task's statistics: the model that answered, else `default_model`; at its list price for that time."""
+    model = str(event.get("model") or default_model)
+    price = price_for(model)
+    if price is None:
+        unknown.add(model or "unknown")
+        return
+    priced.add(model)
+    when = datetime.fromisoformat(event["ts"]) if event.get("ts") else None  # DeepSeek prices by time of day
+    totals[price.currency] = totals.get(price.currency, 0.0) + price.cost(event.get("usage") or {}, when)
 
 
 def estimated_cost_line(trace_file: Path, default_model: str = "") -> str:

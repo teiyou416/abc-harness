@@ -208,7 +208,7 @@ class Agent:
         message = new_window_message(
             self.question, task_state(self.task, self.tools.clarifications, self.tools.library), summary, latest_tool_results(messages)
         )
-        self.task.trace.event("compaction", call=self.task.budget.llm_calls, from_window=old_window,
+        self.task.trace.event("compaction", call=self.task.budget.llm_calls, from_window=old_window, model=turn.model,
                               estimated_input_tokens=estimated, usage=turn.usage, summary=summary)  # fmt: skip
         self.task.budget.check_time()
         self.history.start_window(f"Started after window {old_window} reached the soft limit "

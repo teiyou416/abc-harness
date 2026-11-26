@@ -71,8 +71,10 @@ def test_soft_limit_compresses_into_a_new_window(tmp_path):
     history = (result.artifact_dir / "history.md").read_text()
     assert "## Window 1" in history and "## Window 2" in history
     assert "Revision: SimBlock" in history
-    events = [e["event"] for e in read_trace(result.artifact_dir / "trace.jsonl")]
+    trace = read_trace(result.artifact_dir / "trace.jsonl")
+    events = [e["event"] for e in trace]
     assert events.count("compaction") == 1
+    assert next(e for e in trace if e["event"] == "compaction")["model"]  # priced by the model that answered
     manifest = json.loads((result.artifact_dir / "manifest.json").read_text())
     assert manifest["context_windows"] == 2
     assert manifest["llm_calls"] == 3

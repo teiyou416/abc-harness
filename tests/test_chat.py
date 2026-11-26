@@ -370,3 +370,20 @@ def test_auto_command_switches_auto_mode(tmp_path):
     assert out[1].startswith("Auto mode is off") and out[2].startswith("Auto mode is on")
     assert "Auto mode: on, plans are approved without asking you" in out[3]
     assert out[4] == "! /auto takes on or off" and out[5].startswith("Auto mode is off") and auto == {"on": False}
+
+
+def test_the_live_chat_cost_and_the_task_statistics_price_the_same_trace_alike(tmp_path):
+    from abc_harness.interfaces.console import estimated_cost
+
+    usage = {"input_tokens": 40_000, "output_tokens": 8_000}
+    events = [{"ts": "2026-11-27T10:00:00+00:00", "event": "model_call", "model": "claude-opus-5-5", "usage": usage},
+              {"ts": "2026-11-27T10:01:00+00:00", "event": "compaction", "usage": usage},  # older traces: no model
+              {"ts": "2026-11-27T10:02:00+00:00", "event": "model_call", "model": "claude-opus-5-5", "usage": usage}]
+    trace = tmp_path / "trace.jsonl"
+    trace.write_text("".join(json.dumps(e) + "\n" for e in events))
+    spend = Spend()
+    for e in events:
+        spend(e)
+    totals, priced, unknown = estimated_cost(trace, "claude-opus-5-5")
+    assert spend.models == pytest.approx(totals) and spend.priced == priced and spend.unpriced == unknown == set()
+    assert "+?" not in spend.short()

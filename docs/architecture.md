@@ -117,7 +117,7 @@ checks that every module appears in this table.
 | Tools | `tools/search_files.py` | Searches the same paths: matching lines as `path:line: text` for a regular expression, or file names for a glob. |
 | Tools | `tools/paths.py` | The readable roots (`examples/`, `source/<simulator>/`, `task/`, and in a chat session `previous/<task_id>/`) and the path check shared by `read_file` and `search_files`. |
 | Tools | `tools/ask_researcher.py` | Asks the researcher a question; the wait is not active time. |
-| Tools | `tools/propose_plan.py` | Validates a plan and its citations, checks the simulator's image exists, and gets the researcher's decision. |
+| Tools | `tools/propose_plan.py` | Validates a plan and its citations, checks each configuration's parameters with the image entrypoint's own `check()` (read from `docker/<name>/abc_run.py`), checks the simulator's image exists, and gets the researcher's decision. |
 | Tools | `tools/run_plan.py` | Runs an approved plan and summarises the results, including the validation check, for the model; refused until the metric script exists, and runs only the selected missing runs. An explicit `remeasure_with` request analyzes selected saved outputs without starting simulations. |
 | Tools | `tools/plan_status.py` | Shows a plan the task ran: per configuration the completed, failed, and not yet run runs, its metrics so far, and its validation check. Runs nothing. |
 | Tools | `tools/make_figure.py` | After `run_plan`, runs the agent's matplotlib script in the plot image and shows it the PNG. |
@@ -249,7 +249,10 @@ change as `params.diff`, builds, runs, and copies the outputs worth keeping to
 `out/` and the diff. A simulator becomes data: `simulators/<name>.toml`
 (image, source and revision paths, card) plus its card and its Dockerfile
 folder. Parameter ranges and required parameters move to the card; a bad
-value fails its run with the entrypoint's message. This moves the per-
+value fails its run with the entrypoint's message. Since 2026-11-26
+`propose_plan` also calls the entrypoint's `check()` from
+`docker/<name>/abc_run.py` on each configuration, so such a plan is refused
+before review instead of failing after approval. This moves the per-
 simulator logic out of the harness into `docker/<name>/`; it does not
 remove it.
 

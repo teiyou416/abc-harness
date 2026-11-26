@@ -265,3 +265,11 @@ def test_a_plan_without_edits_runs_as_before(tmp_path):
     result, runner, _ = run(steps, tmp_path)
     assert result.status == "completed" and runner.runs == ["base__seed-1", "base__seed-2"]
     assert not (result.artifact_dir / "validation.json").exists()
+
+
+def test_the_validation_checks_parameters_are_checked_before_review(tmp_path):
+    reviewed = []
+    bad = edit_plan(validation={**edit_plan()["validation"], "params": {"Bdelay": -1}})
+    _, runner, model = run([tool_turn("propose_plan", bad), text_turn("I will fix it.")], tmp_path,
+                                review=lambda plan: reviewed.append(plan) or ("approve", ""))  # fmt: skip
+    assert "validation: Bdelay must be a number between" in said(model, 1) and reviewed == [] and runner.runs == []

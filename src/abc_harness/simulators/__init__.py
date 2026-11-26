@@ -7,9 +7,11 @@ TOML file here, and no harness code.
 
 from __future__ import annotations
 
+import importlib.util
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parents[2]
@@ -36,6 +38,23 @@ class Simulator:
     def describe(self) -> str:
         """The capability card the agent reads before planning."""
         return f"{self.card.read_text(encoding='utf-8').rstrip()}\n\nRevision: {self.title} {self.commit}\n"
+
+    def check_params(self, params: dict[str, Any]) -> None:
+        """Check one run's parameters with the entrypoint's own `check()`, so a plan the run would refuse is
+        refused before review. A simulator whose entrypoint has no `check()` is checked only when it runs."""
+        path = self.docker_context / "abc_run.py"
+        spec = importlib.util.spec_from_file_location(f"abc_run_{self.name}", path)
+        if spec is None or spec.loader is None or not path.is_file():
+            return
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)  # stdlib imports and definitions only; main() runs under __main__
+        check = getattr(module, "check", None)
+        if check is None:
+            return
+        try:
+            check(params)
+        except ValueError as e:
+            raise SimulatorError(str(e)) from e
 
     def command(self) -> str:
         """The command that runs one simulation run in the run directory."""

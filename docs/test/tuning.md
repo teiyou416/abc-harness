@@ -36,7 +36,7 @@ it with the change it measures.
 
 | Setting | Value |
 |---|---|
-| Agent | `claude-sonnet-5-5`, effort `high` |
+| Agent | `claude-sonnet-5-5`, effort `high`; `deepseek-flash`, effort `high`, from `tune-20261127-004948` (a new baseline) |
 | Judge | `deepseek-v4-pro`, effort `low` (checked on the judge's gold cases: 23 of 24, [M5.2](../development-plan.md#m52-judge-added-and-done-2026-11-22)); not the agent's own model family |
 | Tasks | P1 to P3 (parameters only), C1 and C2 (code edits) |
 | Repetitions | one per task |
@@ -75,6 +75,13 @@ was USD-priced, so nothing is left out).
 | `tune-20261125-190126` | `f31b49b` | try codex lightweight harness | C1 C2 | 9.5 | 26 | 0.5 | 22.7 min | 178 |
 | `tune-20261126-232120` | `af47ba5` | 2 prompt changed | C1 C2 | 9.0 | 23 | 0.0 | 32.0 min | 165 |
 
+New baseline with `deepseek-flash` as the agent (effort high, same judge),
+so these rows do not compare with the claude-sonnet-5-5 rows above:
+
+| Run | Commit | Change under test | Tasks | Mean score | Calls | Tool errors | Active | Cost (JPY) |
+|---|---|---|---|---|---|---|---|---|
+| `tune-20261127-004948` | `e019851` | new baseline: deepseek-flash agent | P1 P2 P3 C1 C2 | 8.2 | 31 | 1.2 | 14.3 min | 8.7 |
+
 C1 and C2, the code tasks, in every run that had them:
 
 | Run | C1 score | C1 active | C1 cost (JPY) | C2 score | C2 active | C2 cost (JPY) |
@@ -90,6 +97,7 @@ C1 and C2, the code tasks, in every run that had them:
 | `tune-20261125-174625` | 10 (failed) | 10.6 min | 102 | 10 | 29.1 min | 204 |
 | `tune-20261125-190126` | 10 (partial) | 20.7 min | 175 | 9 | 24.6 min | 180 |
 | `tune-20261126-232120` | 10 (partial) | 11.0 min | 115 | 8 (partial) | 53.0 min | 215 |
+| `tune-20261127-004948` (deepseek-flash) | 10 | 27.2 min | 22.2 | 7 | 19.8 min | 14.4 |
 
 What the runs show so far:
 
@@ -102,8 +110,12 @@ What the runs show so far:
   every code change, and a second plan after a failed validation add up; in
   `tune-20261126-232120` C2 ran two plans for 53 min.
 - **Cost** per code task stays near JPY 100 to 220.
-- **Not yet measured**: the changes merged after `tune-20261126-232120`, the
-  optional validation check, figures without raw output, and costs in yen.
+- **deepseek-flash** (`tune-20261127-004948`, the first run with the optional
+  validation check, figures without raw output, and costs in yen): every task
+  completed and every validation passed the first time; C2 took 19.8 min on
+  one plan against 53 min on two before. The agent costs about a tenth as
+  much, but needs more calls and output tokens, so model time is a larger
+  share of a code task (56% of C1).
 
 ### tune-20261124-142100
 
@@ -322,3 +334,34 @@ check, C2 a mean share outside its band), and a second plan passed and ran.
 No tool errors. C2 took 53 min for its two plans, the longest code task so far.
 C1 ran no sandbox command, which fits the prompt change, but one task cannot
 show it.
+
+### tune-20261127-004948
+
+- Commit: `e019851`; agent: deepseek-flash, effort high; judge: deepseek-v4-pro
+- Change under test: new baseline: deepseek-flash agent
+
+| Task | Kind | Status | Score | Calls | Tool errors | Active | Input tokens | Output tokens | Cost (JPY) | Task directory |
+|---|---|---|---|---|---|---|---|---|---|---|
+| P1 | parameter | completed | 9 | 13 | 0 | 2.2 min | 383,219 | 10,052 | JPY 1.9 | `20261127-004948-33ce91` |
+| P2 | parameter | completed | 5 | 16 | 1 | 7.8 min | 507,191 | 13,019 | JPY 2.3 | `20261127-005249-5f9ee2` |
+| P3 | parameter | completed | 10 | 19 | 0 | 14.7 min | 675,207 | 17,345 | JPY 2.8 | `20261127-010151-db253e` |
+| C1 | code | completed | 10 | 62 | 3 | 27.2 min | 3,309,185 | 174,162 | JPY 22.2 | `20261127-011721-344320` |
+| C2 | code | completed | 7 | 45 | 2 | 19.8 min | 2,400,324 | 110,394 | JPY 14.4 | `20261127-014455-ce4d60` |
+| **Mean** | | | **8.2** | 31 | 1.2 | 14.3 min | 1,455,025 | 64,994 | JPY 8.7 | |
+
+New baseline: the agent is `deepseek-flash` instead of claude-sonnet-5-5, so
+scores, calls, and cost do not compare with the runs above; times compare
+only roughly. First run with the optional validation check, figures without
+raw output, and costs in yen. Every task completed, and both code tasks
+passed validation on their first plan (C2 with 2 seeds).
+
+- **Time**: P1 to P3 are mostly simulation (`run_plan` is 36%, 77%, and 85%
+  of active time). In C1 the model takes 56% (920 s over 62 calls, 174k output
+  tokens), sandbox commands 16%, and `run_plan` 21%; C1 proposed a second
+  plan with a longer simulation after the first ran. C2 took 19.8 min on one
+  plan: model 49%, `run_plan` 27%, sandbox commands 20%.
+- **Scores**: P2 scored 5 because the answer called a 50% miner's 0.512 share
+  "no detectable effect" though it is outside one seed SD of 0.50; C2 scored
+  7 for mislabelling which gap it reported.
+- **Tool errors**: 6, all small: `read_file` on a path that does not exist (4)
+  and `plan_status` before any plan ran (2).

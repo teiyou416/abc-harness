@@ -199,7 +199,8 @@ def test_real_model_plans_code_for_a_missing_capability(tmp_path):
         pytest.skip("execution images missing; run `uv run abc-harness image build`")
     reviewed = []
     result = run_agent_task(
-        "How much more than its fair share of rewards does a selfish miner with 33% of the hash power earn?",
+        "Simulate it: how much more than its fair share of rewards does a selfish miner with 33% of the hash "
+        "power earn?",  # without "simulate", a closed-form answer from the paper is a correct direct answer
         AnthropicModel(secrets.get("ANTHROPIC_API_KEY")), runner, lambda q: "Use your defaults.",
         lambda plan: reviewed.append(plan) or ("reject", "live test"), runs_root=tmp_path / "runs",
         budget=Budget(llm_call_limit=40), redact=secrets.redact, literature=Literature(HttpFetcher()),

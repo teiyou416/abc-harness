@@ -67,7 +67,7 @@ table or stay within a layer. Planning and literature are peers. The
 | Tools | [`tools/run_plan.py`](../src/abc_harness/tools/run_plan.py) | Run selected missing runs or remeasure selected saved output with a named script. |
 | Tools | [`tools/plan_status.py`](../src/abc_harness/tools/plan_status.py) | Inspect configuration coverage, metrics and validation for an executed plan. |
 | Tools | [`tools/make_figure.py`](../src/abc_harness/tools/make_figure.py) | After `run_plan`, runs the agent's matplotlib script in the plot image and shows it the PNG. |
-| Tools | [`tools/write_file.py`](../src/abc_harness/tools/write_file.py) | Write permitted source files or files under analysis/ and scratch/ after approval. |
+| Tools | [`tools/write_file.py`](../src/abc_harness/tools/write_file.py) | Write permitted source files or files under analysis/ and scratch/ after approval; also accepts the `task/workspace/...` path `read_file` shows. |
 | Tools | [`tools/edit_file.py`](../src/abc_harness/tools/edit_file.py) | Replaces one exact passage in such a file. |
 | Tools | [`tools/run_command.py`](../src/abc_harness/tools/run_command.py) | Sandbox exec: runs a build or test command in the execution image. |
 | Tools | [`tools/edits.py`](../src/abc_harness/tools/edits.py) | Resolve approved write targets and require permitted source edits for sandbox commands. |
@@ -77,7 +77,7 @@ table or stay within a layer. Planning and literature are peers. The
 | Execution | [`execution/workspace.py`](../src/abc_harness/execution/workspace.py) | Manage original and edited source, resolve write paths and generate diffs. |
 | Execution | [`execution/figures.py`](../src/abc_harness/execution/figures.py) | Stage results and selected raw runs, execute figure scripts and archive images and logs. |
 | Execution | [`execution/cleanup.py`](../src/abc_harness/execution/cleanup.py) | Preview or remove eligible scratch files and old unexecuted tasks. |
-| Execution | [`execution/export.py`](../src/abc_harness/execution/export.py) | `abc-harness export`: packages the edited source with the plan, diff, and validation result. |
+| Execution | [`execution/export.py`](../src/abc_harness/execution/export.py) | `abc-harness export`: packages the edited source the latest batch ran with the plan, diff, and validation result. |
 | Execution | [`execution/money.py`](../src/abc_harness/execution/money.py) | Convert recorded costs to yen for display. |
 | Execution | [`execution/limits.py`](../src/abc_harness/execution/limits.py) | Track active time, model calls and estimated cloud spend. |
 | Execution | [`execution/trace.py`](../src/abc_harness/execution/trace.py) | Writes `trace.jsonl`, passes each redacted event to an optional listener (the live terminal output), and summarises it. |

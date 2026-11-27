@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from abc_harness.tools.base import ToolContext, ToolError
-from abc_harness.tools.edits import write_target
+from abc_harness.tools.edits import write_path, write_target
 
 SPEC: dict[str, Any] = {
     "name": "edit_file",
@@ -25,7 +25,7 @@ SPEC: dict[str, Any] = {
 
 
 def run(ctx: ToolContext, args: dict[str, Any]) -> str:
-    path = str(args.get("path", ""))
+    path = write_path(str(args.get("path", "")))
     old, new = args.get("old_text"), args.get("new_text")
     if not isinstance(old, str) or not isinstance(new, str) or not old:
         raise ToolError("old_text must be non-empty text and new_text must be text")

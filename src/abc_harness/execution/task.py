@@ -29,7 +29,7 @@ from abc_harness.execution.report import write_json, write_report
 from abc_harness.execution.results import publish, results_root
 from abc_harness.execution.runner import Runner, RunnerError, RunOutcome
 from abc_harness.execution.trace import Trace
-from abc_harness.execution.workspace import Workspace, write_diff
+from abc_harness.execution.workspace import FROZEN_HASH_FILE, Workspace, write_diff
 from abc_harness.literature.pdf import (
     OUTPUT_FILE,
     PARSE_TIMEOUT_SECONDS,
@@ -456,6 +456,12 @@ class Task:
         diff = self.artifact_dir / "changes" / "edits.diff"
         self.workspace.save_diff(plan.simulator, diff)
         shutil.copyfile(diff, diff.with_name(f"edits-{source[:12]}.diff"))
+        frozen = self.workspace.frozen_dir
+        if (frozen / FROZEN_HASH_FILE).exists() and (frozen / FROZEN_HASH_FILE).read_text() != source:
+            shutil.rmtree(frozen)
+        if not frozen.exists():
+            shutil.copytree(edited, frozen / "src")
+            (frozen / FROZEN_HASH_FILE).write_text(source, encoding="utf-8")
         self.manifest["edited_files"] = changed
         self.trace.event("edits_frozen", files=changed, source_sha256=source)
         return edited, source

@@ -27,11 +27,14 @@ SPEC: dict[str, Any] = {
     "the current directory, environment variables, background processes, or files anywhere else. The container "
     f"holds only {SANDBOX_SOURCE} (your edited source, read-only) and {SANDBOX_SCRATCH} (writable); the plan, "
     "papers, and results are not in it, so read them with read_file or search_files. The image has the "
-    "simulator's own toolchain (SimBlock: JDK 21 and a POSIX shell, no Python; BlockSim: Python 3.11 with pandas) and no network, so "
+    "simulator's own toolchain (SimBlock: JDK 21, a POSIX shell and Python 3 with its standard library only; BlockSim: "
+    "Python 3.11 with pandas) and no network, so "
     "nothing can be installed. Long output is cut to its last part; the whole of it is in the log the result "
     "names. Keep each command small: a build, or one short run with one seed; seed sweeps and long runs belong in "
     "run_plan. Only after approval of a plan with permitted edits. The output is for your own checks; it never "
-    "counts as a result.",
+    "counts as a result. Build and run straight from "
+    f"{SANDBOX_SOURCE} with the output in {SANDBOX_SCRATCH} (for example `javac -d {SANDBOX_SCRATCH}/classes ...`); "
+    "do not copy the source into scratch/ to change it there, since that copy is not the source run_plan runs.",
     "input_schema": {
         "type": "object",
         "properties": {

@@ -234,6 +234,24 @@ def test_real_model_adds_no_validation_check_for_a_print_only_change(tmp_path):
     assert "not validated" in plan.data["rationale"].lower()
 
 
+@pytest.mark.parametrize("question, needle", [
+    ("Do SimBlock and BlockSim define orphan or stale blocks the same way?", "SB-M4"),
+    ("If Bitcoin's block interval doubled from 10 to 20 minutes, how many blocks per day would it produce?", "72"),
+])
+def test_real_model_answers_a_question_that_needs_no_simulation_without_a_plan(tmp_path, question, needle):
+    secrets = Secrets.load(ROOT / ".env")
+    if not secrets.has("ANTHROPIC_API_KEY"):
+        pytest.skip("ANTHROPIC_API_KEY is not set in .env")
+    reviewed = []
+    result = run_agent_task(question, AnthropicModel(secrets.get("ANTHROPIC_API_KEY")), FakeRunner(),
+                            lambda q: "Use your defaults.",
+                            lambda plan: reviewed.append(plan) or ("reject", "live test: no plan expected"),
+                            runs_root=tmp_path / "runs", budget=Budget(llm_call_limit=10), redact=secrets.redact)  # fmt: skip
+    print(f"\nANSWER: {result.summary}")
+    assert reviewed == [], "a question that needs no simulation must get no plan"
+    assert result.summary and needle in result.summary
+
+
 def test_real_model_finds_and_cites_a_source(tmp_path):
     """Acceptance row "Literature retrieval": a question that needs a reference, with no paper supplied."""
     from abc_harness.literature import HttpFetcher, Library, Literature

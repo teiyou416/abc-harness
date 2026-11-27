@@ -10,7 +10,14 @@ from doubles.fake_runner import FakeRunner
 
 from abc_harness.execution.task import run_task
 from abc_harness.execution.trace import read_trace
-from abc_harness.interfaces.tuning import DECIDED_BY, load_tasks, run_tuning, summary_markdown, tuning_approver
+from abc_harness.interfaces.tuning import (
+    DECIDED_BY,
+    load_tasks,
+    run_tuning,
+    select_tasks,
+    summary_markdown,
+    tuning_approver,
+)
 from abc_harness.planning.approval import read_decisions
 
 
@@ -95,3 +102,13 @@ def test_a_cny_priced_model_costs_yen_in_the_tuning_summary_not_zero(tmp_path):
     rows = run_tuning(tasks, lambda _r: task_dir, lambda _t, d: ({"status": "scored", "score": 7}, ""),
                       tmp_path / "out", {"run_id": "run", "model": "deepseek-v4-pro"}, write=lambda line: None)
     assert rows[0]["cost_jpy"] > 0 and "Cost (JPY)" in (tmp_path / "out" / "summary.md").read_text()
+
+
+def test_only_takes_task_ids_or_whole_kinds_in_file_order():
+    tasks = load_tasks(Path("examples/tuning/testset_1.toml"))
+    ids = lambda names: [t["id"] for t in select_tasks(tasks, names)]
+    assert ids(["qa"]) == ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6"]
+    assert ids(["code", "P2"]) == ["P2", "C1", "C2"]
+    assert ids(["QA"]) == ids(["question"])
+    with pytest.raises(ValueError, match="no tuning task or kind X9"):
+        select_tasks(tasks, ["X9"])

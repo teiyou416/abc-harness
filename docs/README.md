@@ -22,6 +22,7 @@ change to the one file that covers it. This folder holds those files.
 
 - [image-versions.md](image-versions.md): what the maintainer's verified build of each execution image contains, to compare with your own build.
 - [test/tuning.md](test/tuning.md): the tuning runs, the baseline and every run after a change, to compare prompts and architecture.
+- [test/testset_1.md](test/testset_1.md): the tasks tuning runs use from now on (questions, parameter tasks, code tasks) and how each kind is scored.
 
 ## Reviews
 

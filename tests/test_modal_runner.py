@@ -10,8 +10,10 @@ from pathlib import Path
 import pytest
 from doubles.fake_modal import FakeModal
 
+from abc_harness.execution import modal_runner
 from abc_harness.execution.figures import PLOT_IMAGE
 from abc_harness.execution.modal_runner import (
+    IDLE_SECONDS,
     MODAL_GRACE_SECONDS,
     TASK_TAG,
     TIMEOUT_EXIT,
@@ -125,7 +127,128 @@ def test_sandbox_exec_runs_as_nobody_and_brings_back_scratch_only(tmp_path):
     assert (source / "code.py").read_text() == "original"
     command = next(c for c in api.sandboxes[0].commands if c[:2] == ["sh", "-c"])[2]
     assert "chown -R 65534:65534 /work/scratch" in command and "setpriv --reuid=65534" in command
-    assert command.endswith(" 2>&1") and api.sandboxes[0].terminated
+    assert command.endswith(" 2>&1") and not api.sandboxes[0].terminated  # kept for the next command
+
+
+def _uploaded(sandbox):
+    """The names in every archive the runner uploaded to this sandbox, per command."""
+    import io
+    import tarfile
+
+    return [sorted(tarfile.open(fileobj=io.BytesIO(c[1])).getnames()) for c in sandbox.uploads]
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    now = [1000.0]
+    monkeypatch.setattr(modal_runner.time, "monotonic", lambda: now[0])
+    return now
+
+
+def _folders(tmp_path):
+    source, scratch = tmp_path / "src", tmp_path / "scratch"
+    source.mkdir(), scratch.mkdir()
+    (source / "Main.java").write_text("class Main {}")
+    return source, scratch
+
+
+def test_sandbox_commands_share_one_sandbox_and_send_only_what_changed(tmp_path, clock):
+    def compile_(command, workdir, image):
+        if "javac" in command:
+            (workdir / "classes").mkdir()
+            (workdir / "classes" / "Main.class").write_text("bytecode")
+        return 0, b""
+
+    api = FakeModal(on_command=compile_)
+    r = runner(api)
+    source, scratch = _folders(tmp_path)
+    (scratch / "notes.txt").write_text("v1")
+    r.sandbox(SIMBLOCK, "t", "sandbox-1", source, scratch, "javac Main.java", 60)
+    assert (scratch / "classes" / "Main.class").read_text() == "bytecode"
+    (sandbox,) = api.sandboxes
+    assert sandbox.idle_timeout_seconds == IDLE_SECONDS and not sandbox.terminated
+    assert _uploaded(sandbox) == [["Main.java"], ["notes.txt"]]
+
+    clock[0] += 60
+    (source / "Main.java").write_text("class Main { int x; }")
+    r.sandbox(SIMBLOCK, "t", "sandbox-2", source, scratch, "ls", 60)
+    assert len(api.sandboxes) == 1
+    assert _uploaded(sandbox)[2:] == [["Main.java"]]  # neither notes.txt nor the class files went up again
+    assert (sandbox._path("/work/src/Main.java")).read_text() == "class Main { int x; }"
+    fetched = [c for c in sandbox.commands if c[:3] == ["tar", "-c", "-C"]]
+    assert len(fetched) == 1  # the second command changed nothing, so nothing came back
+
+
+def test_deletions_travel_both_ways(tmp_path, clock):
+    def tidy(command, workdir, image):
+        if "rm" in command:
+            (workdir / "made-here.txt").unlink()
+        else:
+            (workdir / "made-here.txt").write_text("x")
+        return 0, b""
+
+    api = FakeModal(on_command=tidy)
+    r = runner(api)
+    source, scratch = _folders(tmp_path)
+    (scratch / "host.txt").write_text("from the host")
+    r.sandbox(SIMBLOCK, "t", "s1", source, scratch, "make", 60)
+    assert (scratch / "made-here.txt").exists()
+    (scratch / "host.txt").unlink()
+    r.sandbox(SIMBLOCK, "t", "s2", source, scratch, "rm made-here.txt", 60)
+    (sandbox,) = api.sandboxes
+    assert not sandbox._path("/work/scratch/host.txt").exists()
+    assert sorted(p.name for p in scratch.iterdir()) == []
+
+
+def test_an_idle_sandbox_is_replaced_before_modal_ends_it(tmp_path, clock):
+    api = FakeModal(on_command=lambda command, workdir, image: 0)
+    r = runner(api)
+    source, scratch = _folders(tmp_path)
+    (scratch / "keep.txt").write_text("kept")
+    r.sandbox(SIMBLOCK, "t", "s1", source, scratch, "ls", 60)
+    clock[0] += IDLE_SECONDS - 10
+    r.sandbox(SIMBLOCK, "t", "s2", source, scratch, "ls", 60)
+    first, second = api.sandboxes
+    assert first.terminated  # still alive, inside the margin: ended here, not left running
+    assert _uploaded(second) == [["Main.java"], ["keep.txt"]]  # everything again
+
+
+def test_a_lost_sandbox_is_a_runner_error_and_the_next_command_starts_afresh(tmp_path, clock):
+    api = FakeModal(on_command=lambda command, workdir, image: 0)
+    r = runner(api)
+    source, scratch = _folders(tmp_path)
+    (scratch / "keep.txt").write_text("kept")
+    r.sandbox(SIMBLOCK, "t", "s1", source, scratch, "ls", 60)
+    api.sandboxes[0].gone = True
+    with pytest.raises(RunnerError, match="stopped before the command finished"):
+        r.sandbox(SIMBLOCK, "t", "s2", source, scratch, "ls", 60)
+    assert (scratch / "keep.txt").read_text() == "kept"
+    outcome = r.sandbox(SIMBLOCK, "t", "s3", source, scratch, "ls", 60)
+    assert outcome.exit_code == 0 and len(api.sandboxes) == 2
+    assert _uploaded(api.sandboxes[1]) == [["Main.java"], ["keep.txt"]]
+
+
+def test_another_image_gets_its_own_sandbox(tmp_path, clock):
+    api = FakeModal(on_command=lambda command, workdir, image: 0)
+    r = runner(api)
+    source, scratch = _folders(tmp_path)
+    r.sandbox(SIMBLOCK, "t", "s1", source, scratch, "ls", 60)
+    r.sandbox(SIMULATORS["blocksim"].image_tag, "t", "s2", source, scratch, "ls", 60)
+    assert [s.image for s in api.sandboxes] == ["simblock", "blocksim"] and api.sandboxes[0].terminated
+
+
+def test_the_kept_sandbox_is_charged_while_it_lives_and_cleanup_ends_it(tmp_path, clock):
+    api = FakeModal(on_command=lambda command, workdir, image: 0)
+    r = runner(api)
+    source, scratch = _folders(tmp_path)
+    r.sandbox(SIMBLOCK, "t", "s1", source, scratch, "ls", 60)
+    clock[0] += 100
+    r.sandbox(SIMBLOCK, "t", "s2", source, scratch, "ls", 60)
+    assert r.spent_usd == pytest.approx(modal_runner.estimated_usd(100, r.cpus, r.memory_mb))
+    clock[0] += 20
+    r.cleanup("t")
+    assert api.sandboxes[0].terminated
+    assert r.spent_usd == pytest.approx(modal_runner.estimated_usd(120, r.cpus, r.memory_mb))
 
 
 def test_a_large_scratch_gets_time_to_travel_and_a_sandbox_ended_by_modal_is_a_runner_error(tmp_path):

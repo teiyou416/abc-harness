@@ -20,11 +20,11 @@ OUTPUT_CHARS = 9000  # the model sees the end of the output; the log keeps all o
 SPEC: dict[str, Any] = {
     "name": "run_command",
     "description": f"Run a shell command in the simulator's execution image to build or test your code. Each "
-    f"command runs in a new container and starts in {SANDBOX_SCRATCH}, so no `cd` is needed. What lasts between "
-    f"commands: files in {SANDBOX_SCRATCH} (scratch/), such as compiled classes and test scripts; it is copied into "
-    "and out of each container, so delete large outputs you no longer need (a long SimBlock run writes an "
-    "output/output.json of hundreds of MB). What does not: "
-    "the current directory, environment variables, background processes, and files anywhere else. The container "
+    f"command starts in {SANDBOX_SCRATCH}, so no `cd` is needed. What lasts between "
+    f"commands: files in {SANDBOX_SCRATCH} (scratch/), such as compiled classes and test scripts; the task keeps a "
+    "copy of it, so delete large outputs you no longer need (a long SimBlock run writes an "
+    "output/output.json of hundreds of MB). Do not rely on anything else lasting: "
+    "the current directory, environment variables, background processes, or files anywhere else. The container "
     f"holds only {SANDBOX_SOURCE} (your edited source, read-only) and {SANDBOX_SCRATCH} (writable); the plan, "
     "papers, and results are not in it, so read them with read_file or search_files. The image has the "
     "simulator's own toolchain (SimBlock: JDK 21 and a POSIX shell, no Python; BlockSim: Python 3.11 with pandas) and no network, so "

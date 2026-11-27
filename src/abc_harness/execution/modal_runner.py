@@ -9,12 +9,17 @@ backstop if the harness itself dies.
 Modal builds each image from its Dockerfile in the researcher's own account and caches it there. Inputs go into a
 sandbox as a tar stream on stdin, and the run directory comes back the same way.
 
+Sandbox commands (`run_command`) are the exception to one sandbox per command: a task keeps one sandbox for them,
+so a command pays neither a sandbox start nor the transfer of all of scratch/. Only files that changed travel, in
+either direction, and Modal ends the sandbox after `IDLE_SECONDS` without a command.
+
 All Modal calls go through `ModalApi`, so tests use a fake (tests/doubles/fake_modal.py) and never reach Modal.
 The Modal token goes only to the Modal client (AGENTS.md hard rule 5); no key enters a sandbox.
 """
 
 from __future__ import annotations
 
+import contextlib
 import io
 import shlex
 import shutil
@@ -23,7 +28,7 @@ import tempfile
 import time
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -64,6 +69,13 @@ STDIN_CHUNK = 256 * 1024  # bytes per write to a sandbox's stdin, drained after 
 # Uploads and downloads count against a sandbox's lifetime, so it gets this many seconds per byte uploaded, once for the
 # upload and once for a download of about the same size. 1.3 GB of scratch went past a 300 s grace in a tuning run.
 TRANSFER_BYTES_PER_SECOND = 5 * 1024 * 1024
+# The sandbox a task keeps for its sandbox commands: Modal ends it after this long without one, and the harness
+# starts a new one a little earlier, so a command never meets a sandbox Modal is ending.
+IDLE_SECONDS = 300
+IDLE_MARGIN_SECONDS = 30
+SANDBOX_LIFETIME_SECONDS = 3600  # the most a kept sandbox lives; a command that would outlive it gets a new one
+# One line per file or folder: type, mtime in seconds, size, path relative to the folder; NUL-terminated.
+LISTING_FORMAT = "%y %T@ %s %P\\0"
 
 
 def _as_nobody(command: str, writable: str) -> str:
@@ -89,7 +101,7 @@ class ModalApi(Protocol):
     def build_image(self, context: Path) -> str: ...
 
     def create_sandbox(self, image_id: str, cpu: float, memory_mb: int, timeout_seconds: int,
-                       tags: Mapping[str, str]) -> Sandbox: ...
+                       tags: Mapping[str, str], idle_timeout_seconds: int | None = None) -> Sandbox: ...
 
     def list_sandboxes(self, tags: Mapping[str, str]) -> list[Sandbox]: ...
 
@@ -110,6 +122,7 @@ class ModalRunner:
     def __post_init__(self) -> None:
         self._built: dict[str, str] = {}
         self.spent_usd = 0.0  # estimated spend on every sandbox this runner started, at list prices
+        self._kept: dict[str, _Kept] = {}  # task ID -> the sandbox kept for its sandbox commands
 
     def image_info(self, image: str) -> dict[str, str]:
         """Build (or take from Modal's cache) the image for a tag. A Modal image ID passes through unchanged."""
@@ -156,12 +169,90 @@ class ModalRunner:
         self, image: str, task_id: str, name: str, source_dir: Path, scratch_dir: Path, command: str,
         timeout_seconds: float,
     ) -> RunOutcome:
-        """Sandbox exec: the edited source at /work/src that the command cannot change, scratch writable."""
-        uploads = {SANDBOX_SOURCE: _tar(source_dir), SANDBOX_SCRATCH: _tar(scratch_dir)}
-        outcome, data = self._capture(image, task_id, self.cpus, self.memory_mb, timeout_seconds, uploads,
-                                      _as_nobody(command, SANDBOX_SCRATCH), SANDBOX_SCRATCH, SANDBOX_SCRATCH)  # fmt: skip
-        _replace_with(scratch_dir, data)
-        return outcome
+        """Sandbox exec: the edited source at /work/src that the command cannot change, scratch writable.
+
+        The task's kept sandbox runs it. Files changed on the host since the last command go up, then the files the
+        command created or changed come back, and files it deleted are deleted here, so scratch_dir always holds
+        the sandbox's scratch/. A change is a new type, size, or mtime (in seconds).
+        """
+        started = time.monotonic()
+        roots = {SANDBOX_SOURCE: source_dir, SANDBOX_SCRATCH: scratch_dir}
+        local = {folder: _listing(root) for folder, root in roots.items()}
+        kept = self._kept.get(task_id)
+        if kept is not None:
+            upload = {folder: _changed(local[folder], kept.remote[folder]) for folder in roots}
+            if not kept.usable(image, source_dir, scratch_dir, timeout_seconds + _transfer_seconds(local, upload)):
+                self._end(task_id)
+                kept = None
+        if kept is None:
+            upload = {folder: _changed(local[folder], {}) for folder in roots}
+        size = _upload_bytes(local, upload)
+        try:
+            if kept is None:
+                kept = self._keep(image, task_id, source_dir, scratch_dir)
+            sandbox = kept.sandbox
+            for folder, root in roots.items():
+                gone = [f"{folder}/{path}" for path in kept.remote[folder] if path not in local[folder]]
+                if gone:
+                    sandbox.exec(["rm", "-rf", "--", *gone])
+                if upload[folder]:
+                    archive = _tar_files({path: root / path for path in upload[folder]}, recursive=False)
+                    code, _ = sandbox.exec(["tar", "-x", "-C", folder], stdin=archive)
+                    if code != 0:
+                        raise RunnerError(f"could not upload {folder} to the sandbox")
+            kept.remote[SANDBOX_SOURCE] = local[SANDBOX_SOURCE]  # the command cannot change the source
+            code, output = sandbox.exec(["sh", "-c", _limited(_as_nobody(command, SANDBOX_SCRATCH), timeout_seconds)
+                                         + " 2>&1"], workdir=SANDBOX_SCRATCH)  # fmt: skip
+            _, listed = sandbox.exec(["find", SANDBOX_SCRATCH, "-mindepth", "1", "-printf", LISTING_FORMAT])
+            remote = _parse_listing(listed)
+            fetch = _changed(remote, local[SANDBOX_SCRATCH])
+            data = sandbox.exec(["tar", "-c", "-C", SANDBOX_SCRATCH, "--no-recursion", "--", *fetch])[1] if fetch else b""
+        except Exception as e:
+            self._end(task_id)
+            if isinstance(e, RunnerError):
+                raise
+            # e.g. Modal ended the sandbox at the end of its lifetime
+            raise RunnerError(f"the Modal sandbox stopped before the command finished "
+                              f"({size / 1e6:.0f} MB uploaded): {type(e).__name__}: {e}") from e
+        for path in sorted(set(local[SANDBOX_SCRATCH]) - set(remote), reverse=True):
+            target = scratch_dir / path
+            if target.is_dir() and not target.is_symlink():
+                shutil.rmtree(target)
+            elif target.is_symlink() or target.exists():
+                target.unlink()
+        if data:
+            _untar(data, scratch_dir)
+        kept.remote[SANDBOX_SCRATCH] = remote
+        kept.used = time.monotonic()
+        self._charge(kept, kept.used)
+        text = output.decode(errors="replace")[-MAX_SANDBOX_OUTPUT:]
+        timed_out = code == TIMEOUT_EXIT
+        return RunOutcome(None if timed_out else code, timed_out, time.monotonic() - started, text)
+
+    def _keep(self, image: str, task_id: str, source_dir: Path, scratch_dir: Path) -> _Kept:
+        sandbox = self._create(image, task_id, self.cpus, self.memory_mb,
+                               SANDBOX_LIFETIME_SECONDS - MODAL_GRACE_SECONDS, idle=IDLE_SECONDS)  # fmt: skip
+        now = time.monotonic()
+        kept = _Kept(sandbox, image, source_dir, scratch_dir, now, now, now)
+        self._kept[task_id] = kept
+        sandbox.exec(["mkdir", "-p", SANDBOX_SOURCE, SANDBOX_SCRATCH])
+        return kept
+
+    def _end(self, task_id: str) -> None:
+        """Stop using the task's kept sandbox: terminate it if it may still run, and charge its lifetime."""
+        kept = self._kept.pop(task_id, None)
+        if kept is None:
+            return
+        now = time.monotonic()
+        if now - kept.used < IDLE_SECONDS:
+            with contextlib.suppress(Exception):  # already gone; Modal's own timeouts end it in any case
+                kept.sandbox.terminate()
+        self._charge(kept, min(now, kept.used + IDLE_SECONDS))
+
+    def _charge(self, kept: _Kept, until: float) -> None:
+        if until > kept.charged:
+            self.spent_usd += estimated_usd(until - kept.charged, self.cpus, self.memory_mb)
+            kept.charged = until
 
     def convert_pdf(self, image: str, task_id: str, name: str, pdf: Path, out_dir: Path,
                     timeout_seconds: float) -> RunOutcome:  # fmt: skip
@@ -215,6 +306,7 @@ class ModalRunner:
 
     def cleanup(self, task_id: str) -> None:
         """End every sandbox of the task. Raises RunnerError if that cannot be confirmed."""
+        self._end(task_id)
         try:
             sandboxes = self.api.list_sandboxes({TASK_TAG: task_id})
             for sandbox in sandboxes:
@@ -236,13 +328,74 @@ class ModalRunner:
             finally:
                 self.spent_usd += estimated_usd(time.monotonic() - started, cpu, memory_mb)
 
-    def _create(self, image: str, task_id: str, cpu: float, memory_mb: int, timeout_seconds: float) -> Sandbox:
+    def _create(self, image: str, task_id: str, cpu: float, memory_mb: int, timeout_seconds: float,
+                idle: int | None = None) -> Sandbox:  # fmt: skip
         image_id = self.image_info(image)["image_id"]
         lifetime = int(timeout_seconds) + MODAL_GRACE_SECONDS
         try:
-            return self.api.create_sandbox(image_id, cpu, memory_mb, lifetime, {TASK_TAG: task_id})
+            if idle is None:
+                return self.api.create_sandbox(image_id, cpu, memory_mb, lifetime, {TASK_TAG: task_id})
+            return self.api.create_sandbox(image_id, cpu, memory_mb, lifetime, {TASK_TAG: task_id}, idle)
         except Exception as e:
             raise RunnerError(f"Modal could not start a sandbox: {e}") from e
+
+
+@dataclass
+class _Kept:
+    """The sandbox a task keeps for its sandbox commands, and what its source and scratch folders hold."""
+
+    sandbox: Sandbox
+    image: str
+    source_dir: Path
+    scratch_dir: Path
+    created: float
+    used: float  # when its last command ended
+    charged: float  # its lifetime is in spent_usd up to here
+    remote: dict[str, dict[str, tuple[str, int, int]]] = field(
+        default_factory=lambda: {SANDBOX_SOURCE: {}, SANDBOX_SCRATCH: {}})
+
+    def usable(self, image: str, source_dir: Path, scratch_dir: Path, seconds: float) -> bool:
+        """Whether a command of `seconds` (transfer included) can run here before Modal ends the sandbox."""
+        now = time.monotonic()
+        return ((image, source_dir, scratch_dir) == (self.image, self.source_dir, self.scratch_dir)
+                and now - self.used < IDLE_SECONDS - IDLE_MARGIN_SECONDS
+                and now - self.created + seconds + IDLE_MARGIN_SECONDS < SANDBOX_LIFETIME_SECONDS)
+
+
+def _listing(folder: Path) -> dict[str, tuple[str, int, int]]:
+    """Every file, link, and folder under `folder`: relative path -> (type, mtime in seconds, size)."""
+    found = {}
+    for path in folder.rglob("*"):
+        st = path.lstat()
+        kind = "l" if path.is_symlink() else "d" if path.is_dir() else "f"
+        found[path.relative_to(folder).as_posix()] = (kind, int(st.st_mtime), 0 if kind == "d" else st.st_size)
+    return found
+
+
+def _parse_listing(data: bytes) -> dict[str, tuple[str, int, int]]:
+    """`find -printf LISTING_FORMAT` output, in the form `_listing` returns."""
+    found = {}
+    for entry in data.decode(errors="surrogateescape").split("\0"):
+        if entry:
+            kind, mtime, size, path = entry.split(" ", 3)
+            kind = kind if kind in "ld" else "f"
+            found[path] = (kind, int(float(mtime)), 0 if kind == "d" else int(size))
+    return found
+
+
+def _changed(new: Mapping[str, tuple[str, int, int]], old: Mapping[str, tuple[str, int, int]]) -> list[str]:
+    """Paths in `new` that `old` lacks or lists differently; a folder only when it is new."""
+    return sorted(p for p, entry in new.items()
+                  if old.get(p) != entry and not (entry[0] == "d" and old.get(p, ("",))[0] == "d"))
+
+
+def _upload_bytes(local: Mapping[str, Mapping[str, tuple[str, int, int]]], upload: Mapping[str, list[str]]) -> int:
+    return sum(local[folder][path][2] for folder, paths in upload.items() for path in paths)
+
+
+def _transfer_seconds(local: Mapping[str, Mapping[str, tuple[str, int, int]]], upload: Mapping[str, list[str]]) -> float:
+    """Time to allow for an upload and a download of about the same size."""
+    return 2 * _upload_bytes(local, upload) / TRANSFER_BYTES_PER_SECOND
 
 
 def _limited(command: str, timeout_seconds: float) -> str:
@@ -258,12 +411,12 @@ def _tar(folder: Path) -> bytes:
     return buffer.getvalue()
 
 
-def _tar_files(files: Mapping[str, Path]) -> bytes:
-    """A tar of the given files or folders, each under its name."""
+def _tar_files(files: Mapping[str, Path], recursive: bool = True) -> bytes:
+    """A tar of the given files or folders, each under its name; a folder without its contents if not recursive."""
     buffer = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode="w") as tar:
         for name, path in files.items():
-            tar.add(path, arcname=name)
+            tar.add(path, arcname=name, recursive=recursive)
     return buffer.getvalue()
 
 
@@ -294,10 +447,11 @@ class ModalSdk:
         return image.build(self._app).object_id
 
     def create_sandbox(self, image_id: str, cpu: float, memory_mb: int, timeout_seconds: int,
-                       tags: Mapping[str, str]) -> Sandbox:
+                       tags: Mapping[str, str], idle_timeout_seconds: int | None = None) -> Sandbox:
         sandbox = self._modal.Sandbox.create(
             *IDLE_ENTRYPOINT, app=self._app, image=self._modal.Image.from_id(image_id, client=self._client), cpu=cpu,
-            memory=memory_mb, timeout=timeout_seconds, block_network=True, client=self._client,
+            memory=memory_mb, timeout=timeout_seconds, idle_timeout=idle_timeout_seconds, block_network=True,
+            client=self._client,
         )  # fmt: skip
         sandbox.set_tags(dict(tags))
         return _SdkSandbox(sandbox)

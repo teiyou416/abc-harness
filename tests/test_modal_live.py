@@ -158,16 +158,48 @@ def test_sandbox_source_is_read_only_and_scratch_is_writable(runner, sdk, tmp_pa
     assert (source / "code.py").read_text() == "print('original')\n"
     assert "SCRATCH-WRITABLE" in lines and (scratch / "out.txt").read_text() == "test\n"
     assert lines[-2:] == ["0", "/work/scratch"]  # no key; scratch is the working directory
+    assert len(_left(sdk, task_id)) == 1  # kept for the task's next command
+    runner.cleanup(task_id)
     assert _left(sdk, task_id) == []
 
 
-def test_sandbox_timeout_ends_the_sandbox(runner, sdk, tmp_path):
+def test_sandbox_timeout_stops_the_command_and_the_sandbox_takes_the_next(runner, sdk, tmp_path):
     task_id = new_task_id()
     (tmp_path / "s").mkdir()
     (tmp_path / "scratch").mkdir()
     outcome = runner.sandbox(IMAGE, task_id, "sandbox-1", tmp_path / "s", tmp_path / "scratch",
                              "echo started; sleep 120", 3)  # fmt: skip
     assert outcome.timed_out and "started" in outcome.output
+    outcome = runner.sandbox(IMAGE, task_id, "sandbox-2", tmp_path / "s", tmp_path / "scratch", "echo next", 30)
+    assert outcome.exit_code == 0 and "next" in outcome.output
+    runner.cleanup(task_id)
+    assert _left(sdk, task_id) == []
+
+
+def test_sandbox_commands_reuse_one_sandbox_and_move_only_changes(runner, sdk, tmp_path):
+    import time
+
+    task_id = new_task_id()
+    source, scratch = tmp_path / "src", tmp_path / "scratch"
+    source.mkdir()
+    scratch.mkdir()
+    (source / "code.py").write_text("v1\n")
+    (scratch / "big.bin").write_bytes(b"x" * 30_000_000)
+    started = time.monotonic()
+    first = runner.sandbox(IMAGE, task_id, "sandbox-1", source, scratch, "echo built > built.txt; rm big.bin", 60)
+    first_seconds = time.monotonic() - started
+    (source / "code.py").write_text("v2\n")
+    (scratch / "host.txt").write_text("from host\n")
+    started = time.monotonic()
+    second = runner.sandbox(IMAGE, task_id, "sandbox-2", source, scratch,
+                            "cat /work/src/code.py host.txt built.txt; ls", 60)  # fmt: skip
+    second_seconds = time.monotonic() - started
+    assert first.exit_code == 0 and second.exit_code == 0, (first.output, second.output)
+    assert second.output.split() == ["v2", "from", "host", "built", "built.txt", "host.txt"]
+    assert sorted(p.name for p in scratch.iterdir()) == ["built.txt", "host.txt"]
+    assert len(_left(sdk, task_id)) == 1
+    assert second_seconds < first_seconds, (first_seconds, second_seconds)
+    runner.cleanup(task_id)
     assert _left(sdk, task_id) == []
 
 

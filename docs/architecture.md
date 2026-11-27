@@ -126,7 +126,7 @@ checks that every module appears in this table.
 | Tools | `tools/run_command.py` | Sandbox exec: runs a build or test command in the execution image. |
 | Tools | `tools/edits.py` | The rules the code tools share: write tools after any approval, on source files only when permitted and until the plan runs; `run_command` only for a plan with permitted edits, until it runs. |
 | Execution | `execution/task.py` | One task end to end: artifact directory, plan versions, image pinning, PDF parsing with its cache, sandbox exec, the validation check, simulation runs, final artifacts. |
-| Execution | `execution/modal_runner.py` | The Modal runner: the `Runner` protocol on Modal Sandboxes, each built from its Dockerfile in the researcher's account, with no network, the Docker runner's CPU and memory, a task tag, and a Modal-side timeout; inputs and outputs travel as tar streams. Simulation runs, sandbox commands, figures, PDF parses, and `export`; commands that must not change their inputs run as `nobody`. Up to 8 runs of a plan at once. |
+| Execution | `execution/modal_runner.py` | The Modal runner: the `Runner` protocol on Modal Sandboxes, each built from its Dockerfile in the researcher's account, with no network, the Docker runner's CPU and memory, a task tag, and a Modal-side timeout; inputs and outputs travel as tar streams. Simulation runs, sandbox commands (one kept sandbox per task, only changed files moved), figures, PDF parses, and `export`; commands that must not change their inputs run as `nobody`. Up to 8 runs of a plan at once. |
 | Execution | `execution/runner.py` | Docker: one container per simulation run, sandbox command, or PDF parse, no network, label-based cleanup. |
 | Execution | `execution/workspace.py` | The original, edited, and scratch trees; which paths a write may touch; `write_diff`, the one diff writer for the edits and each run's parameter changes (a non-UTF-8 file shows as "Binary files ... differ"). |
 | Execution | `execution/figures.py` | Runs one figure script in the plot image with the results read-only (results.json, plan.json, validation.json; raw output only for the runs a figure names in `raw_runs`, since a large task's raw output takes minutes to upload to Modal per figure), checks its PNG, and keeps script, PNG, SVG, and log in `figures/` with `figures/index.json`. |
@@ -499,8 +499,9 @@ local work and tests. Each researcher uses their own Modal account.
   images and long-term archiving; nothing here rules it out.
 - **Choosing.** `--runner docker|modal`, default from `ABC_HARNESS_RUNNER` in
   `.env`, else `modal`. The manifest and report record the runner.
-- **One sandbox per container today.** Every simulation run, sandbox command,
-  figure script, and PDF parse gets a new sandbox with `block_network=True`,
+- **One sandbox per container, except sandbox commands.** Every simulation
+  run, figure script, metric or check script, and PDF parse gets a new sandbox
+  with `block_network=True`,
   the same CPU and memory as its Docker container, and a Modal-side timeout of
   its own timeout plus 5 minutes. Each sandbox starts with a shell that traps
   TERM, so terminating it takes under a second. Inputs go in as a tar stream on
@@ -508,6 +509,22 @@ local work and tests. Each researcher uses their own Modal account.
   read-only mount, and root ignores file modes, so sandbox commands and figure
   scripts run as `nobody` with only their output folder writable: the edited
   source and the results cannot be changed, as with Docker's `:ro` mounts.
+- **Sandbox commands share one sandbox.** A task keeps one sandbox for its
+  `run_command` calls, created with a 1-hour lifetime and Modal's
+  `idle_timeout` of 5 minutes, so Modal ends it after 5 minutes without a
+  command even if the harness has died. Before each command the runner
+  uploads only the source and scratch files whose type, size, or mtime (in
+  seconds) changed on the host since the last command, and deletes those the
+  host removed; after it, `find -printf` lists scratch/ in the sandbox, and
+  only new or changed files come back, so `workspace/scratch/` always mirrors
+  it. A sandbox idle for 4.5 minutes, too old for the command, or of another
+  image is replaced, with everything uploaded again; a lost one is a tool
+  error, and the next command starts afresh. Its lifetime is charged to
+  `spent_usd` after each command and at `cleanup`. Commands still run as
+  `nobody` under `timeout`; files outside scratch/ and background processes may
+  outlast a command on Modal, and the agent is told not to rely on them.
+  2026-11-27: with 40 MB in scratch/, the first command took 37 s and the next
+  three about 1 s each.
 - **Parallel runs.** With the Modal runner, a plan's runs execute up to 8 at a
   time. Records, raw output, and the report keep the plan's order. The Docker
   runner stays sequential.

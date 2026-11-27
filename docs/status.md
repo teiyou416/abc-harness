@@ -5,7 +5,7 @@ append to it. Demonstration numbers and acceptance runs belong to their
 milestone in [development-plan.md](development-plan.md), and git records the
 history.
 
-**Last updated:** 2026-11-26
+**Last updated:** 2026-11-27
 
 ## What works
 
@@ -82,21 +82,19 @@ history.
   figures, and PDF parses run in Modal Sandboxes built from the same
   Dockerfiles, with no network, sandbox commands and figure scripts as
   `nobody` so their inputs stay read-only, and up to 8 runs of a plan at
-  once. 2026-11-25: a tiny SimBlock and a tiny BlockSim plan gave the same
+  once. A task keeps one sandbox for its sandbox commands and moves only
+  changed files (2026-11-27: about 1 s per command after the first). 2026-11-25: a tiny SimBlock and a tiny BlockSim plan gave the same
   raw output and metrics on Modal and Docker (apart from SimBlock's wall-clock
   line and the timestamps inside BlockSim's Excel file), and no sandbox was
-  left running. Each sandbox costs fixed time: on those tiny plans a run took
-  7 s (SimBlock) and 15 s (BlockSim) on Modal against under 1 s on Docker, and
-  a whole task 16 s and 36 s against about 1 s. `make test-modal` (12 tests)
-  checks isolation, read-only inputs, timeouts, cleanup, a PDF parse, a
-  figure, a 20 MB upload, and parallel runs. The five tuning tasks on Modal
+  left running. Each new sandbox costs fixed time: a tiny run took 7 s
+  (SimBlock) and 15 s (BlockSim) on Modal against under 1 s on Docker. The five tuning tasks on Modal
   scored a mean 9.6, as on Docker, at $0.51 per task. [M5.4, done]
 - On the Modal runner each task has a third limit, estimated cloud spend ($3
   by default, `--cloud-limit-usd`); the report and run statistics show the
   estimate, and `chat` shows this chat's model and Modal cost (from zero at
   each start) under the input box and in `/status`. [M5.4 step 3]
-- `make check` runs ruff and 357 offline tests; `make test-docker` runs 11
-  Docker tests, `make test-modal` runs 12 tests in real Modal Sandboxes, and
+- `make check` runs ruff and 363 offline tests; `make test-docker` runs 11
+  Docker tests, `make test-modal` runs 13 tests in real Modal Sandboxes, and
   `make test-live` runs 22 tests against the model APIs and literature
   services.
 

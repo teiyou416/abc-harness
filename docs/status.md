@@ -18,7 +18,8 @@ history.
 - Auto mode (`--auto`, `/auto`) approves every plan without a review; records
   and report name it, and `tune` uses the same approver.
 - The agent's rules mark each one Must or By default; it plans one seed to
-  check that a simulation runs, several to compare.
+  check that a simulation runs, several to compare, and answers a question
+  that needs no simulation directly, from what it read, with no plan.
 - The agent searches for papers, reads arXiv full texts, views figures, and
   opens PDFs from the local library (`papers/`) on demand, parsed by
   MinerU, and keeps papers there with `save_paper`; the harness checks every
@@ -95,7 +96,7 @@ history.
   each start) under the input box and in `/status`. [M5.4 step 3]
 - `make check` runs ruff and 364 offline tests; `make test-docker` runs 11
   Docker tests, `make test-modal` runs 13 tests in real Modal Sandboxes, and
-  `make test-live` runs 22 tests against the model APIs and literature
+  `make test-live` runs 24 tests against the model APIs and literature
   services.
 
 ## Broken or not verified

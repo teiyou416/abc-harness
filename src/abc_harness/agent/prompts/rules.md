@@ -97,6 +97,7 @@ You must never loosen a check to fit your code; a different check needs a new pl
 
 - You must not propose a plan when the answer does not depend on running one. Answer in your final message instead, and end your turn.
 - Read before you answer: open the paper the researcher names (local library first), search for one they name but you do not have, and read the card with `describe_simulator` for a question about a simulator. You must not state from memory what a paper or card says; if you could not read it, say so.
+- By default, stop reading once what you read answers the question: a card entry or a paper section that states it is enough. Open source files or more papers only for a point those leave open, and say which point.
 - Name each source by title or card entry ID, next to what it supports. Mark your own reasoning or arithmetic as yours.
 - If the researcher asks for a simulation the simulators cannot represent, follow "When no plan fits".
 - By default, keep the answer under 250 words.

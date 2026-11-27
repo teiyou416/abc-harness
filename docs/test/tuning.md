@@ -434,6 +434,7 @@ compare with the test set 0 runs above.
 | Run | Commit | Change under test | Tasks | Mean score | Questions | Parameter | Code | Calls | Active | Cost (JPY) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | `tune-20261127-155100` | `198625c` | questions only, first run | Q1-Q6 | 8.3 | 8.3 | - | - | 5 | 0.4 min | 1.2 |
+| `tune-20261127-160831` | `e47cecf` | judge sees the whole of what the agent read | Q1-Q6 | 9.2 | 9.2 | - | - | 5 | 0.4 min | 1.3 |
 
 ### tune-20261127-155100
 
@@ -473,4 +474,39 @@ it did not see text the agent did read:
 
 So this run's question scores are a lower bound until the judge sees the full
 results.
+
+### tune-20261127-160831
+
+- Commit: `e47cecf`; agent: deepseek-flash, effort high; judge: deepseek-v4-pro
+- Change under test: judge sees the whole of what the agent read
+
+| Task | Kind | Status | Score | Calls | Tool errors | Active | Input tokens | Output tokens | Cost (JPY) | Task directory |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Q1 | question | not_executed | 7 | 4 | 0 | 0.2 min | 58,263 | 1,389 | JPY 1.2 | `20261127-160831-52b616` |
+| Q2 | question | not_executed | 10 | 5 | 0 | 0.2 min | 76,129 | 1,384 | JPY 0.8 | `20261127-160951-ae5c24` |
+| Q3 | question | not_executed | 10 | 5 | 0 | 0.2 min | 88,359 | 1,757 | JPY 1.1 | `20261127-161016-08e44b` |
+| Q4 | question | not_executed | 9 | 13 | 0 | 1.2 min | 341,160 | 8,587 | JPY 3.3 | `20261127-161048-530dda` |
+| Q5 | question | not_executed | 10 | 1 | 0 | 0.1 min | 10,009 | 444 | JPY 0.1 | `20261127-161324-81bb95` |
+| Q6 | question | not_executed | 9 | 4 | 0 | 0.3 min | 60,258 | 3,358 | JPY 1.1 | `20261127-161352-7a1984` |
+| **Mean** | | | **9.2** | 5 | 0.0 | 0.4 min | 105,696 | 2,820 | JPY 1.3 | |
+
+Question tasks are scored on answer_quality, the others on conclusion_supported.
+
+The questions again, after the judge fix: the trace now keeps the whole of
+what the agent read, and the judge shares 80,000 characters among the
+sources. Time and cost did not change (0.4 min, JPY 1.3 a question), since the
+judge runs after the task. The mean rose from 8.3 to 9.2, and the remaining
+faults are in the answers: Q1 credits a threshold to Nakamoto instead of Eyal
+and Sirer, Q4 cites SB-C1 (a cost entry) for a metric definition, Q6 states
+Polygon's 2 s block time without a source. Take this run, not
+`tune-20261127-155100`, as the questions' baseline.
+
+`make eval-judge` with deepseek-v4-pro after the fix agreed on all 33 scored
+cases ($0.22); the fabricated answers A2, A4, A6 still scored 1 to 3, and A8
+(a needless plan) 5.
+
+Q4 used 13 model calls for a question the cards answer: after reading both
+cards it read 11 source files, both simulators' papers, and both metric
+examples. The rules say to read before answering but not to stop once a card
+or paper settles the question.
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from abc_harness.tools.base import ToolContext, ToolError
-from abc_harness.tools.edits import write_target
+from abc_harness.tools.edits import write_path, write_target
 
 MAX_FILE_CHARS = 200_000
 
@@ -28,7 +28,7 @@ SPEC: dict[str, Any] = {
 
 
 def run(ctx: ToolContext, args: dict[str, Any]) -> str:
-    path, content = str(args.get("path", "")), args.get("content")
+    path, content = write_path(str(args.get("path", ""))), args.get("content")
     if not isinstance(content, str):
         raise ToolError("content must be text")
     if len(content) > MAX_FILE_CHARS:

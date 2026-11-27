@@ -18,7 +18,7 @@ from doubles.scripted_model import (
 )
 
 from abc_harness.agent.loop import run_agent_task
-from abc_harness.execution.export import export_task
+from abc_harness.execution.export import ExportError, export_task
 from abc_harness.execution.limits import Budget
 from abc_harness.execution.runner import RunnerError, RunOutcome
 from abc_harness.execution.trace import read_trace
@@ -284,3 +284,39 @@ def test_an_edit_plan_without_a_validation_check_runs_unvalidated_and_says_so(tm
     d = result.artifact_dir
     assert not (d / "validation.json").exists()
     assert "**No validation check: the edited source was not validated.**" in (d / "report.md").read_text()
+
+
+def test_write_tools_accept_the_read_file_path_of_the_same_file(tmp_path):
+    steps = [
+        tool_turn("propose_plan", edit_plan()),
+        tool_turn("write_file", {"path": f"task/workspace/edited/{STRATEGY}", "content": "a = 1\n"}),
+        tool_turn("edit_file", {"path": f"task/workspace/edited/{STRATEGY}", "old_text": "a = 1", "new_text": "a = 2"}),
+        tool_turn("write_file", {"path": "task/workspace/scratch/t.py", "content": "pass\n"}),
+        text_turn("ok"),
+    ]  # fmt: skip
+    result, _, model = run(steps, tmp_path)
+    assert said(model, 2) == f"created {STRATEGY} (1 lines)" and said(model, 3) == f"edited {STRATEGY}"
+    workspace = result.artifact_dir / "workspace"
+    assert (workspace / "edited" / STRATEGY).read_text() == "a = 2\n"
+    assert (workspace / "scratch" / "t.py").exists()
+
+
+def test_export_packages_the_source_that_ran_not_later_edits(tmp_path):
+    steps = coding_steps()[:-1] + [
+        tool_turn("edit_file", {"path": STRATEGY, "old_text": "True", "new_text": "False"}),
+        text_turn("Done."),
+    ]  # fmt: skip
+    result, _, _ = run(steps, tmp_path)
+    d = result.artifact_dir
+    assert (d / "workspace" / "edited" / STRATEGY).read_text() == "SELFISH = False\n"
+    with tarfile.open(export_task(d)) as tar:
+        exported = tar.extractfile(f"src/{STRATEGY}").read().decode()
+    assert exported == "SELFISH = True\n"
+
+
+def test_export_refuses_edited_source_that_never_ran(tmp_path):
+    steps = [tool_turn("propose_plan", edit_plan()), tool_turn("write_file", {"path": STRATEGY, "content": "x\n"}),
+             text_turn("ok")]  # fmt: skip
+    result, _, _ = run(steps, tmp_path)
+    with pytest.raises(ExportError, match="never ran"):
+        export_task(result.artifact_dir)

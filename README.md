@@ -101,7 +101,7 @@ Compare `/out/metrics.json` with that run's recorded values.
 | `validation.json` | latest recorded validation verdict and runs when a validation check was performed |
 | `judge.jsonl` | on-demand or tuning judgments: score, reason, faulted sentences, judge model, prompt hash, tokens, and estimated cost |
 | `sandbox/` | every sandbox exec command and its output |
-| `workspace/` | `original/` (the simulator source copied from the image, never changed), `edited/` (the agent's copy), `scratch/` (its builds and tests), and `runs/` (each simulation run's source copy, removed after its output is saved) |
+| `workspace/` | `original/` (the simulator source copied from the image, never changed), `edited/` (the agent's copy), `frozen/` (the edited source the latest batch ran, which `export` packages), `scratch/` (its builds and tests), and `runs/` (each simulation run's source copy, removed after its output is saved) |
 
 ## Develop
 

@@ -2,6 +2,7 @@
 
     workspace/original/<simulator>/   exported from the execution image; never changed
     workspace/edited/                 the agent's copy; changed only by write_file and edit_file
+    workspace/frozen/src/             the edited source the latest batch ran, which export packages
     workspace/scratch/                the only directory sandbox exec can write to
     workspace/analysis/               the agent's metric script, kept per version in the artifact directory
     workspace/runs/<run_id>/          one copy per simulation run, removed after its output is saved
@@ -21,6 +22,7 @@ from abc_harness.simulators import get_simulator
 
 SCRATCH_PREFIX = "scratch/"
 ANALYSIS_PREFIX = "analysis/"  # the agent's metric script (execution/metrics.py)
+FROZEN_HASH_FILE = "SOURCE_SHA256"  # in workspace/frozen/, the hash of the source beside it
 
 
 class EditRefused(Exception):
@@ -36,6 +38,10 @@ class Workspace:
     @property
     def edited_dir(self) -> Path:
         return self.root / "edited"
+
+    @property
+    def frozen_dir(self) -> Path:
+        return self.root / "frozen"
 
     @property
     def scratch_dir(self) -> Path:

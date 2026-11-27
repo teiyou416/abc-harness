@@ -26,9 +26,23 @@ def approved_plan_with_edits(ctx: ToolContext) -> Plan:
     return plan
 
 
+# read_file paths of the writable folders, which the model often reuses for writes
+READ_PREFIXES = {"task/workspace/edited/": "", "task/workspace/analysis/": ANALYSIS_PREFIX,
+                 "task/workspace/scratch/": SCRATCH_PREFIX}  # fmt: skip
+
+
+def write_path(path: str) -> str:
+    """The write path for `path`, accepting the read_file path of the same file."""
+    for prefix, replacement in READ_PREFIXES.items():
+        if path.startswith(prefix):
+            return replacement + path[len(prefix) :]
+    return path
+
+
 def write_target(ctx: ToolContext, path: str) -> Path:
     """Where a write_file or edit_file path lands, or a ToolError saying why it may not."""
     plan = approved_plan(ctx)
+    path = write_path(path)
     if not path.startswith((ANALYSIS_PREFIX, SCRATCH_PREFIX)):
         if not plan.permitted_paths:
             raise ToolError(f"the approved plan permits no source edits; write {ANALYSIS_PREFIX}metrics.py or "

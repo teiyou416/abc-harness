@@ -69,7 +69,8 @@ history.
   the agent, not yet reviewed). 2026-11-27: claude-sonnet-5-5 agreed on 32 of
   33 scored cases ($0.30), deepseek-v4-pro on 30 of 33 ($0.14); both on all
   8 scored questions. [M5.2]
-- `abc-harness tune` (`make tune`) runs the five tuning tasks unattended,
+- `abc-harness tune` (`make tune`) runs the eleven tasks of test set 1
+  ([testset_1.md](test/testset_1.md)) unattended,
   approving each first plan as the tuning script, judges each answer, and sums
   up score, calls, tool errors, runtime, tokens, and cost for
   [docs/test/tuning.md](test/tuning.md). Baseline 2026-11-24: mean score

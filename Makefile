@@ -24,7 +24,7 @@ test-modal:               ## tests in real Modal Sandboxes (a Modal token in .en
 test-live:                ## tests that call a real model or API
 	uv run pytest -m live
 
-tune:                     ## unattended tuning run over examples/tuning/tasks.toml; NOTE="<change under test>"
+tune:                     ## unattended tuning run over examples/tuning/testset_1.toml (test set 1); NOTE="<change under test>"
 	uv run abc-harness tune --note "$(NOTE)"
 
 eval-judge:               ## judge the gold cases and compare with their labels; MODEL=<name> picks the judge

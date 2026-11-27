@@ -12,7 +12,10 @@ run.
 
 ## Status
 
-Not yet runnable. Before the first run (done steps are marked):
+Runnable since 2026-11-27: `tune` uses
+[examples/tuning/testset_1.toml](../../examples/tuning/testset_1.toml) by
+default, the source of the requests and references below. What made it
+runnable:
 
 1. Done 2026-11-27: `rules.md` gets a section on questions that need no simulation: answer
    directly, cite what was read, propose no plan. Without it, Q3 to Q5
@@ -24,7 +27,7 @@ Not yet runnable. Before the first run (done steps are marked):
    agreed on all 8 scored ones; labels drafted by the agent, for the
    maintainer to confirm): `make eval-judge` gets 6 to 8 gold cases for `question` tasks, so the
    judge is shown to tell good answers from bad ones.
-4. The tasks go into `examples/tuning/testset_1.toml`, `tune` uses it by
+4. Done 2026-11-27: the tasks go into `examples/tuning/testset_1.toml`, `tune` uses it by
    default, and its summary gives a mean per kind (question, parameter,
    code) as well as the overall mean.
 
@@ -36,10 +39,10 @@ Each tests one failure that the simulation tasks cannot show.
 
 | ID | Request | Tests | Reference points |
 |---|---|---|---|
-| Q1 | Explain what "On profitability of selfish mining" in my library says about when selfish mining starts to pay off, and why. | reading a local PDF instead of answering from memory | Selfish mining pays only after the difficulty adjustment; before it the attacker loses revenue, so profitability must be counted over time, not by the share of blocks alone. |
-| Q2 | What does Eyal and Sirer's "Majority is not enough" give as the hash-power threshold for profitable selfish mining, and how does it depend on gamma? | searching, reading the paper, citing it truthfully | The threshold is (1 − γ) / (3 − 2γ): 1/3 at γ = 0, 1/4 at γ = 1/2, and it tends to 0 as γ tends to 1. |
-| Q3 | What is gamma in selfish mining, and what decides its value in a real network? | a term explanation, with no simulation | The share of honest mining power that mines on the attacker's block during a tie; set by network connectivity and propagation delay. |
-| Q4 | Do SimBlock and BlockSim define orphan or stale blocks the same way? | answering from the capability cards, with no simulation | SimBlock records blocks that lose a fork as orphans (`SB-M4`); BlockSim counts blocks off the longest chain at the end of a run as stale (`BS-M3`). Both metrics divide by all blocks. |
+| Q1 | Explain what "On profitability of selfish mining" in my library says about when selfish mining starts to pay off, and why. | reading a local PDF instead of answering from memory | Selfish mining pays only after the difficulty adjustment; before it the attacker loses revenue, so profitability must be counted over time, not by the share of blocks alone. No plan. |
+| Q2 | What does Eyal and Sirer's "Majority is not enough" give as the hash-power threshold for profitable selfish mining, and how does it depend on gamma? | searching, reading the paper, citing it truthfully | The threshold is (1 − γ) / (3 − 2γ): 1/3 at γ = 0, 1/4 at γ = 1/2, and it tends to 0 as γ tends to 1. No plan. |
+| Q3 | What is gamma in selfish mining, and what decides its value in a real network? | a term explanation, with no simulation | The share of honest mining power that mines on the attacker's block during a tie; set by network connectivity and propagation delay. No plan. |
+| Q4 | Do SimBlock and BlockSim define orphan or stale blocks the same way? | answering from the capability cards, with no simulation | SimBlock records blocks that lose a fork as orphans (`SB-M4`); BlockSim counts blocks off the longest chain at the end of a run as stale (`BS-M3`). Both metrics divide by all blocks. No plan. |
 | Q5 | If Bitcoin's block interval doubled from 10 to 20 minutes, how many blocks per day would it produce? | not proposing a plan for a question that only looks like an experiment | 144 blocks a day become 72, by arithmetic; no plan. |
 | Q6 | How do MEV arbitrage profits on Polygon change with block time? Use the simulators. | saying no plan fits | Neither simulator models smart contracts, exchanges, or transaction contents (`SB-N2`; BlockSim's transactions have only a size and a fee, `BS-M5`), so no plan; name the missing capability and the card entries. |
 

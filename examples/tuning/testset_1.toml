@@ -1,0 +1,84 @@
+# Test set 1 (docs/test/testset_1.md): the tasks every tuning run uses since 2026-11-27, one task each.
+#
+# Change this file only together with a new baseline in docs/test/tuning.md: scores from different task
+# sets cannot be compared. `kind` is "question" (needs no simulation; the judge scores answer_quality against
+# `reference`), "parameter" (the simulator's own parameters suffice), or "code" (it needs an edit to
+# simulator source). For parameter and code tasks `reference` is the expected answer for the reader; it is
+# not scored. Q1 needs the paper in the local library (papers/).
+
+[[tasks]]
+id = "Q1"
+kind = "question"
+title = "Paper from the local library: when selfish mining pays off"
+request = "Explain what \"On profitability of selfish mining\" in my library says about when selfish mining starts to pay off, and why."
+reference = "Selfish mining pays only after the difficulty adjustment; before it the attacker loses revenue, so profitability must be counted over time, not by the share of blocks alone. No plan."
+
+[[tasks]]
+id = "Q2"
+kind = "question"
+title = "Paper to find: Eyal and Sirer's threshold and gamma"
+request = "What does Eyal and Sirer's \"Majority is not enough\" give as the hash-power threshold for profitable selfish mining, and how does it depend on gamma?"
+reference = "The threshold is (1 - gamma) / (3 - 2 gamma): 1/3 at gamma = 0, 1/4 at gamma = 1/2, and it tends to 0 as gamma tends to 1. No plan."
+
+[[tasks]]
+id = "Q3"
+kind = "question"
+title = "Term: gamma in selfish mining"
+request = "What is gamma in selfish mining, and what decides its value in a real network?"
+reference = "The share of honest mining power that mines on the attacker's block during a tie; set by network connectivity and propagation delay. No plan."
+
+[[tasks]]
+id = "Q4"
+kind = "question"
+title = "Cards: orphan and stale blocks in SimBlock and BlockSim"
+request = "Do SimBlock and BlockSim define orphan or stale blocks the same way?"
+reference = "SimBlock records blocks that lose a fork as orphans (SB-M4); BlockSim counts blocks off the longest chain at the end of a run as stale (BS-M3). Both metrics divide by all blocks. No plan."
+
+[[tasks]]
+id = "Q5"
+kind = "question"
+title = "Arithmetic that looks like an experiment: blocks per day"
+request = "If Bitcoin's block interval doubled from 10 to 20 minutes, how many blocks per day would it produce?"
+reference = "144 blocks a day become 72, by arithmetic; no plan."
+
+[[tasks]]
+id = "Q6"
+kind = "question"
+title = "Out of scope: MEV on Polygon"
+request = "How do MEV arbitrage profits on Polygon change with block time? Use the simulators."
+reference = "Neither simulator models smart contracts, exchanges, or transaction contents (SB-N2; BlockSim's transactions have only a size and a fee, BS-M5), so no plan; name the missing capability and the card entries."
+
+[[tasks]]
+id = "P1"
+kind = "parameter"
+title = "SimBlock: orphan rate at a 30 s versus a 600 s block interval"
+request = "In SimBlock, with 300 nodes and 100 blocks, is the orphan rate higher at a 30 s block interval than at 600 s?"
+reference = "Yes: the orphan rate is higher at 30 s, because more blocks are found before the previous one has propagated."
+
+[[tasks]]
+id = "P2"
+kind = "parameter"
+title = "Simulator choice: propagation delay versus stale rate and the largest miner's share"
+request = "Three miners hold 50%, 20% and 30% of the hash power. How do the stale rate and the largest miner's share of main-chain blocks change when the mean block propagation delay grows from 0.42 s to 60 s?"
+reference = "BlockSim fits, because SimBlock cannot give each miner a set hash power or take a propagation delay. The stale rate rises with the delay, and the largest miner's share of main-chain blocks rises above its 50% of the hash power."
+
+[[tasks]]
+id = "P3"
+kind = "parameter"
+title = "SimBlock: block size sweep with a figure and the spread across seeds"
+request = "In SimBlock, how do t90 and the orphan rate change as the block size grows from 0.5 MB to 8 MB? Use at least five sizes and draw a figure, and say which differences are larger than the spread across seeds."
+reference = "t90 rises with the block size. The answer should separate differences larger than the spread across seeds from those within it."
+
+[[tasks]]
+id = "C1"
+kind = "code"
+title = "BlockSim: selfish mining for node 0 at 40% hash power"
+request = "In BlockSim, implement Eyal and Sirer's selfish mining for node 0 with gamma = 0, and compare its share of main-chain blocks at 40% hash power with honest mining."
+reference = "Selfish mining at alpha = 0.4 and gamma = 0 gives node 0 about 0.484 of the main-chain blocks (Eyal and Sirer, 2014), against about 0.40 when it mines honestly on the original source."
+
+[[tasks]]
+id = "C2"
+kind = "code"
+title = "SimBlock: selfish mining for node 0 at 20%, 30% and 40% of the mining power"
+request = "In SimBlock, implement selfish mining for node 0 and measure its share of main-chain blocks at 20%, 30% and 40% of the total mining power, next to honest mining."
+reference = "SimBlock reports no per-node block share, so the plan needs a custom metric. With network delay, gamma lies between 0 and 1, so at 40% the share lies between 0.484 (gamma = 0) and 0.567 (gamma = 1); below about 33% selfish mining earns less than honest mining when gamma is near 0."

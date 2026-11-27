@@ -161,7 +161,7 @@ def build_parser() -> argparse.ArgumentParser:
                             "approval record and report say auto mode approved it")  # fmt: skip
     tune = sub.add_parser("tune", help="run the tuning tasks unattended, judge each answer, and sum up the metrics; "
                                        "the script approves every first plan itself")  # fmt: skip
-    tune.add_argument("--tasks", type=Path, default=Path("examples/tuning/tasks.toml"))
+    tune.add_argument("--tasks", type=Path, default=Path("examples/tuning/testset_1.toml"))
     tune.add_argument("--only", nargs="+", metavar="ID", help="run only these task IDs (a partial run)")
     tune.add_argument("--judge-model", default="deepseek-v4-pro",
                       help="the judge; keep it the same across runs (default: deepseek-v4-pro)")  # fmt: skip

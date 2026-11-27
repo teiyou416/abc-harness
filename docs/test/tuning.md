@@ -7,7 +7,7 @@ benchmark: the agent model, its effort, the judge, and the tasks stay fixed.
 ## How a run works
 
 `make tune NOTE="<change under test>"` (or `uv run abc-harness tune --note ...`)
-runs each task in [examples/tuning/tasks.toml](../../examples/tuning/tasks.toml)
+runs each task in [examples/tuning/testset_1.toml](../../examples/tuning/testset_1.toml)
 once, unattended:
 
 - No skills are loaded, so a researcher's skills never change the numbers.
@@ -47,8 +47,8 @@ its first run starts a new baseline.
 | Setting | Value |
 |---|---|
 | Agent | `claude-sonnet-5-5`, effort `high`; `deepseek-flash`, effort `high`, from `tune-20261127-004948` (a new baseline) |
-| Judge | `deepseek-v4-pro`, effort `low` (checked on the judge's gold cases: 23 of 24, [M5.2](../development-plan.md#m52-judge-added-and-done-2026-11-22)); not the agent's own model family |
-| Tasks | P1 to P3 (parameters only), C1 and C2 (code edits) |
+| Judge | `deepseek-v4-pro`, effort `low` (checked on the judge's gold cases: 23 of 24, [M5.2](../development-plan.md#m52-judge-added-and-done-2026-11-22); on 2026-11-27, 30 of 33, all 8 scored questions included); not the agent's own model family |
+| Tasks | test set 1: Q1 to Q6 (questions), P1 to P3 (parameters only), C1 and C2 (code edits); test set 0, without the questions, up to `tune-20261127-004948` |
 | Repetitions | one per task |
 
 Changing a fixed setting starts a new baseline: write a run under a new

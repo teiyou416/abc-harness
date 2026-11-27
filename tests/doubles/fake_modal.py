@@ -1,8 +1,8 @@
 """FakeModal replaces Modal in tests: `ModalApi` without the network or an account.
 
 Each sandbox is a temporary folder standing in for the sandbox's filesystem. It understands the commands the
-runner sends: `mkdir -p`, `tar -x -C <dir>` with the archive on stdin, `tar -c -C <dir> <names>`, and
-`sh -c <command>`. The last one does not run the command: `on_command(command, workdir, image)` decides what
+runner sends: `mkdir -p`, `rm -rf --`, `tar -x -C <dir>` with the archive on stdin, `tar -c -C <dir> <names>`
+(with `--no-recursion --` or without), `find <dir> -mindepth 1 -printf <format>`, and `sh -c <command>`. The last one does not run the command: `on_command(command, workdir, image)` decides what
 happens and returns an exit code, or an exit code and the output. By default it writes the fixture output a FakeRunner run would, so a whole
 task can run through ModalRunner. Every sandbox records how it was created and whether it was terminated.
 """
@@ -32,32 +32,51 @@ class FakeSandbox:
     memory_mb: int
     timeout_seconds: int
     tags: dict[str, str]
+    idle_timeout_seconds: int | None
     on_command: Callable[[str, Path, str], int]
     root: Path = field(default_factory=lambda: Path(tempfile.mkdtemp(prefix="fake-modal-")))
     commands: list[list[str]] = field(default_factory=list)
+    uploads: list[tuple[list[str], bytes]] = field(default_factory=list)  # (command, archive) of each upload
     terminated: bool = False
+    gone: bool = False  # Modal ended it: every exec raises
 
     def _path(self, path: str) -> Path:
         return self.root / path.lstrip("/")
 
     def exec(self, args: list[str], stdin: bytes | None = None, workdir: str | None = None) -> tuple[int, bytes]:
         assert not self.terminated, "exec on a terminated sandbox"
+        if self.gone:
+            raise ConnectionError("SandboxTerminatedError")
         self.commands.append(args)
         if args[:2] == ["mkdir", "-p"]:
-            self._path(args[2]).mkdir(parents=True, exist_ok=True)
+            for path in args[2:]:
+                self._path(path).mkdir(parents=True, exist_ok=True)
             return 0, b""
+        if args[:3] == ["rm", "-rf", "--"]:
+            for path in map(self._path, args[3:]):
+                shutil.rmtree(path) if path.is_dir() and not path.is_symlink() else path.unlink(missing_ok=True)
+            return 0, b""
+        if args[0] == "find" and args[2:5] == ["-mindepth", "1", "-printf"]:
+            base, out = self._path(args[1]), b""
+            for path in sorted(base.rglob("*")):
+                st, kind = path.lstat(), "l" if path.is_symlink() else "d" if path.is_dir() else "f"
+                out += f"{kind} {st.st_mtime:.6f} {st.st_size} {path.relative_to(base).as_posix()}\0".encode()
+            return 0, out
         if args[:3] == ["tar", "-x", "-C"]:
+            self.uploads.append((args, stdin or b""))
             with tarfile.open(fileobj=io.BytesIO(stdin or b"")) as tar:
                 tar.extractall(self._path(args[3]), filter="data")
             return 0, b""
         if args[:3] == ["tar", "-c", "-C"]:
-            base = self._path(args[3])
-            if not all((base / name).exists() for name in args[4:]):
+            base, names, recursive = self._path(args[3]), args[4:], True
+            if names[:2] == ["--no-recursion", "--"]:
+                names, recursive = names[2:], False
+            if not all((base / name).exists() for name in names):
                 return 2, b""
             buffer = io.BytesIO()
             with tarfile.open(fileobj=buffer, mode="w") as tar:
-                for name in args[4:]:
-                    tar.add(base / name, arcname=name)
+                for name in names:
+                    tar.add(base / name, arcname=name, recursive=recursive)
             return 0, buffer.getvalue()
         if args[:2] == ["sh", "-c"]:
             result = self.on_command(args[2], self._path(workdir or "/"), self.image)
@@ -93,11 +112,11 @@ class FakeModal:
         return f"im-{context.name}"
 
     def create_sandbox(self, image_id: str, cpu: float, memory_mb: int, timeout_seconds: int,
-                       tags: Mapping[str, str]) -> FakeSandbox:
+                       tags: Mapping[str, str], idle_timeout_seconds: int | None = None) -> FakeSandbox:
         if self.fail_create:
             raise ConnectionError("Modal is unreachable")
         sandbox = FakeSandbox(image_id, image_id.removeprefix("im-"), cpu, memory_mb, timeout_seconds, dict(tags),
-                              self.on_command)  # fmt: skip
+                              idle_timeout_seconds, self.on_command)  # fmt: skip
         simulator = SIMULATORS.get(sandbox.image)
         if simulator is not None:  # the image's own files, from the same fixtures FakeRunner uses
             shutil.copytree(_fixtures(sandbox.image) / "source", sandbox._path(simulator.source_path_in_image))

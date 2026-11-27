@@ -64,11 +64,11 @@ history.
 - `abc-harness judge` and `/judge` ask another model whether a finished task's
   answer follows from its results, on request, and keep the judgment in
   `judge.jsonl` as model-assessed advice. [M5.2]
-- `make eval-judge` scores 26 gold cases (7 real tasks, 6 edited answers, 13
-  constructed) and compares with labels a second agent reviewed and the
-  maintainer confirmed. 2026-11-23: claude-sonnet-5-5 agreed on 23 of 24
-  scored cases ($0.24), deepseek-v4-pro on 23 of 24 ($0.13), though
-  deepseek-v4-pro put four bad cases at exactly the boundary score 5. [M5.2]
+- `make eval-judge` scores 36 gold cases: 27 on `conclusion_supported` and,
+  since 2026-11-27, 9 tuning questions on `answer_quality` (labels drafted by
+  the agent, not yet reviewed). 2026-11-27: claude-sonnet-5-5 agreed on 32 of
+  33 scored cases ($0.30), deepseek-v4-pro on 30 of 33 ($0.14); both on all
+  8 scored questions. [M5.2]
 - `abc-harness tune` (`make tune`) runs the five tuning tasks unattended,
   approving each first plan as the tuning script, judges each answer, and sums
   up score, calls, tool errors, runtime, tokens, and cost for

@@ -162,7 +162,9 @@ def build_parser() -> argparse.ArgumentParser:
     tune = sub.add_parser("tune", help="run the tuning tasks unattended, judge each answer, and sum up the metrics; "
                                        "the script approves every first plan itself")  # fmt: skip
     tune.add_argument("--tasks", type=Path, default=Path("examples/tuning/testset_1.toml"))
-    tune.add_argument("--only", nargs="+", metavar="ID", help="run only these task IDs (a partial run)")
+    tune.add_argument("--only", nargs="+", metavar="ID|KIND",
+                      help="run only these tasks (a partial run): task IDs such as Q1 or C2, or whole kinds: "
+                      "qa (the questions), parameter, code")  # fmt: skip
     tune.add_argument("--judge-model", default="deepseek-v4-pro",
                       help="the judge; keep it the same across runs (default: deepseek-v4-pro)")  # fmt: skip
     tune.add_argument("--note", default="", help="the change under test, for the record")
@@ -281,16 +283,17 @@ def _tune(
         load_tasks,
         new_run_id,
         run_tuning,
+        select_tasks,
         tuning_approver,
     )
 
     tasks = load_tasks(args.tasks)
     if args.only:
-        unknown = set(args.only) - {t["id"] for t in tasks}
-        if unknown:
-            print(f"error: no tuning task {', '.join(sorted(unknown))} in {args.tasks}", file=sys.stderr)
+        try:
+            tasks = select_tasks(tasks, args.only)
+        except ValueError as e:
+            print(f"error: {e} in {args.tasks}", file=sys.stderr)
             return 2
-        tasks = [t for t in tasks if t["id"] in args.only]
     judge_name = args.judge_model or default_model(model.name, lambda name: key(name) is not None)
     if judge_name is None:
         print("error: no judge model: add a key for a model other than the agent's to .env", file=sys.stderr)

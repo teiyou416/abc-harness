@@ -24,6 +24,7 @@ from abc_harness.planning.approval import AutoApprove
 DECIDED_BY = "tuning script"
 QUESTION = "question"  # a task kind that needs no simulation, scored on answer_quality against its reference
 KINDS = (QUESTION, "parameter", "code")
+KIND_NAMES = {"qa": QUESTION, **{kind: kind for kind in KINDS}}  # what --only takes for a whole kind
 NO_RESEARCHER_REPLY = (
     "No researcher is available during this run. Decide yourself, choose the most reasonable reading of the "
     "request, and state that assumption in the plan."
@@ -43,6 +44,17 @@ def load_tasks(path: Path) -> list[dict[str, str]]:
         if missing:
             raise ValueError(f"{path}: a task lacks {', '.join(missing)}")
     return tasks
+
+
+def select_tasks(tasks: list[dict[str, str]], names: list[str]) -> list[dict[str, str]]:
+    """The tasks `--only` names, in file order: a task ID, or a kind (`qa` or `question`, `parameter`, `code`)
+    for every task of that kind. Raises ValueError for a name that matches nothing."""
+    ids = {t["id"] for t in tasks}
+    unknown = sorted(n for n in names if n not in ids and n.lower() not in KIND_NAMES)
+    if unknown:
+        raise ValueError(f"no tuning task or kind {', '.join(unknown)} (kinds: {', '.join(KIND_NAMES)})")
+    kinds = {KIND_NAMES[n.lower()] for n in names if n not in ids}
+    return [t for t in tasks if t["id"] in names or t.get("kind") in kinds]
 
 
 def task_metrics(

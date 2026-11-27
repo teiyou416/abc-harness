@@ -59,9 +59,10 @@ as defined there, and add a term there before using a new one.
    At any limit, stop active work, remove the task's containers or sandboxes,
    and preserve partial results.
 5. **Keep credentials private.** Every API key lives in `.env` (gitignored;
-   `.env.example` lists the names). Pass each key only to the client that needs
-   it, never through `os.environ`. Keep keys out of containers, traces,
-   artifacts, and version control.
+   `.env.example` lists the names); a key missing from `.env` may be read from
+   the host environment. Pass each key only to the client that needs it, never
+   through `os.environ`. Keep keys out of containers, traces, artifacts, and
+   version control.
 6. **Report what actually ran.** Keep the approved plan, simulator revision,
    configuration, code changes, raw output, and `trace.jsonl` for each task.
    Every reported measurement links to its source. Label missing runs, test

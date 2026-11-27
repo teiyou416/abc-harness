@@ -1,4 +1,5 @@
-# Tuning tasks (docs/test/tuning.md): the fixed requests a tuning run gives the agent, one task each.
+# Test set 0 (docs/test/tuning.md): the tasks of every tuning run up to tune-20261127-004948. Kept for
+# reference only; later runs use test set 1 (docs/test/testset_1.md).
 #
 # Change this file only together with a new baseline in docs/test/tuning.md: scores from different task
 # sets cannot be compared. `kind` is "parameter" (the simulator's own parameters suffice) or "code" (it

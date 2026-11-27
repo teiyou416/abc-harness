@@ -32,6 +32,14 @@ Each run writes `runs/tuning/<run_id>/` (`meta.json`, `results.jsonl`, and
 `summary.md`). Copy `summary.md` under [Runs](#runs), newest last, and commit
 it with the change it measures.
 
+## Test sets
+
+Runs up to `tune-20261127-004948` used test set 0
+([examples/tuning/tasks.toml](../../examples/tuning/tasks.toml): P1 to P3,
+C1, C2), kept for reference only. Later runs use
+[test set 1](testset_1.md), which adds six questions that need no simulation;
+its first run starts a new baseline.
+
 ## Fixed settings
 
 | Setting | Value |

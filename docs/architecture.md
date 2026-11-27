@@ -101,10 +101,10 @@ checks that every module appears in this table.
 | Agent | `agent/session.py` | A chat session: runs each request as a new task, writes the earlier tasks into the next task's first message from their records, logs the session in `runs/sessions/<id>/session.jsonl`, and moves each chat reply (a task that proposed no plan) to `runs/sessions/<id>/replies/` when it ends. |
 | Agent | `agent/model.py` | The model client for Anthropic's Messages API and the Anthropic-compatible ones of DeepSeek, Moonshot (Kimi), and Alibaba (Qwen); the list of supported models with their provider, list price, and whether they see images; the only code that receives a model API key. Caps connection attempts at 5 seconds and retries transient failures up to three times within the remaining task time. The terminal shows each retry and its delay. |
 | Agent | `agent/openai_model.py` | The client for OpenAI's Responses API behind the same interface: translates the Messages API blocks the loop uses into Responses input items and back. Stateless (`store: false`); each reasoning item, with its encrypted content, rides in a thinking block and is sent back on the next request. |
-| Agent | `agent/judge.py` | The on-demand judge: builds its input from a finished task's artifacts, calls one model, parses the verdict, and appends it to `judge.jsonl`. |
+| Agent | `agent/judge.py` | The on-demand judge: builds its input from a finished task's artifacts, calls one model, parses the verdict, and appends it to `judge.jsonl`. In tuning runs it also scores `question` tasks on `answer_quality`, against their reference points and what the agent read. |
 | Agent | `agent/context.py` | Token estimates, `history.md`, and the message that starts a new window. |
 | Agent | `agent/secrets.py` | Reads API keys from `.env` and redacts them from traces. |
-| Agent | `agent/prompts/` | `SOUL.md` (identity), `rules.md` (workflow), `compact.md` (summary instructions), `judge.md` (the judge's rubric). |
+| Agent | `agent/prompts/` | `SOUL.md` (identity), `rules.md` (workflow), `compact.md` (summary instructions), `judge.md` (the judge's rubric), `judge_answer.md` (its rubric for tuning questions). |
 | Tools | `tools/__init__.py` | The explicit list of tools the agent can call. |
 | Tools | `tools/base.py` | `ToolContext` (shared task state), `ToolOutput` (a result with images), `ToolError` (refusal), `EndTask` (ends the task). |
 | Tools | `tools/describe_simulator.py` | Returns a simulator's capability card. |

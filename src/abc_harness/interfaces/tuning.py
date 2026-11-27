@@ -22,6 +22,8 @@ from abc_harness.interfaces.console import Write, estimated_cost
 from abc_harness.planning.approval import AutoApprove
 
 DECIDED_BY = "tuning script"
+QUESTION = "question"  # a task kind that needs no simulation, scored on answer_quality against its reference
+KINDS = (QUESTION, "parameter", "code")
 NO_RESEARCHER_REPLY = (
     "No researcher is available during this run. Decide yourself, choose the most reasonable reading of the "
     "request, and state that assumption in the plan."
@@ -36,7 +38,8 @@ def tuning_approver() -> AutoApprove:
 def load_tasks(path: Path) -> list[dict[str, str]]:
     tasks = tomllib.loads(path.read_text(encoding="utf-8")).get("tasks") or []
     for task in tasks:
-        missing = [k for k in ("id", "request") if not task.get(k)]
+        missing = [k for k in ("id", "request") + (("reference",) if task.get("kind") == QUESTION else ())
+                   if not task.get(k)]  # fmt: skip
         if missing:
             raise ValueError(f"{path}: a task lacks {', '.join(missing)}")
     return tasks
@@ -73,21 +76,21 @@ def task_metrics(
 def run_tuning(
     tasks: list[dict[str, str]],
     run_task: Callable[[str], Path],
-    judge_task: Callable[[Path], tuple[dict[str, Any] | None, str]],
+    judge_task: Callable[[dict[str, str], Path], tuple[dict[str, Any] | None, str]],
     out_dir: Path,
     meta: dict[str, Any],
     write: Write = print,
 ) -> list[dict[str, Any]]:
     """Run and judge every task in order, appending one row per task to `results.jsonl` as it finishes, so an
-    interrupted run keeps the finished rows. `run_task` returns the task directory; `judge_task` returns the
-    judgment, or None and why the task could not be judged. Writes `summary.md` at the end."""
+    interrupted run keeps the finished rows. `run_task` returns the task directory; `judge_task` gets the task
+    and its directory and returns the judgment, or None and why the task could not be judged. Writes `summary.md` at the end."""
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     rows = []
     for task in tasks:
         write(f"\n=== Tuning task {task['id']}: {task.get('title', task['request'])}")
         task_dir = run_task(task["request"])
-        judgment, refusal = judge_task(task_dir)
+        judgment, refusal = judge_task(task, task_dir)
         row = task_metrics(task, task_dir, judgment, refusal, meta.get("model", ""))
         rows.append(row)
         with (out_dir / "results.jsonl").open("a", encoding="utf-8") as f:
@@ -125,6 +128,13 @@ def summary_markdown(rows: list[dict[str, Any]], meta: dict[str, Any]) -> str:
                      f"{_minutes(mean(r['active_seconds'] for r in rows))} | "
                      f"{mean(r['input_tokens'] for r in rows):,.0f} | {mean(r['output_tokens'] for r in rows):,.0f} | "
                      f"{jpy(mean(r['cost_jpy'] for r in rows))} | |")  # fmt: skip
+    kinds = sorted({r["kind"] for r in rows}, key=lambda k: KINDS.index(k) if k in KINDS else len(KINDS))
+    if len(kinds) > 1:
+        lines.append("\nMean score by kind: " + " · ".join(
+            f"{k or 'unknown'} {statistics.fmean(r['score'] for r in rows if r['kind'] == k):.1f}"
+            f" ({sum(r['kind'] == k for r in rows)})" for k in kinds))
+    if any(r["kind"] == QUESTION for r in rows):
+        lines.append("\nQuestion tasks are scored on answer_quality, the others on conclusion_supported.")
     unpriced = sorted({m for r in rows for m in r["cost_unpriced"]})
     if unpriced:
         lines.append(f"\nCost excludes calls to {', '.join(unpriced)} (no list price).")

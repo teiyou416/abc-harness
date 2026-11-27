@@ -14,6 +14,7 @@ from abc_harness.agent.judge import (
     judge,
     parse_verdict,
     prepare,
+    prepare_answer,
     rubric_hash,
 )
 from abc_harness.agent.model import ModelDeadlineExceeded
@@ -160,3 +161,25 @@ def test_an_answer_with_its_own_headings_is_judged_and_checked_whole(tmp_path):
     assert (task_dir / "answer.md").read_text().strip() == answer
     message = prepare(task_dir).message
     assert "## Limitations\n\nOnly 2 runs; the true rate may be 0.47." in message.split("The agent's final answer")[1]
+
+
+def test_a_question_is_judged_on_answer_quality_against_its_reference_and_what_was_read(tmp_path):
+    session = ChatSession(tmp_path / "runs")
+    agent = ScriptedModel([tool_turn("describe_simulator", {"simulator": "simblock"}),
+                           text_turn("SimBlock counts blocks that lose a fork as orphans (SB-M4).")])  # fmt: skip
+    turn = session.run_turn("How does SimBlock define orphans?", agent, FakeRunner(), lambda q: "",
+                            lambda p: ("approve", ""))  # fmt: skip
+    with pytest.raises(JudgeRefused, match="no plan"):
+        prepare(turn.artifact_dir)
+    prepared = prepare_answer(turn.artifact_dir, "Blocks that lose a fork are orphans (SB-M4).")
+    verdict = json.dumps({"answer_quality": 9, "reason": "Correct and sourced.", "faulted": []})
+    model = judge_model(verdict)
+    record = judge(prepared, model)
+    text = model.calls[0][0]["content"]
+    assert "## Reference points" in text and "Blocks that lose a fork are orphans" in text
+    assert "### describe_simulator" in text and "SB-M4" in text.split("## Sources the agent read")[1]
+    assert "## Plans the agent proposed\n\n0" in text
+    assert model.requests[0]["system"].startswith("You are a strict, fair reviewer of one answer")
+    assert record["dimension"] == "answer_quality" and record["score"] == 9
+    assert record["rubric_sha256"] == rubric_hash("answer_quality") != rubric_hash()
+    assert parse_verdict(verdict) is None  # a conclusion_supported verdict needs its own key

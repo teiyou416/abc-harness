@@ -435,6 +435,7 @@ compare with the test set 0 runs above.
 |---|---|---|---|---|---|---|---|---|---|---|
 | `tune-20261127-155100` | `198625c` | questions only, first run | Q1-Q6 | 8.3 | 8.3 | - | - | 5 | 0.4 min | 1.2 |
 | `tune-20261127-160831` | `e47cecf` | judge sees the whole of what the agent read | Q1-Q6 | 9.2 | 9.2 | - | - | 5 | 0.4 min | 1.3 |
+| `tune-20261127-201727` | `62450ec` | stop reading once a card or paper answers | Q1-Q6 | 10.0 | 10.0 | - | - | 4 | 0.3 min | 0.5 |
 
 ### tune-20261127-155100
 
@@ -510,3 +511,31 @@ cards it read 11 source files, both simulators' papers, and both metric
 examples. The rules say to read before answering but not to stop once a card
 or paper settles the question.
 
+### tune-20261127-201727
+
+- Commit: `62450ec`; agent: deepseek-flash, effort high; judge: deepseek-v4-pro
+- Change under test: stop reading once a car or paper answers
+
+| Task | Kind | Status | Score | Calls | Tool errors | Active | Input tokens | Output tokens | Cost (JPY) | Task directory |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Q1 | question | not_executed | 10 | 4 | 0 | 0.1 min | 57,818 | 1,102 | JPY 0.5 | `20261127-201727-d82248` |
+| Q2 | question | not_executed | 10 | 4 | 0 | 0.3 min | 53,631 | 2,496 | JPY 0.4 | `20261127-201747-60af34` |
+| Q3 | question | not_executed | 10 | 6 | 0 | 0.4 min | 110,882 | 2,855 | JPY 0.7 | `20261127-201824-c8ef3a` |
+| Q4 | question | not_executed | 10 | 6 | 0 | 0.7 min | 97,482 | 4,017 | JPY 0.7 | `20261127-201929-f50647` |
+| Q5 | question | not_executed | 10 | 1 | 0 | 0.1 min | 10,055 | 381 | JPY 0.1 | `20261127-202112-6ed48d` |
+| Q6 | question | not_executed | 10 | 4 | 0 | 0.3 min | 66,355 | 2,805 | JPY 0.6 | `20261127-202126-616aba` |
+| **Mean** | | | **10.0** | 4 | 0.0 | 0.3 min | 66,037 | 2,276 | JPY 0.5 | |
+
+Question tasks are scored on answer_quality, the others on conclusion_supported.
+
+One new rule for questions that need no simulation: by default, stop reading
+once a card entry or a paper section answers, and open source files or more
+papers only for a point those leave open. Against `tune-20261127-160831`,
+input tokens per question fell from 105,696 to 66,037 and cost from JPY 1.3
+to JPY 0.5; active time from 0.4 to 0.3 min. Q4 fell from 13 model calls and
+25 tool calls (11 source files, two papers, two metric examples) to 6 and 11
+(the two cards, then targeted searches and short reads of the source; no
+paper, no metric example), and from JPY 3.3 to JPY 0.7. Every question scored
+10, so reading less did not cost sourcing here. This is one run of six
+questions: Q1 rising from 7 to 10 is within the run-to-run spread, so read
+the score as unchanged, not improved.

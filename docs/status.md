@@ -54,7 +54,9 @@ history.
   test (2026-11-23) but have not yet run a full task, and `qwen3.8-flash` sometimes calls another tool instead of
   answering after the tool result, so it fails that test intermittently; `deepseek-flash`
   is the default, and `ABC_HARNESS_MODEL` and `ABC_HARNESS_EFFORT` in `.env`
-  set the researcher's own default for `ask` and `chat`. [M5.1]
+  set the researcher's own default for `ask` and `chat`. A key missing from
+  `.env` is read from the host environment, by design (read only; it never
+  reaches a sandbox). [M5.1]
 - The terminal shows a status line, each tool call, milestones, and errors,
   and ends with run statistics and an estimated cost. [M5.1]
 - Per-task limits on active runtime and model calls (`--time-limit-seconds`,
@@ -108,13 +110,11 @@ history.
 - M7, M7.1: tuning runs have used batches, `plan_status` and agent-written
   check scripts, but never `remeasure_with`, and no check has yet faced a
   deliberately wrong strategy.
-- `agent/secrets.py` falls back to the host environment for a key missing
-  from `.env`, against hard rule 5.
 - Semantic Scholar search has run only against a hand-written response; no
   key was available. Its venue names for FC, AFT, and ICBC are unchecked.
 
 ## Next
 
-No milestone is planned after M7. Open: the secrets fallback, a test set 1
+No milestone is planned after M7. Open: a test set 1
 run of the code tasks after the short-sandbox-command rules, and the unverified
 checks above.

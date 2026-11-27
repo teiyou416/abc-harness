@@ -20,7 +20,9 @@ Not yet runnable. Before the first run (done steps are marked):
 2. Done 2026-11-27 (`agent/prompts/judge_answer.md`): the judge gets a second score, `answer_quality`, for `question` tasks, and
    sees the task's reference points (today `reference` is not scored, and a
    task that executed no plan scores 0).
-3. `make eval-judge` gets 6 to 8 gold cases for `question` tasks, so the
+3. Done 2026-11-27 (cases A1 to A9; claude-sonnet-5-5 and deepseek-v4-pro
+   agreed on all 8 scored ones; labels drafted by the agent, for the
+   maintainer to confirm): `make eval-judge` gets 6 to 8 gold cases for `question` tasks, so the
    judge is shown to tell good answers from bad ones.
 4. The tasks go into `examples/tuning/testset_1.toml`, `tune` uses it by
    default, and its summary gives a mean per kind (question, parameter,

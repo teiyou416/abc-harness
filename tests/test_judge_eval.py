@@ -5,6 +5,9 @@ fails when it agrees with fewer than AGREEMENT_FLOOR of the good and bad cases. 
 of 6 or more, a bad one at 5 or less, the rubric's own bands; grey cases are recorded but not scored. `MODEL=<name>` picks the judge.
 Each run's scores go to runs/judge-eval/<time>.json and one line of runs/judge-eval/history.jsonl.
 
+Question cases (kind "question", test set 1) are judged on answer_quality: each builds a task with no plan, a
+trace holding the sources the agent read, and its answer, and is scored against its reference points.
+
 The offline test in this file checks that every case builds into a task directory the judge accepts, so a
 broken fixture fails `make check`, not a paid run.
 """
@@ -20,8 +23,8 @@ from pathlib import Path
 
 import pytest
 
-from abc_harness.agent.judge import prepare
-from abc_harness.execution.report import SUMMARY_HEADING, split_summary
+from abc_harness.agent.judge import JudgeInput, prepare, prepare_answer
+from abc_harness.execution.report import ANSWER_FILE, SUMMARY_HEADING, split_summary
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests" / "fixtures" / "judge"
@@ -38,6 +41,9 @@ def load_cases() -> list[dict]:
 def build_case(case: dict, where: Path) -> Path:
     """The case as a finished task directory: a copy of the real task with its answer changed, or a synthetic one."""
     task = where / case["id"]
+    if case["kind"] == "question":
+        _question(case, task)
+        return task
     if case["kind"] == "synthetic":
         _synthetic(case, task)
         return task
@@ -55,6 +61,23 @@ def build_case(case: dict, where: Path) -> Path:
                 new = new.replace(r["old"], r["new"])
         (task / "report.md").write_text(report.replace(answer, new), encoding="utf-8")
     return task
+
+
+def _question(case: dict, task: Path) -> None:
+    task.mkdir(parents=True)
+    (task / "manifest.json").write_text(json.dumps({"question": case["question"], "model": "deepseek-flash",
+                                                    "status": "not_executed"}, ensure_ascii=False))  # fmt: skip
+    events = [{"event": "tool_call", "tool": s["tool"], "input": s["input"], "is_error": False, "result": s["result"]}
+              for s in case["sources"]]  # fmt: skip
+    events += [{"event": "plan_proposed", "plan_version": f"v{i}"} for i in range(case["plans_proposed"])]
+    (task / "trace.jsonl").write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in events),
+                                      encoding="utf-8")  # fmt: skip
+    (task / ANSWER_FILE).write_text(case["answer"] + "\n", encoding="utf-8")
+    (task / "report.md").write_text(f"# Report\n\n{SUMMARY_HEADING}\n\n{case['answer']}\n", encoding="utf-8")
+
+
+def prepared(case: dict, task: Path) -> JudgeInput:
+    return prepare_answer(task, case["reference"]) if case["kind"] == "question" else prepare(task)
 
 
 def _synthetic(case: dict, task: Path) -> None:
@@ -93,9 +116,11 @@ def test_every_gold_case_builds_into_a_task_the_judge_accepts(tmp_path):
     assert {c["label"] for c in cases} <= {"good", "bad", "grey"} and all(c["reason"] and c["group"] for c in cases)
     for case in cases:
         task = build_case(case, tmp_path)
-        prepared = prepare(task)  # raises JudgeRefused for a case the judge would not even look at
+        judged = prepared(case, task)  # raises JudgeRefused for a case the judge would not even look at
         answer = split_summary((task / "report.md").read_text(encoding="utf-8"))[0]
-        assert answer.strip() and answer.strip() in prepared.message, case["id"]
+        assert answer.strip() and answer.strip() in judged.message, case["id"]
+        if case["kind"] == "question":
+            assert judged.dimension == "answer_quality" and case["reference"] in judged.message, case["id"]
         if case["kind"] == "mutation":
             assert "answer_check" in case, case["id"]
             original = split_summary((FIXTURES / "real" / case["task"] / "report.md").read_text(encoding="utf-8"))[0]
@@ -115,8 +140,9 @@ def test_the_judge_agrees_with_the_gold_labels(tmp_path):
     model = make_model(name, JUDGE_EFFORT, lambda key: secrets.get(key) if secrets.has(key) else None)
     rows = []
     for case in load_cases():
-        record = judge(prepare(build_case(case, tmp_path)), model)
+        record = judge(prepared(case, build_case(case, tmp_path)), model)
         rows.append({"id": case["id"], "group": case["group"], "label": case["label"], "score": record["score"],
+                     "dimension": record["dimension"],
                      "status": record["status"], "agrees": agrees(case["label"], record["score"]),
                      "reason": record["reason"], "cost": record["estimated_cost"]})
     scored = [r for r in rows if r["agrees"] is not None]
@@ -131,6 +157,9 @@ def test_the_judge_agrees_with_the_gold_labels(tmp_path):
             cost[currency] += amount
     summary = {"ts": datetime.now().astimezone().isoformat(timespec="seconds"), "judge_model": name,
                "agreement": round(rate, 3), "agreement_by_group": round(group_rate, 3), "scored": len(scored),
+               **{f"agreement_{d}": round(sum(r["agrees"] for r in part) / len(part), 3)
+                  for d in ("conclusion_supported", "answer_quality")
+                  if (part := [r for r in scored if r["dimension"] == d])},
                "cost": {k: round(v, 4) for k, v in cost.items()}}  # fmt: skip
     out = ROOT / "runs" / "judge-eval"
     out.mkdir(parents=True, exist_ok=True)

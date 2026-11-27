@@ -52,6 +52,17 @@ def test_a_status_line_shows_the_current_action_and_milestones_stay(tmp_path):
         assert detail not in screen + "\n".join(lines) and detail in trace
 
 
+def test_run_command_shows_a_terminal_prompt_until_the_next_action():
+    screen = io.StringIO()
+    watcher = console.Console(lambda line: None, color=False, live=True, stream=screen, tick_seconds=0)
+    watcher({"event": "tool_started", "name": "run_command"})
+    watcher({"event": "sandbox_started", "command": "pwd"})
+    watcher({"event": "model_call_started"})
+    assert "\r$ █ Using run_command" in screen.getvalue()
+    assert "\r$ █ Sandbox: pwd" in screen.getvalue()
+    assert "\r₿ Thinking" in screen.getvalue()
+
+
 def test_off_a_terminal_only_the_lasting_lines_are_written(tmp_path):
     lines: list[str] = []
     run_agent_task("q", ScriptedModel([text_turn("Done.")]), FakeRunner(), lambda q: "", lambda p: ("approve", ""),

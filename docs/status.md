@@ -93,7 +93,7 @@ history.
   by default, `--cloud-limit-usd`); the report and run statistics show the
   estimate, and `chat` shows this chat's model and Modal cost (from zero at
   each start) under the input box and in `/status`. [M5.4 step 3]
-- `make check` runs ruff and 363 offline tests; `make test-docker` runs 11
+- `make check` runs ruff and 364 offline tests; `make test-docker` runs 11
   Docker tests, `make test-modal` runs 13 tests in real Modal Sandboxes, and
   `make test-live` runs 22 tests against the model APIs and literature
   services.

@@ -91,6 +91,7 @@ so these rows do not compare with the claude-sonnet-5-5 rows above:
 | Run | Commit | Change under test | Tasks | Mean score | Calls | Tool errors | Active | Cost (JPY) |
 |---|---|---|---|---|---|---|---|---|
 | `tune-20261127-004948` | `e019851` | new baseline: deepseek-flash agent | P1 P2 P3 C1 C2 | 8.2 | 31 | 1.2 | 14.3 min | 8.7 |
+| `tune-20261127-134228` | `23cec1b` | Modal: one kept sandbox per task for sandbox commands | C1 C2 | 10.0 | 108 | 5.0 | 48.6 min | 42.8 |
 
 C1 and C2, the code tasks, in every run that had them:
 
@@ -108,6 +109,7 @@ C1 and C2, the code tasks, in every run that had them:
 | `tune-20261125-190126` | 10 (partial) | 20.7 min | 175 | 9 | 24.6 min | 180 |
 | `tune-20261126-232120` | 10 (partial) | 11.0 min | 115 | 8 (partial) | 53.0 min | 215 |
 | `tune-20261127-004948` (deepseek-flash) | 10 | 27.2 min | 22.2 | 7 | 19.8 min | 14.4 |
+| `tune-20261127-134228` (deepseek-flash) | 10 (partial) | 45.9 min | 37.3 | 10 | 51.3 min | 48.3 |
 
 What the runs show so far:
 
@@ -375,3 +377,49 @@ passed validation on their first plan (C2 with 2 seeds).
   7 for mislabelling which gap it reported.
 - **Tool errors**: 6, all small: `read_file` on a path that does not exist (4)
   and `plan_status` before any plan ran (2).
+
+### tune-20261127-134228
+
+- Commit: `23cec1b`; agent: deepseek-flash, effort high; judge: deepseek-v4-pro
+- Change under test: Modal: kept sandbox, code tasks only~
+
+| Task | Kind | Status | Score | Calls | Tool errors | Active | Input tokens | Output tokens | Cost (JPY) | Task directory |
+|---|---|---|---|---|---|---|---|---|---|---|
+| C1 | code | partial | 10 | 106 | 5 | 45.9 min | 6,145,526 | 300,206 | JPY 37.3 | `20261127-134228-7b04fc` |
+| C2 | code | completed | 10 | 110 | 5 | 51.3 min | 6,697,315 | 288,989 | JPY 48.3 | `20261127-142851-1e0791` |
+| **Mean** | | | **10.0** | 108 | 5.0 | 48.6 min | 6,421,420 | 294,598 | JPY 42.8 | |
+
+The first run with one kept sandbox per task for sandbox commands, on test
+set 0's code tasks. Both scored 10, but each took more than twice as long as
+in `tune-20261127-004948`. The sandbox change is not why:
+
+| | C1 before | C1 now | C2 before | C2 now |
+|---|---|---|---|---|
+| Sandbox commands | 8 | 27 | 8 | 33 |
+| Median per command | 30.3 s | 14.5 s | 20.4 s | 3.2 s |
+| Sandbox time | 265 s | 486 s | 228 s | 732 s |
+| Model time | 920 s | 1,393 s | 581 s | 1,347 s |
+| `run_plan` time | 346 s | 631 s | 326 s | 839 s |
+| Model calls | 62 | 106 | 45 | 110 |
+| Plans proposed | 2 | 2 | 1 | 3 |
+| Compactions | 2 | 3 | 0 | 4 |
+
+- **A command costs less.** The median fell from 30 s to 14.5 s (C1) and from
+  20 s to 3.2 s (C2). The slowest commands, 43 to 102 s, ran several seeds of
+  a simulation inside the sandbox, so their time is the simulation itself.
+- **The agent did much more.** Three to four times as many sandbox commands,
+  twice the model calls, and about 60 file reads and 13 to 21 searches each,
+  which filled the context window three or four times. Model time is still the
+  largest share (51% and 44%), then `run_plan` (23%, 27%) and sandbox
+  commands (18%, 24%).
+- **Extra plans.** C1's first validation check required 1,000 main-chain
+  blocks and failed at 970 on one seed, so a second plan ran (status
+  `partial`). C2 validated honest mining in one plan, then selfish mining in
+  a second.
+- **Cause not yet known.** A single deepseek-flash run varies a lot; this may
+  be chance, or cheaper commands may lead the agent to experiment more in the
+  sandbox. A rerun of C1 and C2 would tell them apart. If it repeats, the
+  rules should keep multi-seed runs in `run_plan` and validation thresholds
+  loose enough for seed-to-seed spread.
+- One `make_figure` error (C2) began with `/opt/mplconfig is not a writable
+  directory`; the script failed for another reason, not yet checked.

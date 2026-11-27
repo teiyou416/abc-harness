@@ -19,7 +19,7 @@ The researcher's own instruction file, `skills/<name>/SKILL.md`, with a descript
 _Avoid_: plugin, prompt template, rule (rules.md is the harness's own)
 
 **Tuning run**:
-One unattended pass over the fixed tuning tasks (`abc-harness tune`) to measure the harness before and after a change: the tuning script approves each first plan, a judge scores each answer, and the trace gives the efficiency numbers. Recorded in [tuning](test/tuning.md).
+One unattended pass over the fixed tuning tasks (`abc-harness tune`) to measure the harness before and after a change: the tuning script approves each proposed plan, a judge scores each answer, and the trace gives the efficiency numbers. Recorded in [tuning](test/tuning.md).
 _Avoid_: benchmark (a comparison of models, which this is not), eval
 
 **Auto mode**:
@@ -47,7 +47,7 @@ A task in a chat session that ended without proposing a plan. When it ends, the 
 _Avoid_: chat task, small talk
 
 **Task workspace**:
-`runs/<task_id>/workspace/`, the task's copy of the simulator source, where every file change for the task happens.
+`runs/<task_id>/workspace/`, the task's copy of the simulator source, where the agent writes analysis scripts, source edits and scratch files.
 _Avoid_: sandbox, scratch directory
 
 **Execution image**:
@@ -55,7 +55,7 @@ A prebuilt Docker image, one per simulator, holding that simulator at a pinned c
 _Avoid_: container, environment
 
 **Runner**:
-The harness component that starts every container: the simulation runs of an approved plan, sandbox exec commands, PDF parses, and figure scripts.
+The harness component that executes simulations, sandbox commands, PDF parses, metric and validation scripts, and figures in Docker or Modal.
 _Avoid_: executor, launcher
 
 **Sandbox exec**:
@@ -87,13 +87,13 @@ A figure the agent draws from the task's own results with `make_figure`, kept wi
 _Avoid_: plot, chart, graph
 
 **Plot image**:
-The container image that runs the agent's figure scripts, with the task's results read-only and no network.
+The image that runs metric, validation and figure scripts with read-only inputs and no network.
 _Avoid_: plotting container, matplotlib sandbox
 
 ## Evidence
 
 **Judgment**:
-A model's score of whether a finished task's final answer is supported by its results, made only when the researcher asks (`abc-harness judge`, `/judge`) and recorded in `judge.jsonl`. It is advice labelled as model-assessed, never evidence, and never changes the task.
+A model's score of whether a finished task's final answer is supported by its results, requested through `abc-harness judge` or `/judge`, or generated during tuning and recorded in `judge.jsonl`. Tuning questions are scored against their reference points and sources. It is advice labelled as model-assessed, never evidence, and never changes the task.
 _Avoid_: evaluation, grade, review (a review is the researcher's decision on a plan)
 
 **Results folder**:
@@ -121,7 +121,7 @@ An entry in a plan that ties one found or library paper to the parameter, assump
 _Avoid_: reference, source
 
 **Quote**:
-A passage copied verbatim from a found or library paper's abstract or saved full text. The harness confirms it appears there, and refuses one taken from a table of machine-recognized text.
+A passage copied verbatim from a found or library paper's abstract or saved full text. The harness confirms it appears there, and flags one taken from a table of machine-recognized text.
 _Avoid_: excerpt, snippet, evidence text
 
 **Figure reading**:

@@ -5,7 +5,7 @@ Cite entries by their ID (for example `BS-M2`) when justifying a plan. The harne
 ## What it models
 
 - **BS-M1** Proof-of-work mining by a list of miners, each with its own hash power. A miner's time to find a block is exponential with a rate proportional to its share of the total hash power and to 1 / `Binterval`.
-- **BS-M2** Block propagation as a single random delay per block, exponential with mean `Bdelay` seconds. There is no network topology: every miner hears every block after its own delay.
+- **BS-M2** Block propagation with an independent exponential delay of mean `Bdelay` seconds for each receiving miner. There is no network topology.
 - **BS-M3** Forks and stale blocks. At the end of a run the longest chain wins; blocks off that chain count as stale.
 - **BS-M4** Incentives: each main-chain block pays its miner `Breward` plus the fees of the transactions it carries. The output lists, per miner, the blocks it mined and its profit.
 - **BS-M5** Transactions with sizes and fees drawn from exponential distributions, created at `Tn` per second and packed into blocks up to `Bsize`.
@@ -39,7 +39,7 @@ Common metrics, with the definition a plan can use. The plan may define others; 
 
 ## Plan parameters
 
-Required: simTime, HASH_POWERS. A plan that sets any other name, or a value outside its range, is refused when you propose it, with the reason.
+Every configuration needs `simTime` and `HASH_POWERS`. Other parameters in the table are optional. Plan review rejects unknown names and out-of-range values.
 
 | Name | Meaning | Allowed | Upstream value |
 |---|---|---|---|

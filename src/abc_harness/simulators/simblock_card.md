@@ -38,7 +38,7 @@ Common metrics, with the definition a plan can use. The plan may define others; 
 
 ## Plan parameters
 
-Required: NUM_OF_NODES, END_BLOCK_HEIGHT. A plan that sets any other name, or a value outside its range, is refused when you propose it, with the reason.
+Every configuration needs `NUM_OF_NODES` and `END_BLOCK_HEIGHT`. Other parameters in the table are optional. Plan review rejects unknown names and out-of-range values.
 
 | Name | Meaning | Type | Allowed range | Upstream value |
 |---|---|---|---|---|

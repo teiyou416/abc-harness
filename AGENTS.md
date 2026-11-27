@@ -86,7 +86,7 @@ fails on:
 | a failing test that needs neither Docker nor an API key | `pytest` |
 | this file over 100 lines, a broken relative link or heading anchor, an unindexed doc, a gotcha without `Retire when:`, an import from a higher layer, a module missing from the module map | `tests/test_rulebook.py` |
 
-Tests marked `docker`, `modal`, or `live` are skipped by `make check`. Run them
+Judge evaluations run separately with `make eval-judge`. Integration tests are also skipped by `make check`. Run them
 with `make test-docker`, `make test-modal`, and `make test-live` when a change
 touches the runner or the model client.
 

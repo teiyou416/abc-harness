@@ -19,7 +19,7 @@ once, unattended:
 - After each task, the judge scores the final answer
   (`conclusion_supported`, 0 to 10; a `question` task of test set 1 gets
   `answer_quality` instead, against its reference points). A task the judge
-  cannot score (no plan executed, no answer, no verdict) counts as **0**,
+  cannot score (for example, a simulation task with no executed plan, or any task with no answer or verdict) counts as **0**,
   with the reason in the table. With more than one kind of task, the summary
   adds the mean score per kind.
 - Efficiency comes from `trace.jsonl`: model calls, tool errors (tool calls
@@ -36,7 +36,7 @@ it with the change it measures.
 
 ## Test sets
 
-Runs up to `tune-20261127-004948` used test set 0
+Runs through `tune-20261127-134228` used test set 0
 ([examples/tuning/tasks.toml](../../examples/tuning/tasks.toml): P1 to P3,
 C1, C2), kept for reference only. Later runs use
 [test set 1](testset_1.md), which adds six questions that need no simulation;
@@ -47,11 +47,13 @@ its first run starts a new baseline.
 | Setting | Value |
 |---|---|
 | Agent | `claude-sonnet-5-5`, effort `high`; `deepseek-flash`, effort `high`, from `tune-20261127-004948` (a new baseline) |
-| Judge | `deepseek-v4-pro`, effort `low` (checked on the judge's gold cases: 23 of 24, [M5.2](../development-plan.md#m52-judge-added-and-done-2026-11-22); on 2026-11-27, 30 of 33, all 8 scored questions included); not the agent's own model family |
-| Tasks | test set 1: Q1 to Q6 (questions), P1 to P3 (parameters only), C1 and C2 (code edits); test set 0, without the questions, up to `tune-20261127-004948` |
+| Judge | `deepseek-v4-pro`, effort `low` (checked on the judge's gold cases: 23 of 24, [M5.2](../development-plan.md#m52-judge-added-and-done-2026-11-22); on 2026-11-27, 30 of 33, all 8 scored questions included) |
+| Tasks | test set 1: Q1 to Q6 (questions), P1 to P3 (parameters only), C1 and C2 (code edits); test set 0, without the questions, through `tune-20261127-134228` |
 | Repetitions | one per task |
 
-Changing a fixed setting starts a new baseline: write a run under a new
+The CLI default for `tune` is still `claude-sonnet-5-5` at high effort. Pass
+`--model deepseek-flash` to reproduce the later series. The judge may share the
+agent’s provider. Changing a fixed setting starts a new baseline: write a run under a new
 heading and say why.
 
 ## Reading the numbers
@@ -64,7 +66,7 @@ several tasks the same way, or rerun the tasks it touched with `--only`, which t
 
 ### At a glance
 
-Every run, oldest first. All runs used claude-sonnet-5-5 at effort high and the
+The first table covers runs with claude-sonnet-5-5 at effort high and the
 judge deepseek-v4-pro, so the rows compare. Means are over the tasks each run
 ran, so a run of C1 and C2 alone is not comparable with a full run; compare
 those in the second table. Costs are in yen at the fixed rates in
@@ -291,7 +293,10 @@ records. C1 and C2 were rerun below to check for noise.
 With the rerun's C1 and C2, step 2's mean is 9.4 (0.2 tool errors, $0.42 per
 task), within 0.5 of the baseline. The same code scored C2 at 6 and 8, so a
 single run's code-task scores vary by about 2. No tuning run was made for M7
-steps 3 and 4.
+steps 3 and 4 alone; the later runs on test sets 0 and 1 ran with them: P2 and
+P3 in `tune-20261127-004948` ran seed 1 before the rest, C1 in
+`tune-20261127-134228` ran two configurations on one seed first, and C1 and C2
+called `plan_status`. No run has used `remeasure_with`.
 
 
 Not recorded: `tune-20261125-165205` (M7 step 3) stopped after P1 (10, 2.9 min)
@@ -514,7 +519,7 @@ or paper settles the question.
 ### tune-20261127-201727
 
 - Commit: `62450ec`; agent: deepseek-flash, effort high; judge: deepseek-v4-pro
-- Change under test: stop reading once a car or paper answers
+- Change under test: stop reading once a card or paper answers
 
 | Task | Kind | Status | Score | Calls | Tool errors | Active | Input tokens | Output tokens | Cost (JPY) | Task directory |
 |---|---|---|---|---|---|---|---|---|---|---|

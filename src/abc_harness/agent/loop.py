@@ -39,6 +39,10 @@ from abc_harness.tools.base import AskFn
 from abc_harness.tools.read_skill import SkillError, load_skills, record_skill, skills_prompt
 
 PROMPT_FILES = ("SOUL.md", "rules.md", "compact.md")
+# The trace keeps the first TRACE_RESULT_CHARS of a tool result, but the whole of what the model saw from these
+# reading tools, so the judge can check an answer against what the agent read (agent/judge.py).
+READING_TOOLS = ("describe_simulator", "read_paper", "read_file", "search_papers", "search_files", "view_figure")
+TRACE_RESULT_CHARS = 2000
 
 
 def _prompt(name: str) -> str:
@@ -176,7 +180,8 @@ class Agent:
         self.history.tool_result(tool_use["id"], name, record, is_error)
         where = f"task/history.md (tool result id {tool_use['id']})"
         text = cap_text(full, self.limits.tool_result_max_tokens, where)
-        self.task.trace.event("tool_call", tool=name, input=args, is_error=is_error, result=record[:2000],
+        kept = text if name in READING_TOOLS and not is_error else record[:TRACE_RESULT_CHARS]
+        self.task.trace.event("tool_call", tool=name, input=args, is_error=is_error, result=kept,
                               result_chars=len(full), cut=text != full, images=[rel for rel, _ in images],
                               duration_seconds=round(time.monotonic() - started, 3))  # fmt: skip
         content: str | list[dict[str, Any]] = text

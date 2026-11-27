@@ -17,8 +17,10 @@ from abc_harness.agent.judge import (
     prepare_answer,
     rubric_hash,
 )
+from abc_harness.agent.loop import TRACE_RESULT_CHARS
 from abc_harness.agent.model import ModelDeadlineExceeded
 from abc_harness.agent.session import ChatSession
+from abc_harness.execution.trace import read_trace
 from abc_harness.interfaces.chat import judge_task, run_chat
 from abc_harness.interfaces.console import task_summary
 
@@ -183,3 +185,6 @@ def test_a_question_is_judged_on_answer_quality_against_its_reference_and_what_w
     assert record["dimension"] == "answer_quality" and record["score"] == 9
     assert record["rubric_sha256"] == rubric_hash("answer_quality") != rubric_hash()
     assert parse_verdict(verdict) is None  # a conclusion_supported verdict needs its own key
+    card = next(e for e in read_trace(turn.artifact_dir / "trace.jsonl")
+                if e["event"] == "tool_call" and e["tool"] == "describe_simulator")["result"]  # fmt: skip
+    assert len(card) > TRACE_RESULT_CHARS and card[-200:] in text  # the whole card, not its first 2,000 characters

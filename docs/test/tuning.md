@@ -423,3 +423,54 @@ in `tune-20261127-004948`. The sandbox change is not why:
   loose enough for seed-to-seed spread.
 - One `make_figure` error (C2) began with `/opt/mplconfig is not a writable
   directory`; the script failed for another reason, not yet checked.
+
+## Test set 1 runs
+
+From here on every run uses [test set 1](testset_1.md)
+(`examples/tuning/testset_1.toml`: Q1 to Q6, P1 to P3, C1, C2), with
+deepseek-flash at effort high and the judge deepseek-v4-pro. Its rows do not
+compare with the test set 0 runs above.
+
+| Run | Commit | Change under test | Tasks | Mean score | Questions | Parameter | Code | Calls | Active | Cost (JPY) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `tune-20261127-155100` | `198625c` | questions only, first run | Q1-Q6 | 8.3 | 8.3 | - | - | 5 | 0.4 min | 1.2 |
+
+### tune-20261127-155100
+
+- Commit: `198625c`; agent: deepseek-flash, effort high; judge: deepseek-v4-pro
+- Change under test: try qs performence
+
+| Task | Kind | Status | Score | Calls | Tool errors | Active | Input tokens | Output tokens | Cost (JPY) | Task directory |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Q1 | question | not_executed | 10 | 4 | 0 | 0.2 min | 57,388 | 1,427 | JPY 0.9 | `20261127-155100-2b73dd` |
+| Q2 | question | not_executed | 8 | 4 | 0 | 0.2 min | 56,447 | 996 | JPY 0.7 | `20261127-155320-7ef090` |
+| Q3 | question | not_executed | 7 | 7 | 0 | 0.5 min | 139,122 | 3,053 | JPY 1.6 | `20261127-155444-f215fd` |
+| Q4 | question | not_executed | 7 | 11 | 0 | 1.2 min | 299,827 | 7,632 | JPY 3.1 | `20261127-155624-55ea07` |
+| Q5 | question | not_executed | 10 | 1 | 0 | 0.1 min | 9,842 | 572 | JPY 0.2 | `20261127-155847-97382a` |
+| Q6 | question | not_executed | 8 | 3 | 0 | 0.3 min | 42,830 | 2,408 | JPY 0.9 | `20261127-155903-9c35e7` |
+| **Mean** | | | **8.3** | 5 | 0.0 | 0.4 min | 100,909 | 2,681 | JPY 1.2 | |
+
+Question tasks are scored on answer_quality, the others on conclusion_supported.
+
+The first run of the six questions, before the short-sandbox rules (they do
+not touch questions). Every question got a direct answer, no plan, no tool
+error, in 0.1 to 1.2 min and JPY 0.2 to 3.1 each. Q1 and Q5 scored 10.
+
+**The scores below 10 are partly the judge's input, not the answers.** The
+trace keeps only the first 2,000 characters of each tool result
+(`agent/loop.py`), and the judge reads the agent's sources from the trace, so
+it did not see text the agent did read:
+
+- Q6 (8): the faulted figures (about 12M USD of MEV, 1% of TVL) are on lines
+  123 and 135 of the paper's saved text, which the agent read but the trace
+  cut.
+- Q4 (7): the agent read 27 sources (44,000 characters in the trace, more in
+  full); the judge's 24,000-character cap and the 2,000-character cut hid the
+  source files it cited.
+- Q2 (8) and Q3 (7) were faulted for a citation or formula in the same way;
+  Q2's Sapirshtein et al. came from a search result, marked by the agent as
+  "abstract only".
+
+So this run's question scores are a lower bound until the judge sees the full
+results.
+

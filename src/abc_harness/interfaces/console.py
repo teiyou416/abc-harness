@@ -71,6 +71,7 @@ class Console:
         self._lock = threading.RLock()
         self._drawn = False
         self._frame = 0
+        self._command_prompt = False
         self._ticker: threading.Thread | None = None
         self._task_started = time.monotonic()
         self._pending_tools: list[dict[str, Any]] = []
@@ -84,6 +85,9 @@ class Console:
                 self.write(self._paint(line))
             if status is not None:
                 self.status = status
+                self._command_prompt = event["event"] == "sandbox_started" or (
+                    event["event"] == "tool_started" and event.get("name") == "run_command"
+                )
             self._draw()
         if self.status and self.live and self.tick_seconds and self._ticker is None:
             self._ticker = threading.Thread(target=self._tick, daemon=True)
@@ -121,10 +125,18 @@ class Console:
             return
         elapsed = int(time.monotonic() - self._task_started)
         clock = f"{elapsed // 60}m{elapsed % 60:02d}s" if elapsed >= 60 else f"{elapsed}s"
-        text = f"{SPINNER[self._frame % len(SPINNER)]} {self.status} · {clock}"
+        if self._command_prompt:
+            marker = "$ █" if self._frame // 2 % 2 == 0 else "$  "
+            color = "\033[32m"
+        else:
+            marker = SPINNER[self._frame % len(SPINNER)]
+            color = SPINNER_COLOR
+        text = f"{marker} {self.status} · {clock}"
         width = max(20, shutil.get_terminal_size().columns - 1)
         text = text if len(text) <= width else text[: width - 1] + "…"
-        self.stream.write("\r" + (f"{SPINNER_COLOR}{text[0]}\033[0m{text[1:]}" if self.color else text))
+        if self.color:
+            text = f"{color}{marker}\033[0m{text[len(marker):]}"
+        self.stream.write("\r" + text)
         self.stream.flush()
         self._drawn = True
 

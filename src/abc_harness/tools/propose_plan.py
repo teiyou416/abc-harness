@@ -66,8 +66,8 @@ PLAN_SCHEMA: dict[str, Any] = {
                                 "the changed behaviour is right; where any expected value comes from."},
                 "params": {"type": "object", "description": "Parameters that differ from the baseline for the check."},
                 "seeds": {"type": "array", "items": {"type": "integer"}},
-                "script": {"type": "string", "description": "Python 3 source (numpy and pandas available, no "
-                           "network). Each validation run's raw output is under /data/<run id>/ (with params.json), "
+                "script": {"type": "string", "description": "Python 3 source (numpy, pandas, and scipy "
+                           "available, no network). Each validation run's raw output is under /data/<run id>/ (with params.json), "
                            "and /data/metrics.json maps run id to its metrics. Print what you checked; exit 0 if the "
                            "check passes, non-zero if it fails. Part of the plan: changing it needs a new version."},
             },

@@ -272,10 +272,17 @@ def _tune(
 ) -> int:
     import subprocess
 
-    from abc_harness.agent.judge import JudgeRefused, default_model, judge, prepare
+    from abc_harness.agent.judge import JudgeRefused, default_model, judge, prepare, prepare_answer
     from abc_harness.agent.loop import run_agent_task
     from abc_harness.execution.results import results_root, write_index
-    from abc_harness.interfaces.tuning import NO_RESEARCHER_REPLY, load_tasks, new_run_id, run_tuning, tuning_approver
+    from abc_harness.interfaces.tuning import (
+        NO_RESEARCHER_REPLY,
+        QUESTION,
+        load_tasks,
+        new_run_id,
+        run_tuning,
+        tuning_approver,
+    )
 
     tasks = load_tasks(args.tasks)
     if args.only:
@@ -313,9 +320,11 @@ def _tune(
         )  # fmt: skip
         return result.artifact_dir
 
-    def judge_one(task_dir: Path) -> tuple[dict[str, Any] | None, str]:
+    def judge_one(task: dict[str, str], task_dir: Path) -> tuple[dict[str, Any] | None, str]:
         try:
-            record = judge(prepare(task_dir, redact), judge_model)
+            prepared = (prepare_answer(task_dir, task["reference"], redact) if task.get("kind") == QUESTION
+                        else prepare(task_dir, redact))  # fmt: skip
+            record = judge(prepared, judge_model)
         except JudgeRefused as e:
             return None, str(e)
         if (root := results_root(task_dir.parent)).is_dir():

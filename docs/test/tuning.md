@@ -17,9 +17,11 @@ once, unattended:
   approver. It and auto mode are the two exceptions to hard rule 3 in
   [AGENTS.md](../../AGENTS.md), and both use the same `AutoApprove`.
 - After each task, the judge scores the final answer
-  (`conclusion_supported`, 0 to 10). A task the judge cannot score (no plan
-  executed, no answer, no verdict) counts as **0**,
-  with the reason in the table.
+  (`conclusion_supported`, 0 to 10; a `question` task of test set 1 gets
+  `answer_quality` instead, against its reference points). A task the judge
+  cannot score (no plan executed, no answer, no verdict) counts as **0**,
+  with the reason in the table. With more than one kind of task, the summary
+  adds the mean score per kind.
 - Efficiency comes from `trace.jsonl`: model calls, tool errors (tool calls
   the harness refused or that failed), active runtime (time
   waiting for the researcher excluded), input tokens (cache reads and writes

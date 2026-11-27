@@ -12,12 +12,12 @@ run.
 
 ## Status
 
-Not yet runnable. Before the first run:
+Not yet runnable. Before the first run (done steps are marked):
 
-1. `rules.md` gets a section on questions that need no simulation: answer
+1. Done 2026-11-27: `rules.md` gets a section on questions that need no simulation: answer
    directly, cite what was read, propose no plan. Without it, Q3 to Q5
    measure a gap in the rules, not the agent.
-2. The judge gets a second score, `answer_quality`, for `question` tasks, and
+2. Done 2026-11-27 (`agent/prompts/judge_answer.md`): the judge gets a second score, `answer_quality`, for `question` tasks, and
    sees the task's reference points (today `reference` is not scored, and a
    task that executed no plan scores 0).
 3. `make eval-judge` gets 6 to 8 gold cases for `question` tasks, so the

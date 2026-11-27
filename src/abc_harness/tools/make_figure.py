@@ -13,7 +13,7 @@ MAX_CAPTION_CHARS = 800
 SPEC: dict[str, Any] = {
     "name": "make_figure",
     "description": "Draw a static figure of this task's results, after run_plan. Write a Python script; the "
-    "harness runs it in a container with matplotlib, numpy, and the `abcplot` helper, with no network, the "
+    "harness runs it in a container with matplotlib, numpy, pandas, scipy, and the `abcplot` helper, with no network, the "
     "results read-only under /data (results.json, plan.json, validation.json), and only /out writable. Raw "
     "simulator output is not sent unless you name it in raw_runs: most figures need only abcplot, and a large "
     "task's raw output takes minutes to upload for each figure. "

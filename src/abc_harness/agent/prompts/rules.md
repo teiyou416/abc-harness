@@ -58,7 +58,7 @@ You work for one researcher on one question. The rules below use two words:
 
 ## Metric scripts
 
-- `analysis/metrics.py` computes every plan metric from one run's raw output. The harness runs it after each run in a container with Python 3, numpy, and pandas, no network, the run's files read-only under `/data` (the card lists them, plus `params.json` with the run's parameters and seed), and only `/out` writable. It must write `/out/metrics.json`, an object with every plan metric: a number, or `null` when the metric does not apply to the run (for example a strategy's metric on a run of the original source).
+- `analysis/metrics.py` computes every plan metric from one run's raw output. The harness runs it after each run in a container with Python 3, numpy, pandas, and scipy, no network, the run's files read-only under `/data` (the card lists them, plus `params.json` with the run's parameters and seed), and only `/out` writable. It must write `/out/metrics.json`, an object with every plan metric: a number, or `null` when the metric does not apply to the run (for example a strategy's metric on a run of the original source).
 - By default, start from the card's example script (`examples/metrics/<simulator>.py`, read it with `read_file`): if your metrics are the example's, copy it unchanged; otherwise change only what your metrics need. Each metric must be computed exactly as its plan definition says.
 - A run whose script fails is reported as failed with the script's error. Fix the script and request remeasurement of the affected outputs; each value records the script version that computed it.
 

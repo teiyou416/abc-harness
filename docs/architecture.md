@@ -450,8 +450,8 @@ applies them.
   is cached under `runs/.cache/pdf/<image id>/<PDF sha256>/` and copied into
   each task that needs it.
 - The plot image (`docker/plot/Dockerfile`) is the same digest-pinned
-  `python:3.12-slim` with pinned matplotlib and numpy and the `abcplot`
-  helper (`docker/plot/abcplot.py`: loads the results, applies the house
+  `python:3.12-slim` with pinned matplotlib, numpy, pandas, and scipy and the `abcplot`
+  helper (it also runs metric and validation check scripts) (`docker/plot/abcplot.py`: loads the results, applies the house
   style, saves SVG and PNG). One container runs one figure script, with
   `results.json`, `plan.json`, `validation.json`, and `raw/` read-only under
   `/data`, only `/out` writable, no network, the simulation container's CPU and memory

@@ -29,7 +29,7 @@ from abc_harness.literature.figures import image_size, media_type
 if TYPE_CHECKING:
     from abc_harness.execution.task import Task
 
-PLOT_IMAGE = "abc-harness-plot:mpl-3.11.2"
+PLOT_IMAGE = "abc-harness-plot:mpl-3.11.2-pandas-3.1.1"
 PLOT_TIMEOUT_SECONDS = 120
 FIGURES_DIR = "figures"
 INDEX_FILE = "figures/index.json"

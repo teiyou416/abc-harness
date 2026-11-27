@@ -43,8 +43,9 @@ uv run abc-harness run examples/simblock-baseline.toml
 - `abc-harness-pdf:mineru-4.2.3`: the PDF parser, MinerU 4.2.3 with its CPU
   models, used to read papers given as PDF. Parsing needs more memory than a
   simulation run; see the requirements above.
-- `abc-harness-plot:mpl-3.11.2`: matplotlib 3.11.2 and numpy 2.5.4, used to
-  run the figure scripts the agent writes after an experiment.
+- `abc-harness-plot:mpl-3.11.2-pandas-3.1.1`: matplotlib 3.11.2, numpy 2.5.4,
+  pandas 3.1.1, and scipy 1.18.1, used to run the agent's metric scripts,
+  validation check scripts, and figure scripts.
 
 `uv run abc-harness run examples/blocksim-baseline.toml` runs the BlockSim
 example the same way.

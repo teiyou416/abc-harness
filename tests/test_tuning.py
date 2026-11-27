@@ -79,8 +79,11 @@ def test_summary_of_no_rows_has_no_mean():
 
 
 def test_the_tuning_tasks_file_loads():
-    tasks = load_tasks(Path("examples/tuning/tasks.toml"))
-    assert [t["id"] for t in tasks] == ["P1", "P2", "P3", "C1", "C2"]
+    tasks = load_tasks(Path("examples/tuning/testset_1.toml"))
+    assert [t["id"] for t in tasks] == ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "P1", "P2", "P3", "C1", "C2"]
+    assert {t["kind"] for t in tasks} == {"question", "parameter", "code"}
+    old = {t["id"]: t for t in load_tasks(Path("examples/tuning/tasks.toml"))}  # test set 0, for reference
+    assert all(old[t["id"]] == t for t in tasks if t["id"] in old)  # its five tasks are unchanged
 
 
 def test_a_cny_priced_model_costs_yen_in_the_tuning_summary_not_zero(tmp_path):

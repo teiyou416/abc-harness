@@ -20,6 +20,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Any
 
+from abc_harness.agent.loop import READING_TOOLS
 from abc_harness.agent.model import ModelClient, ModelDeadlineExceeded, price_for
 from abc_harness.execution.report import final_answer
 from abc_harness.execution.trace import read_trace
@@ -33,8 +34,6 @@ JUDGE_EFFORT = "low"
 DIMENSION = "conclusion_supported"
 ANSWER_DIMENSION = "answer_quality"
 RUBRICS = {DIMENSION: "judge.md", ANSWER_DIMENSION: "judge_answer.md"}
-# The tools whose results are what the agent read, for answer_quality.
-READING_TOOLS = ("describe_simulator", "read_paper", "read_file", "search_papers", "search_files", "view_figure")
 RECORD_FILE = "judge.jsonl"
 # The cheaper capable models first; the first one with a key that is not the task's own model judges by default.
 JUDGE_PREFERENCE = ("claude-sonnet-5-5", "kimi-k3.1-pro", "deepseek-v4-pro", "deepseek-flash", "claude-opus-5-5",
@@ -42,8 +41,10 @@ JUDGE_PREFERENCE = ("claude-sonnet-5-5", "kimi-k3.1-pro", "deepseek-v4-pro", "de
                     "gpt-6.2-astra", "gpt-6-luna", "qwen4-max")  # fmt: skip
 TYPICAL_OUTPUT_TOKENS = 1000  # for the estimate; JUDGE_MAX_TOKENS bounds it
 # Length caps on each part of the judge's input, in characters.
+# The sources together stay near 20,000 tokens. Each is what the model saw (up to its tool_result_max_tokens, about
+# 32,000 characters), cut to an even share of "sources" but never below "source".
 CAPS = {"question": 2000, "plan": 6000, "tables": 10000, "validation": 2000, "answer": 8000, "reference": 3000,
-        "sources": 24000, "source": 4000}  # fmt: skip
+        "sources": 80000, "source": 4000}  # fmt: skip
 REPORT_SECTIONS = ("## Planned versus completed runs", "## Results", "## Code changes and validation")
 RETRY_NOTE = "Your reply could not be read. Reply with ONLY the JSON object the instructions describe."
 
@@ -115,9 +116,10 @@ def prepare_answer(task_dir: Path, reference: str, redact: Callable[[str], str] 
         raise JudgeRefused("this task has no final answer from the agent to judge")
     events = read_trace(task_dir / "trace.jsonl") if (task_dir / "trace.jsonl").exists() else []
     read = [e for e in events if e.get("event") == "tool_call" and e.get("tool") in READING_TOOLS]
+    share = max(CAPS["source"], CAPS["sources"] // max(1, len(read)))
     sources = "\n\n".join(
         f"### {e['tool']} {json.dumps(e.get('input') or {}, ensure_ascii=False)}"
-        f"{' (refused or failed)' if e.get('is_error') else ''}\n\n{_cap(str(e.get('result') or ''), CAPS['source'])}"
+        f"{' (refused or failed)' if e.get('is_error') else ''}\n\n{_cap(str(e.get('result') or ''), share)}"
         for e in read
     )  # fmt: skip
     proposed = sum(e.get("event") == "plan_proposed" for e in events)

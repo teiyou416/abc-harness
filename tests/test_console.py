@@ -78,6 +78,14 @@ def test_a_search_shows_a_sweeping_light_until_the_next_action():
     assert "\r₿ Thinking" in screen.getvalue()
 
 
+def test_a_file_search_has_its_own_marker():
+    screen = io.StringIO()
+    watcher = console.Console(lambda line: None, color=False, live=True, stream=screen, tick_seconds=0)
+    watcher({"event": "model_call", "tool_uses": [{"name": "search_files", "input": {"path": "task/papers/"}}]})
+    watcher({"event": "tool_started", "name": "search_files"})
+    assert "\r■□□ Searching task/papers/ · " in screen.getvalue()
+
+
 def test_off_a_terminal_only_the_lasting_lines_are_written(tmp_path):
     lines: list[str] = []
     run_agent_task("q", ScriptedModel([text_turn("Done.")]), FakeRunner(), lambda q: "", lambda p: ("approve", ""),

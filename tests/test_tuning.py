@@ -104,11 +104,16 @@ def test_a_cny_priced_model_costs_yen_in_the_tuning_summary_not_zero(tmp_path):
     assert rows[0]["cost_jpy"] > 0 and "Cost (JPY)" in (tmp_path / "out" / "summary.md").read_text()
 
 
-def test_only_takes_task_ids_or_whole_kinds_in_file_order():
+def test_only_takes_task_ids_and_mode_takes_whole_kinds_in_file_order():
     tasks = load_tasks(Path("examples/tuning/testset_1.toml"))
-    ids = lambda names: [t["id"] for t in select_tasks(tasks, names)]
-    assert ids(["qa"]) == ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6"]
-    assert ids(["code", "P2"]) == ["P2", "C1", "C2"]
-    assert ids(["QA"]) == ids(["question"])
-    with pytest.raises(ValueError, match="no tuning task or kind X9"):
+    ids = lambda only=None, mode=None: [t["id"] for t in select_tasks(tasks, only, mode)]
+    assert ids(mode=["easy"]) == ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6"]
+    assert ids(mode=["medium"]) == ["P1", "P2", "P3"] and ids(mode=["HARD"]) == ["C1", "C2"]
+    assert ids(["C2", "p1"], ["easy"]) == ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "P1", "C2"]
+    assert len(ids()) == 11  # neither: every task
+    with pytest.raises(ValueError, match="no tuning task X9 .*use --mode"):
         select_tasks(tasks, ["X9"])
+    with pytest.raises(ValueError, match="no tuning task code"):
+        select_tasks(tasks, ["code"])  # kinds go through --mode
+    with pytest.raises(ValueError, match="no mode extreme"):
+        select_tasks(tasks, None, ["extreme"])

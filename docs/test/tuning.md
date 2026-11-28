@@ -60,7 +60,9 @@ heading and say why.
 
 One run per task is noisy. A difference in the mean score of about 0.5, or
 one task moving a couple of points, may be chance; trust a change that moves
-several tasks the same way, or rerun the tasks it touched with `--only`, which takes task IDs (`--only Q2 C1`) or whole kinds (`--only qa`, `parameter`, `code`).
+several tasks the same way, or rerun the tasks it touched: `--only` takes task IDs (`--only Q2 C1`), and `--mode` whole kinds (`easy` the
+questions, `medium` the parameter experiments, `hard` the code experiments; `--mode easy hard` for two). Given
+both, both run; given neither, every task runs.
 
 ## Runs
 

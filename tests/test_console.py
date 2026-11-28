@@ -73,7 +73,7 @@ def test_a_search_shows_a_magnifying_glass_until_the_next_action():
     watcher({"event": "model_call", "tool_uses": [{"name": "search_papers", "input": {"query": "selfish mining"}}]})
     watcher({"event": "tool_started", "name": "search_papers"})
     watcher({"event": "model_call_started"})
-    assert "\r🔍 Searching selfish mining · " in screen.getvalue()
+    assert "\r⌕ Searching selfish mining · " in screen.getvalue()
     assert lines == ["● search_papers selfish mining"]
     assert "\r₿ Thinking" in screen.getvalue()
 

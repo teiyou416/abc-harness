@@ -167,9 +167,12 @@ def build_parser() -> argparse.ArgumentParser:
     tune = sub.add_parser("tune", help="run the tuning tasks unattended, judge each answer, and sum up the metrics; "
                                        "the script approves every first plan itself")  # fmt: skip
     tune.add_argument("--tasks", type=Path, default=Path("examples/tuning/testset_1.toml"))
-    tune.add_argument("--only", nargs="+", metavar="ID|KIND",
-                      help="run only these tasks (a partial run): task IDs such as Q1 or C2, or whole kinds: "
-                      "qa (the questions), parameter, code")  # fmt: skip
+    tune.add_argument("--only", nargs="+", metavar="ID",
+                      help="run only these tasks (a partial run), by ID, such as Q1 or C2")
+    tune.add_argument("--mode", nargs="+", choices=["easy", "medium", "hard"],
+                      help="run every task of these kinds: easy (questions that need no simulation), medium "
+                      "(experiments on the simulator's parameters), hard (experiments that change its code); "
+                      "with --only, both. Without either, every task runs")  # fmt: skip
     tune.add_argument("--judge-model", default="deepseek-v4-pro",
                       help="the judge; keep it the same across runs (default: deepseek-v4-pro)")  # fmt: skip
     tune.add_argument("--note", default="", help="the change under test, for the record")
@@ -293,9 +296,9 @@ def _tune(
     )
 
     tasks = load_tasks(args.tasks)
-    if args.only:
+    if args.only or args.mode:
         try:
-            tasks = select_tasks(tasks, args.only)
+            tasks = select_tasks(tasks, args.only, args.mode)
         except ValueError as e:
             print(f"error: {e} in {args.tasks}", file=sys.stderr)
             return 2

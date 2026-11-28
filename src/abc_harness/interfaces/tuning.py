@@ -24,7 +24,7 @@ from abc_harness.planning.approval import AutoApprove
 DECIDED_BY = "tuning script"
 QUESTION = "question"  # a task kind that needs no simulation, scored on answer_quality against its reference
 KINDS = (QUESTION, "parameter", "code")
-KIND_NAMES = {"qa": QUESTION, **{kind: kind for kind in KINDS}}  # what --only takes for a whole kind
+MODES = {"easy": QUESTION, "medium": "parameter", "hard": "code"}  # what --mode takes for a whole kind
 NO_RESEARCHER_REPLY = (
     "No researcher is available during this run. Decide yourself, choose the most reasonable reading of the "
     "request, and state that assumption in the plan."
@@ -46,15 +46,23 @@ def load_tasks(path: Path) -> list[dict[str, str]]:
     return tasks
 
 
-def select_tasks(tasks: list[dict[str, str]], names: list[str]) -> list[dict[str, str]]:
-    """The tasks `--only` names, in file order: a task ID, or a kind (`qa` or `question`, `parameter`, `code`)
-    for every task of that kind. Raises ValueError for a name that matches nothing."""
-    ids = {t["id"] for t in tasks}
-    unknown = sorted(n for n in names if n not in ids and n.lower() not in KIND_NAMES)
+def select_tasks(tasks: list[dict[str, str]], ids: list[str] | None = None,
+                 modes: list[str] | None = None) -> list[dict[str, str]]:
+    """The tasks `--only` names by ID and those of each `--mode` (easy: questions, medium: parameter, hard: code),
+    in file order; every task when neither is given. Raises ValueError for an ID or mode that matches nothing."""
+    if not ids and not modes:
+        return tasks
+    known = {t["id"].upper(): t["id"] for t in tasks}
+    unknown = sorted(i for i in ids or [] if i.upper() not in known)
     if unknown:
-        raise ValueError(f"no tuning task or kind {', '.join(unknown)} (kinds: {', '.join(KIND_NAMES)})")
-    kinds = {KIND_NAMES[n.lower()] for n in names if n not in ids}
-    return [t for t in tasks if t["id"] in names or t.get("kind") in kinds]
+        raise ValueError(f"no tuning task {', '.join(unknown)} (tasks: {', '.join(known.values())}); "
+                         "use --mode for a whole kind")  # fmt: skip
+    bad = sorted(m for m in modes or [] if m.lower() not in MODES)
+    if bad:
+        raise ValueError(f"no mode {', '.join(bad)} (modes: {', '.join(MODES)})")
+    wanted = {known[i.upper()] for i in ids or []}
+    kinds = {MODES[m.lower()] for m in modes or []}
+    return [t for t in tasks if t["id"] in wanted or t.get("kind") in kinds]
 
 
 def task_metrics(

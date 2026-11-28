@@ -25,10 +25,10 @@ history.
   opens PDFs from the local library (`papers/`) on demand, parsed by
   MinerU, and keeps papers there with `save_paper`; the harness checks every
   citation. [M4, M4.1, M4.2]
-- The agent changes and tries source in a per-task playground before
-  approval; approval covers the plan's source snapshot, which its runs use;
-  an optional validation check gates the configurations; `abc-harness export`
-  packages the snapshot that ran. [M5; playground since 2026-11-28]
+- The agent changes and tries source in a per-task playground before approval;
+  approval covers its source snapshot, which runs, validation and export use.
+  [M5; playground since 2026-11-28; one tuning round (`tune-20261128-145644`):
+  C1 took 27 calls and 30 min, against 146 calls and 86 min before]
 - M7 (lighter harness): the agent's metric script (`analysis/metrics.py`)
   computes every plan-defined metric from raw output; simulators are data
   (`simulators/<name>.toml` plus the image entrypoint
@@ -116,5 +116,5 @@ history.
 
 ## Next
 
-No milestone is planned after M7. Open: a tuning run of the code tasks with
-the playground, compared with the write tools it replaced, and the checks above.
+No milestone is planned after M7. Open: more tuning rounds of the code tasks
+with the playground (C2 has no comparison yet), and the checks above.

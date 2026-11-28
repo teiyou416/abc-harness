@@ -24,7 +24,7 @@ Write = Callable[[str], None]
 PREVIEW_CHARS = 200
 SPINNER = "₿|"  # a coin turning: its face, then its edge
 SPINNER_COLOR = "\033[38;5;214m"  # bitcoin gold
-MAGNIFIER = "🔍🔎"  # a magnifying glass sweeping left and right while the agent searches
+MAGNIFIER = "⌕"  # a magnifying glass, one cell wide like the coin, while the agent searches
 SEARCH_TOOLS = ("search_files", "search_papers")
 # The ₿ cut out of the coin in the chat's opening screen, before it is scaled.
 COIN_GLYPH = (
@@ -139,12 +139,8 @@ class Console:
                 text = f"\033[32m{prompt}\033[0m {command} · {clock}"
             else:
                 text = f"{prompt} {command} · {clock}"
-        elif self._marker == "search":
-            marker = MAGNIFIER[self._frame // 3 % len(MAGNIFIER)]
-            text = f"{marker} {self.status} · {clock}"
-            text = text if len(text) < width else text[: width - 2] + "…"  # the glass is two cells wide
         else:
-            marker = SPINNER[self._frame % len(SPINNER)]
+            marker = MAGNIFIER if self._marker == "search" else SPINNER[self._frame % len(SPINNER)]
             text = f"{marker} {self.status} · {clock}"
             text = text if len(text) <= width else text[: width - 1] + "…"
             if self.color:

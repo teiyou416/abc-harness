@@ -47,28 +47,28 @@ A task in a chat session that ended without proposing a plan. When it ends, the 
 _Avoid_: chat task, small talk
 
 **Task workspace**:
-`runs/<task_id>/workspace/`, the task's copy of the simulator source, where the agent writes analysis scripts, source edits and scratch files.
+`runs/<task_id>/workspace/`, the host side of a task's code: the original source, the copy of the playground's source and metric script, and the source each batch ran.
 _Avoid_: sandbox, scratch directory
 
 **Execution image**:
-A prebuilt Docker image, one per simulator, holding that simulator at a pinned commit with its dependencies.
+A prebuilt Docker image the agent's work runs in: a run image per simulator, holding that simulator at a pinned commit with its toolchain and the analysis environment, or the playground image, holding every simulator with the same toolchains and analysis environment.
 _Avoid_: container, environment
 
 **Runner**:
-The harness component that executes simulations, sandbox commands, PDF parses, metric and validation scripts, and figures in Docker or Modal.
+The harness component that executes simulations, playground commands, PDF parses, metric and validation scripts, and figures in Docker or Modal.
 _Avoid_: executor, launcher
 
-**Sandbox exec**:
-The tool that runs the agent's own build and test commands inside the execution image after approval.
-_Avoid_: shell, terminal
+**Playground**:
+The task's sandbox from the playground image, where the agent reads, changes, builds and tries the simulator source with `run_command`, before and after approval. Nothing run there counts as a result.
+_Avoid_: sandbox exec, shell, terminal
 
 **Test double**:
 A fake model, runner, simulator, or HTTP response used in tests. Results from a test double are labelled as such.
 _Avoid_: mock (for these project-level fakes)
 
-**Permitted edit**:
-A source file an approved plan lets the agent create or change, with its purpose. Approval covers the scope of the change, not a specific diff.
-_Avoid_: allowed file, patch, change request
+**Code change**:
+The source snapshot in a plan version, which the harness copies from the playground at `propose_plan`, with its diff against the original source and the agent's description of its purpose. Approval covers this exact snapshot, and runs use it.
+_Avoid_: permitted edit, patch, allowed file
 
 **Metric**:
 A quantity a plan measures in every run, given as a name and a definition the researcher approves. The agent's metric script computes it from the run's raw output; capability cards list common ones.
@@ -79,16 +79,16 @@ The plan's test of agent-written code: validation runs of the edited source and 
 _Avoid_: unit test, sanity check, acceptance test
 
 **Edited source**:
-The agent's copy of the simulator source in the task workspace, holding its permitted edits. A configuration runs either the edited source or the original source.
+A plan version's source snapshot, which that version's runs use. A configuration runs either the edited source or the original source.
 _Avoid_: modified simulator, fork, patched source
 
 **Result figure**:
 A figure the agent draws from the task's own results with `make_figure`, kept with the script that drew it. Not to be confused with a figure in a paper, which the agent views.
 _Avoid_: plot, chart, graph
 
-**Plot image**:
-The image that runs metric, validation and figure scripts with read-only inputs and no network.
-_Avoid_: plotting container, matplotlib sandbox
+**Analysis environment**:
+The Python environment in every execution image that runs metric, validation and figure scripts, with read-only inputs and no network.
+_Avoid_: plot image, plotting container, matplotlib sandbox
 
 ## Evidence
 

@@ -4,8 +4,13 @@
 name = "blocksim"
 title = "BlockSim"
 commit = "603361dab49101cdd820dbfd86e19536d841cbae"
-image_tag = "abc-harness-sim:blocksim-603361d"
-docker_context = "docker/blocksim"
+image_tag = "abc-harness-sim:blocksim-603361d-py3.11"
+dockerfile = "docker/blocksim/Dockerfile"  # built with docker/ as its context
 source_path_in_image = "/opt/blocksim/src"
 revision_path_in_image = "/opt/blocksim/REVISION"
 card = "blocksim_card.md"
+# A code change keeps changed original files and new files with these extensions; other new files (bytecode,
+# class files, simulator output) are left out.
+source_extensions = [".py"]
+# Files the entrypoint rewrites before every run (parameters and seed); a code change touching one gets a warning.
+rewritten_files = ["InputsConfig.py", "Main.py"]

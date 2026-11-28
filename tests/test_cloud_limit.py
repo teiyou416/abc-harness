@@ -74,7 +74,7 @@ def test_docker_spends_nothing_and_says_nothing_about_the_cloud(write_plan, tmp_
 
 
 def test_the_modal_runner_charges_each_sandbox_lifetime(tmp_path):
-    runner = ModalRunner(FakeModal(), {s.image_tag: s.docker_context for s in SIMULATORS.values()})
+    runner = ModalRunner(FakeModal(), {s.image_tag: (s.dockerfile, s.dockerfile.parents[1]) for s in SIMULATORS.values()})
     (tmp_path / "run").mkdir()
     runner.run(SIMULATORS["simblock"].image_tag, "t", "r", tmp_path / "run", "x", 5)
     assert runner.spent_usd > 0

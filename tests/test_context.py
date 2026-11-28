@@ -89,8 +89,8 @@ def test_task_state_comes_from_harness_records(tmp_path):
     })  # fmt: skip
     task.add_plan(plan)
     task.review(plan, lambda p: ("approve", ""))
-    (task.workspace.root / "analysis").mkdir(parents=True)
-    shutil.copyfile(EXAMPLE_METRICS / "simblock.py", task.workspace.root / "analysis" / "metrics.py")
+    (task.workspace.root / "playground" / "analysis").mkdir(parents=True)
+    shutil.copyfile(EXAMPLE_METRICS / "simblock.py", task.workspace.root / "playground" / "analysis" / "metrics.py")
     task.execute(plan)
     state = task_state(task, [("How many nodes?", "Ten.")])
     assert f"approve `{plan.version}`" in state

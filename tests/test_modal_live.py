@@ -6,6 +6,7 @@ They need MODAL_TOKEN_ID and MODAL_TOKEN_SECRET in .env. The comparisons with Do
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -16,7 +17,9 @@ from abc_harness.execution.modal_runner import TASK_TAG, ModalRunner, ModalSdk
 from abc_harness.execution.runner import DockerRunner
 from abc_harness.execution.task import new_task_id, run_task
 from abc_harness.execution.trace import read_trace
-from abc_harness.simulators import SIMULATORS
+from abc_harness.simulators import PLAYGROUND_IMAGE, SIMULATORS
+
+ROOT = Path(__file__).resolve().parents[1]
 
 pytestmark = pytest.mark.modal
 SECRET = "sk-ant-test-secret-that-must-not-leak"
@@ -69,10 +72,9 @@ def sdk() -> ModalSdk:
 
 @pytest.fixture(scope="module")
 def runner(sdk) -> ModalRunner:
-    from abc_harness.interfaces.cli import TOOL_IMAGES
+    from abc_harness.interfaces.cli import all_images
 
-    images = {sim.image_tag: sim.docker_context for sim in SIMULATORS.values()}
-    return ModalRunner(sdk, images | {tag: context for context, tag in TOOL_IMAGES.values()})
+    return ModalRunner(sdk, {tag: (dockerfile, context) for tag, dockerfile, context in all_images().values()})
 
 
 def _left(sdk: ModalSdk, task_id: str) -> list:
@@ -138,67 +140,74 @@ def test_the_same_plan_gives_the_same_raw_output_on_modal_and_docker(runner, sdk
     assert results["docker"].runs[0].metrics == results["modal"].runs[0].metrics
 
 
-def test_sandbox_source_is_read_only_and_scratch_is_writable(runner, sdk, tmp_path, monkeypatch):
+def _playground_host(runner, tmp_path):
+    """A host copy and original source as a task's workspace holds them, exported from the BlockSim run image."""
+    host, original = tmp_path / "playground", tmp_path / "original"
+    (host / "src").mkdir(parents=True)
+    (host / "analysis").mkdir()
+    original.mkdir()
+    runner.export(runner.image_info(SIMULATORS["blocksim"].image_tag)["image_id"],
+                  SIMULATORS["blocksim"].source_path_in_image, original / "blocksim")  # fmt: skip
+    shutil.copytree(original / "blocksim", host / "src" / "blocksim")
+    shutil.copyfile(ROOT / "examples" / "metrics" / "blocksim.py", host / "analysis" / "metrics.py")
+    return host, original
 
+
+def test_playground_source_is_writable_the_original_is_not_and_changes_come_back(runner, sdk, tmp_path,
+                                                                                 monkeypatch):  # fmt: skip
     monkeypatch.setenv("ANTHROPIC_API_KEY", SECRET)
-    source, scratch = tmp_path / "src", tmp_path / "scratch"
-    source.mkdir()
-    scratch.mkdir()
-    (source / "code.py").write_text("print('original')\n")
+    host, original = _playground_host(runner, tmp_path)
     command = (
-        "echo changed > /work/src/code.py && echo SOURCE-WRITABLE || echo SOURCE-READ-ONLY; "
+        "echo '# changed' >> /work/src/blocksim/Main.py && echo SOURCE-WRITABLE; "
+        "echo x > /work/original/blocksim/Main.py && echo ORIGINAL-WRITABLE || echo ORIGINAL-READ-ONLY; "
         "echo test > /work/scratch/out.txt && echo SCRATCH-WRITABLE; "
         "env | grep -c -e ANTHROPIC -e MODAL_TOKEN || true; pwd"
     )
     task_id = new_task_id()
-    outcome = runner.sandbox(SIMULATORS["blocksim"].image_tag, task_id, "sandbox-1", source, scratch, command, 60)
+    outcome, back = runner.playground(PLAYGROUND_IMAGE, task_id, "sandbox-1", host, original, tmp_path / "scratch",
+                                      command, 120)  # fmt: skip
     lines = outcome.output.split()
     assert outcome.exit_code == 0, outcome.output
-    assert "SOURCE-READ-ONLY" in lines and "SOURCE-WRITABLE" not in lines
-    assert (source / "code.py").read_text() == "print('original')\n"
-    assert "SCRATCH-WRITABLE" in lines and (scratch / "out.txt").read_text() == "test\n"
-    assert lines[-2:] == ["0", "/work/scratch"]  # no key; scratch is the working directory
+    assert {"SOURCE-WRITABLE", "ORIGINAL-READ-ONLY", "SCRATCH-WRITABLE"} <= set(lines)
+    assert "ORIGINAL-WRITABLE" not in lines and lines[-2:] == ["0", "/work/scratch"]  # no key
+    assert back.changed == ["src/blocksim/Main.py"] and back.error is None
     assert len(_left(sdk, task_id)) == 1  # kept for the task's next command
-    runner.cleanup(task_id)
+    runner.close_playground(task_id)
     assert _left(sdk, task_id) == []
 
 
-def test_sandbox_timeout_stops_the_command_and_the_sandbox_takes_the_next(runner, sdk, tmp_path):
-    task_id = new_task_id()
-    (tmp_path / "s").mkdir()
-    (tmp_path / "scratch").mkdir()
-    outcome = runner.sandbox(IMAGE, task_id, "sandbox-1", tmp_path / "s", tmp_path / "scratch",
-                             "echo started; sleep 120", 3)  # fmt: skip
-    assert outcome.timed_out and "started" in outcome.output
-    outcome = runner.sandbox(IMAGE, task_id, "sandbox-2", tmp_path / "s", tmp_path / "scratch", "echo next", 30)
-    assert outcome.exit_code == 0 and "next" in outcome.output
-    runner.cleanup(task_id)
-    assert _left(sdk, task_id) == []
-
-
-def test_sandbox_commands_reuse_one_sandbox_and_move_only_changes(runner, sdk, tmp_path):
+def test_playground_commands_reuse_one_sandbox_and_abc_try_measures_a_run(runner, sdk, tmp_path):
     import time
 
     task_id = new_task_id()
-    source, scratch = tmp_path / "src", tmp_path / "scratch"
-    source.mkdir()
-    scratch.mkdir()
-    (source / "code.py").write_text("v1\n")
-    (scratch / "big.bin").write_bytes(b"x" * 30_000_000)
+    host, original = _playground_host(runner, tmp_path)
     started = time.monotonic()
-    first = runner.sandbox(IMAGE, task_id, "sandbox-1", source, scratch, "echo built > built.txt; rm big.bin", 60)
+    first, _ = runner.playground(PLAYGROUND_IMAGE, task_id, "sandbox-1", host, original, tmp_path / "scratch",
+                                 "echo built > built.txt", 60)  # fmt: skip
     first_seconds = time.monotonic() - started
-    (source / "code.py").write_text("v2\n")
-    (scratch / "host.txt").write_text("from host\n")
     started = time.monotonic()
-    second = runner.sandbox(IMAGE, task_id, "sandbox-2", source, scratch,
-                            "cat /work/src/code.py host.txt built.txt; ls", 60)  # fmt: skip
+    second, back = runner.playground(PLAYGROUND_IMAGE, task_id, "sandbox-2", host, original, tmp_path / "scratch",
+                                     """cat built.txt; abc-try blocksim '{"simTime": 3600, "HASH_POWERS": [40, 60]}' 3""",
+                                     300)  # fmt: skip
     second_seconds = time.monotonic() - started
     assert first.exit_code == 0 and second.exit_code == 0, (first.output, second.output)
-    assert second.output.split() == ["v2", "from", "host", "built", "built.txt", "host.txt"]
-    assert sorted(p.name for p in scratch.iterdir()) == ["built.txt", "host.txt"]
-    assert len(_left(sdk, task_id)) == 1
-    assert second_seconds < first_seconds, (first_seconds, second_seconds)
+    assert second.output.startswith("built\n") and "entrypoint exit code: 0" in second.output
+    assert "stale_rate" in json.loads(second.output.split("exit code 0) ---\n", 1)[1])
+    assert back.changed == [] and len(_left(sdk, task_id)) == 1
+    assert second_seconds < first_seconds + 60, (first_seconds, second_seconds)
+    runner.cleanup(task_id)
+    assert _left(sdk, task_id) == []
+
+
+def test_playground_timeout_stops_the_command_and_the_playground_takes_the_next(runner, sdk, tmp_path):
+    task_id = new_task_id()
+    host, original = _playground_host(runner, tmp_path)
+    outcome, _ = runner.playground(PLAYGROUND_IMAGE, task_id, "sandbox-1", host, original, tmp_path / "scratch",
+                                   "echo started; sleep 120", 3)  # fmt: skip
+    assert outcome.timed_out and "started" in outcome.output
+    outcome, _ = runner.playground(PLAYGROUND_IMAGE, task_id, "sandbox-2", host, original, tmp_path / "scratch",
+                                   "echo next", 30)  # fmt: skip
+    assert outcome.exit_code == 0 and "next" in outcome.output
     runner.cleanup(task_id)
     assert _left(sdk, task_id) == []
 
@@ -214,7 +223,7 @@ def _task_with_results(runner, tmp_path):
     (task.artifact_dir / "plan.json").write_text(json.dumps(plan))
     records = [RunRecord(f"{c}__seed-{s}", c, s, {}, status="completed", metrics={"stale_rate": v})
                for c, s, v in [("base", 1, 0.01), ("base", 2, 0.012), ("slow", 1, 0.05), ("slow", 2, 0.058)]]  # fmt: skip
-    task.executions = [SimpleNamespace(plan=None, records=records, validation_records=[], validation=None)]
+    task.executions = [SimpleNamespace(plan=SimpleNamespace(simulator="simblock"), records=records, validation_records=[], validation=None)]
     return task
 
 

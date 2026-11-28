@@ -85,6 +85,11 @@ EXAMPLE_METRICS = Path(__file__).resolve().parents[2] / "examples" / "metrics"
 
 
 def write_metrics(simulator: str = "simblock", script: str | None = None) -> ModelTurn:
-    """The agent writes its metric script: by default the simulator's example."""
+    """The agent writes its metric script in the playground: by default the simulator's example."""
     content = script if script is not None else (EXAMPLE_METRICS / f"{simulator}.py").read_text()
-    return tool_turn("write_file", {"path": "analysis/metrics.py", "content": content})
+    return tool_turn("run_command", {"command": write_command("/work/analysis/metrics.py", content)})
+
+
+def write_command(path: str, content: str) -> str:
+    """A shell command that writes `content` to `path` in the playground."""
+    return f"mkdir -p $(dirname {path}) && cat > {path} <<'ABC_EOF'\n{content.rstrip(chr(10))}\nABC_EOF"

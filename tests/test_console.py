@@ -40,7 +40,8 @@ def test_a_status_line_shows_the_current_action_and_milestones_stay(tmp_path):
     # Lasting lines: each tool call, the approval, and the final answer; not each model call or run.
     assert lines[:2] == ["● describe_simulator blocksim", "● propose_plan blocksim"]
     assert lines[2].startswith("✓ Plan ") and "approved (4 runs)" in lines[2]
-    assert lines[3:] == ["● write_file analysis/metrics.py", "● run_plan", "Done."]
+    assert lines[3].startswith("● run_command mkdir -p $(dirname /work/analysis/metrics.py)")
+    assert lines[4:] == ["● run_plan", "Done."]
     # The status line is redrawn in place (\r) and says what is happening now.
     drawn = [part.split(" · ")[0][2:] for part in screen.split("\r") if " · " in part]
     states = [s for i, s in enumerate(drawn) if i == 0 or s != drawn[i - 1]]
@@ -115,8 +116,8 @@ def test_agent_summary_counts_model_calls_tokens_and_tools(tmp_path):
 def test_every_tool_image_has_a_build_context():
     from abc_harness.interfaces.cli import TOOL_IMAGES
 
-    for name, (context, _) in TOOL_IMAGES.items():
-        assert (context / "Dockerfile").is_file(), name
+    for name, (_, dockerfile, context) in TOOL_IMAGES.items():
+        assert dockerfile.is_file() and dockerfile.is_relative_to(context), name
 
 
 def test_estimated_cost_prices_each_call_from_its_usage(tmp_path):

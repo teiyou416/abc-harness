@@ -80,7 +80,7 @@ def test_approved_plan_runs_and_summary_reaches_the_report(tmp_path):
     assert "## Agent summary" in report and "The fast configuration produced orphans." in report
     summary = summarize_trace(result.artifact_dir / "trace.jsonl")
     assert summary["model_calls"] == 5
-    assert summary["tool_calls"] == {"describe_simulator": 1, "propose_plan": 1, "write_file": 1, "run_plan": 1}
+    assert summary["tool_calls"] == {"describe_simulator": 1, "propose_plan": 1, "run_command": 1, "run_plan": 1}
 
 
 def test_revision_needs_fresh_approval_and_old_version_cannot_run(tmp_path):

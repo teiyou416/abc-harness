@@ -9,7 +9,7 @@ from doubles.fake_runner import FakeRunner
 from doubles.scripted_model import EXAMPLE_METRICS, ScriptedModel, last_tool_result, text_turn, tool_turn, write_metrics
 from test_agent import decisions, plan_input
 from test_agent import run as run_simblock
-from test_edits import STRATEGY, edit_plan
+from test_edits import change, edit_plan
 from test_edits import run as run_blocksim
 
 from abc_harness.execution.task import MAX_PLANS
@@ -68,24 +68,24 @@ def test_a_selection_outside_the_plan_is_refused(tmp_path):
     assert runner.runs == []
 
 
-def test_changed_source_is_validated_again_before_it_runs(tmp_path):
+def test_a_fix_after_approval_runs_only_as_a_new_plan_version_validated_again(tmp_path):
+    fixed = edit_plan(configurations=[{"name": "selfish2"}, {"name": "honest2", "edits": False}])
     steps = [
-        tool_turn("propose_plan", edit_plan()),
-        tool_turn("write_file", {"path": STRATEGY, "content": "SELFISH = True\n"}),
-        write_metrics("blocksim"),
+        change(), write_metrics("blocksim"), tool_turn("propose_plan", edit_plan()),
         run_part(seeds=[1]),
-        tool_turn("edit_file", {"path": STRATEGY, "old_text": "True", "new_text": "True  # tuned\n"}),
-        run_part(),
+        change("SELFISH = True  # tuned\n"),
+        run_part(seeds=[2]),  # the approved snapshot, not the change
+        tool_turn("propose_plan", fixed), run_part(),
         text_turn("Done."),
-    ]
+    ]  # fmt: skip
     result, runner, _ = run_blocksim(steps, tmp_path)
     assert result.status == "completed", result.stop_reason
     validations = [r for r in runner.runs if r.startswith("validation-")]
-    assert len(validations) == 2 and runner.runs.index(validations[1]) > runner.runs.index("selfish__seed-1")
+    assert len(validations) == 2 and runner.runs.index(validations[1]) > runner.runs.index("selfish__seed-2")
     sources = {r.run_id: r.source_sha256 for r in result.runs}
-    assert sources["selfish__seed-1"] != sources["selfish__seed-2"] and sources["honest__seed-1"] is None
-    d = result.artifact_dir
-    assert len(list((d / "changes").glob("edits-*.diff"))) == 2
+    assert sources["selfish__seed-1"] == sources["selfish__seed-2"] != sources["selfish2__seed-1"]
+    assert sources["honest__seed-1"] is None
+    assert len(list((result.artifact_dir / "changes").glob("code-*.diff"))) == 2
 
 
 def second_plan(**overrides):

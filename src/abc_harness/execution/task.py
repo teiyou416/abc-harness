@@ -25,11 +25,12 @@ from abc_harness import __version__
 from abc_harness.execution import metrics as metric_scripts
 from abc_harness.execution.limits import Budget, LimitReached
 from abc_harness.execution.metrics import MetricError
+from abc_harness.execution.playground import CopyBack, commit
 from abc_harness.execution.report import write_json, write_report
 from abc_harness.execution.results import publish, results_root
 from abc_harness.execution.runner import Runner, RunnerError, RunOutcome
 from abc_harness.execution.trace import Trace
-from abc_harness.execution.workspace import FROZEN_HASH_FILE, Workspace, write_diff
+from abc_harness.execution.workspace import SCRIPT, Snapshot, SnapshotError, Workspace, write_diff
 from abc_harness.literature.pdf import (
     OUTPUT_FILE,
     PARSE_TIMEOUT_SECONDS,
@@ -38,9 +39,9 @@ from abc_harness.literature.pdf import (
     PdfError,
     figure_images,
 )
-from abc_harness.planning.approval import NotApproved, read_decisions, record_decision, require_approval
+from abc_harness.planning.approval import read_decisions, record_decision, require_approval
 from abc_harness.planning.plan import Plan, SimulationRunSpec, canonical_json, load_plan
-from abc_harness.simulators import OUTPUT_DIR, PARAMS_FILE, get_simulator
+from abc_harness.simulators import OUTPUT_DIR, PARAMS_FILE, PLAYGROUND_IMAGE, SIMULATORS, get_simulator
 
 # A decision function shows the plan to the researcher and returns
 # ("approve" | "revise" | "reject", comment).
@@ -75,7 +76,7 @@ class RunRecord:
     error: str | None = None
     metric_script: str | None = None  # the kept analysis/metrics-<sha>.py that computed `metrics`
     plan_version: str | None = None  # the plan the run belongs to
-    source_sha256: str | None = None  # the edited source it ran, for a run on edited source
+    source_sha256: str | None = None  # the source snapshot it ran, for a run on edited source
 
 
 @dataclass
@@ -134,7 +135,7 @@ class Task:
         self.plans: dict[str, Plan] = {}
         self.executions: list[Execution] = []  # the plans this task ran, in order (at most MAX_PLANS)
         self.summary: str | None = None
-        self.sandbox_calls = 0
+        self.sandbox_calls = 0  # playground commands
         self.figure_calls = 0
         self.metric_calls = 0
         self.workspace = Workspace(self.artifact_dir, runner)
@@ -167,12 +168,18 @@ class Task:
         return self.executions[-1].validation if self.executions else None
 
     def simulator_image(self, simulator_name: str) -> str:
-        """The image ID this task uses for a simulator: the one its image tag points to the first time the task
-        asks, kept for the rest of the task, so the source the agent reads, the sandbox, and the runs share one
+        """The run image ID this task uses for a simulator: the one its image tag points to the first time the task
+        asks, kept for the rest of the task, so the original source, the runs, and their metric scripts share one
         image. Plans do not pin it; the manifest records it. Raises RunnerError when the image is missing."""
         if simulator_name not in self.images:
             self.images[simulator_name] = self.runner.image_info(get_simulator(simulator_name).image_tag)["image_id"]
         return self.images[simulator_name]
+
+    def playground_image(self) -> str:
+        """The playground image ID this task uses, resolved once like a run image."""
+        if "playground" not in self.images:
+            self.images["playground"] = self.runner.image_info(PLAYGROUND_IMAGE)["image_id"]
+        return self.images["playground"]
 
     def check_cloud(self) -> None:
         """Charge what the runner spent on sandboxes since the last check, then stop at the cloud spend limit.
@@ -192,8 +199,8 @@ class Task:
         return True
 
     def record_image(self, name: str, image_id: str) -> None:
-        """Keep, once per task, the ID and the versions file of an image the task ran: a simulator (at its first
-        sandbox command or run, so never before approval), `plot`, or `pdf-parser` (at their first use). The versions file lists what the image holds (its Python and system packages and the
+        """Keep, once per task, the ID and the versions file of an image the task ran: a simulator's run image (at
+        its first run or metric script), `playground`, or `pdf-parser` (at their first use). The versions file lists what the image holds (its Python and system packages and the
         simulator commit or model snapshot), so a result can be traced to its environment without pinning
         it. An image built before versions files existed gets no file, and the manifest says so."""
         images = self.manifest.setdefault("images", {})
@@ -217,27 +224,23 @@ class Task:
             return None
         return self.plans.get(decisions[-1].plan_version)
 
-    def original_source(self, simulator_name: str) -> Path:
-        """The simulator source for reading, exported from the image its tag points to now."""
-        image = self.simulator_image(simulator_name)
-        self.started_containers = True
-        return self.workspace.original(simulator_name, image)
-
-    def sandbox(self, plan: Plan, command: str, timeout_seconds: float) -> tuple[RunOutcome, str]:
-        """Sandbox exec for an approved plan with permitted edits. Returns (outcome, saved log path)."""
-        require_approval(self.artifact_dir, plan.version)
-        assert plan.permitted_paths
-        image = self.simulator_image(plan.simulator)
-        self.record_image(plan.simulator, image)
-        edited = self.workspace.edited(plan.simulator, image)
+    def playground(self, command: str, timeout_seconds: float) -> tuple[RunOutcome, str, CopyBack]:
+        """One playground command, before or after approval. The changed source and metric script come back to the
+        host copy all at once, or not at all. Returns (outcome, saved log path, what came back)."""
+        image = self.playground_image()
+        self.record_image("playground", image)
+        self.workspace.prepare_playground({name: self.simulator_image(name) for name in SIMULATORS})
         self.sandbox_calls += 1
         name = f"sandbox-{self.sandbox_calls}"
         self.check_cloud()
         timeout = min(timeout_seconds, self.budget.remaining_seconds)
         self.started_containers = True
         self.trace.event("sandbox_started", call=self.sandbox_calls, command=command, timeout_seconds=timeout)
-        outcome = self.runner.sandbox(image, self.task_id, name, edited, self.workspace.scratch_dir,
-                                      command, timeout)  # fmt: skip
+        outcome, copy_back = self.runner.playground(image, self.task_id, name, self.workspace.playground_dir,
+                                                    self.workspace.originals_dir, self.workspace.scratch_dir,
+                                                    command, timeout)  # fmt: skip
+        if copy_back.error is None and (copy_back.files or copy_back.deleted):
+            commit(self.workspace.playground_dir, copy_back)
         log = Path("sandbox") / f"{self.sandbox_calls:03d}.log"
         (self.artifact_dir / log).parent.mkdir(exist_ok=True)
         status = "timed out" if outcome.timed_out else f"exit code {outcome.exit_code}"
@@ -245,11 +248,26 @@ class Task:
                                              f"{outcome.duration_seconds:.1f}s]\n", encoding="utf-8")  # fmt: skip
         self.trace.event("sandbox_finished", call=self.sandbox_calls, exit_code=outcome.exit_code,
                          timed_out=outcome.timed_out, duration_seconds=round(outcome.duration_seconds, 3),
-                         log=str(log), output_tail=outcome.output[-2000:])  # fmt: skip
+                         log=str(log), output_tail=outcome.output[-2000:], changed=copy_back.changed,
+                         refused=copy_back.refused, copy_back_error=copy_back.error)  # fmt: skip
         if outcome.timed_out and timeout < timeout_seconds:
             raise LimitReached("time", f"active runtime ran out during sandbox command {self.sandbox_calls}")
         self.check_cloud()
-        return outcome, str(log)
+        return outcome, str(log), copy_back
+
+    def pause_playground(self) -> None:
+        """Close the playground while the agent waits for the researcher, so it costs nothing; the next command
+        reopens it from the host copy."""
+        if self.sandbox_calls:
+            try:
+                self.runner.close_playground(self.task_id)
+            except Exception as e:  # noqa: BLE001 - Modal ends it at its idle timeout anyway
+                self.trace.event("playground_close_failed", error=f"{type(e).__name__}: {e}")
+            self.check_cloud()
+
+    def take_snapshot(self, simulator_name: str) -> Snapshot | None:
+        """The plan's code change from the host copy of the playground, kept under its hash."""
+        return self.workspace.snapshot(simulator_name)
 
     def cached_pdf_output(self, pdf: Path) -> Path | None:
         """The parser output of an earlier parse of this PDF's bytes by the current parser image, if any."""
@@ -332,6 +350,7 @@ class Task:
 
     def review(self, plan: Plan, decide: DecideFn) -> tuple[str, str]:
         """Show a plan to the researcher, outside the active-runtime budget, and record the decision."""
+        self.pause_playground()
         self.trace.event("human_wait_started", reason="plan_review", plan_version=plan.version)
         with self.budget.waiting_for_human():
             decision, comment = decide(plan)
@@ -346,7 +365,8 @@ class Task:
         """Run missing selections, or explicitly measure selected saved outputs of this plan."""
         require_approval(self.artifact_dir, plan.version)
         if plan.legacy:
-            raise RunRefused("this plan is from before metric scripts and cannot run again")
+            raise RunRefused("this plan is from an earlier harness (before metric scripts or source snapshots) and "
+                             "cannot run again")
         selected = _selection(plan, configurations, seeds)
         try:
             if remeasure_with is None:
@@ -372,8 +392,8 @@ class Task:
         self.manifest["metric_script"] = script
         original = self.workspace.original(plan.simulator, image)
         edited, source = None, None
-        if plan.permitted_paths:
-            edited, source = self._freeze_edits(plan, image)
+        if plan.source_snapshot:
+            edited, source = self._use_snapshot(plan)
             if plan.validation and not self._validate(execution, simulator, edited, source, script):
                 return
 
@@ -443,28 +463,21 @@ class Task:
                          simulator_revision=self.manifest["simulator_revision"])  # fmt: skip
         return execution
 
-    def _freeze_edits(self, plan: Plan, image: str) -> tuple[Path, str]:
-        """Check and record the edited source as it is now: only permitted files changed, the diff saved under
-        its hash. Returns (the edited tree, its SHA-256)."""
-        edited = self.workspace.edited(plan.simulator, image)
-        changed = self.workspace.changed_files(plan.simulator)
-        outside = [f for f in changed if f not in plan.permitted_paths]
-        if outside:
-            raise NotApproved(f"the edited source changes files the approved plan does not permit: "
-                              f"{', '.join(outside)}")  # fmt: skip
-        source = _tree_sha256(edited)
-        diff = self.artifact_dir / "changes" / "edits.diff"
-        self.workspace.save_diff(plan.simulator, diff)
-        shutil.copyfile(diff, diff.with_name(f"edits-{source[:12]}.diff"))
-        frozen = self.workspace.frozen_dir
-        if (frozen / FROZEN_HASH_FILE).exists() and (frozen / FROZEN_HASH_FILE).read_text() != source:
-            shutil.rmtree(frozen)
-        if not frozen.exists():
-            shutil.copytree(edited, frozen / "src")
-            (frozen / FROZEN_HASH_FILE).write_text(source, encoding="utf-8")
-        self.manifest["edited_files"] = changed
-        self.trace.event("edits_frozen", files=changed, source_sha256=source)
-        return edited, source
+    def _use_snapshot(self, plan: Plan) -> tuple[Path, str]:
+        """The approved source snapshot, checked against its hash; its diff is saved beside the plan's."""
+        sha = plan.source_snapshot
+        assert sha is not None
+        try:
+            snapshot = self.workspace.snapshot_path(sha)
+        except SnapshotError as e:
+            raise RunRefused(str(e)) from e
+        files = plan.code_change["files"] if plan.code_change else []
+        diff = self.artifact_dir / "changes" / f"code-{sha[:12]}.diff"
+        if not diff.exists():
+            write_diff(self.workspace.originals_dir / plan.simulator, snapshot, files, diff)
+        self.manifest.update(edited_files=files, source_snapshot=sha)
+        self.trace.event("snapshot_used", files=files, source_sha256=sha)
+        return snapshot, sha
 
     def _validate(self, execution: Execution, simulator: Any, edited: Path, source: str, script: str) -> bool:
         """Reuse validation raw output for this source and check it with this metric script."""
@@ -511,7 +524,7 @@ class Task:
                 self.started_containers = True
             try:
                 passed, output, kept = metric_scripts.check(
-                    self, check["script"], {r.run_id: (self.artifact_dir / "raw" / r.run_id, r.metrics) for r in runs})
+                    self, execution.plan.simulator, check["script"], {r.run_id: (self.artifact_dir / "raw" / r.run_id, r.metrics) for r in runs})
             except MetricError as e:
                 output = str(e)
         execution.validation = {"plan_version": execution.plan.version, "passed": passed, "output": output,
@@ -608,7 +621,8 @@ class Task:
             name = f"metrics-{self.metric_calls}"
         self.started_containers = True
         try:
-            values = metric_scripts.compute(self, script, self.artifact_dir / "raw" / record.run_id, plan.metrics, name)
+            values = metric_scripts.compute(self, plan.simulator, script, self.artifact_dir / "raw" / record.run_id,
+                                            plan.metrics, name)  # fmt: skip
             record.status, record.error, record.metrics = "completed", None, values
         except MetricError as e:
             record.status, record.error, record.metrics = "failed", f"metric script: {e}", {}
@@ -688,7 +702,7 @@ def run_task(
         if decision != "approve":
             status, stop_reason = REJECTED, "plan rejected by researcher"
         else:
-            script = task.workspace.root / metric_scripts.SCRIPT
+            script = task.workspace.root / SCRIPT
             script.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(metric_script, script)
             status, stop_reason = task.execute(plan)
@@ -747,11 +761,3 @@ def _selection(plan: Plan, configurations: list[str] | None, seeds: list[int] | 
     if stray:
         raise RunRefused(f"the plan has no seed {', '.join(map(str, stray))}; it has {plan.data['seeds']}")
     return {(c, s) for c in (configurations or names) for s in (seeds or plan.data["seeds"])}
-
-
-def _tree_sha256(root: Path) -> str:
-    """One hash of every file's path and content under root."""
-    digest = hashlib.sha256()
-    for path in sorted(p for p in root.rglob("*") if p.is_file()):
-        digest.update(path.relative_to(root).as_posix().encode() + b"\0" + path.read_bytes() + b"\0")
-    return digest.hexdigest()

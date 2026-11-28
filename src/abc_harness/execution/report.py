@@ -320,18 +320,19 @@ def _text_source(library: Library, paper_id: str) -> str:
 
 def _code_changes(artifact_dir: Path, plan: Plan, manifest: dict[str, Any]) -> list[str]:
     """The agent's edits, the validation check that gated the experiment, and the sandbox commands it ran."""
-    if not plan.permitted_paths:
+    change = plan.code_change if not plan.legacy else None
+    if not change:
         return []
     lines = ["", "## Code changes and validation", ""]
-    edited = manifest.get("edited_files")
-    if edited is None:
-        lines.append("The plan was not executed, so the edited source was never frozen.")
-    elif edited:
-        lines.append(f"The agent changed {', '.join(f'`{f}`' for f in edited)}. Full diff against the pinned "
-                     "revision: [changes/edits.diff](changes/edits.diff). Export the source with "
-                     f"`uv run abc-harness export {artifact_dir}`.")  # fmt: skip
+    sha = change["source_snapshot"]
+    diff = f"changes/code-{sha[:12]}.diff"
+    lines.append(f"Code change: {change['description']}")
+    if manifest.get("source_snapshot") != sha:
+        lines.append(f"The plan's source snapshot `{sha[:12]}` never ran, so no diff was saved for it.")
     else:
-        lines.append("The plan permitted edits, but the agent changed no file.")
+        lines.append(f"The runs used source snapshot `{sha[:12]}`, which changes "
+                     f"{', '.join(f'`{f}`' for f in change['files'])}. Full diff against the pinned revision: "
+                     f"[{diff}]({diff}). Export the source with `uv run abc-harness export {artifact_dir}`.")  # fmt: skip
     check = plan.validation
     result_path = artifact_dir / "validation.json"
     if check is None:
@@ -354,11 +355,10 @@ def _code_changes(artifact_dir: Path, plan: Plan, manifest: dict[str, Any]) -> l
                            "Runs, raw output, and the script's output: [validation.json](validation.json).")]  # fmt: skip
             if result.get("output"):
                 lines += ["", "```text", result["output"], "```"]
-    elif check is not None and edited is not None:
+    elif check is not None and manifest.get("source_snapshot") == sha:
         lines += ["", "The validation check did not finish."]
     logs = sorted((artifact_dir / "sandbox").glob("*.log")) if (artifact_dir / "sandbox").exists() else []
     if logs:
-        lines += ["", (f"The agent ran {len(logs)} sandbox commands to build and test its code "
-                       "([sandbox/](sandbox/)); their output is not a result. Its test files are in "
-                       "[workspace/scratch/](workspace/scratch/).")]  # fmt: skip
+        lines += ["", (f"The agent ran {len(logs)} playground commands to read, change and try the code "
+                       "([sandbox/](sandbox/)); their output is not a result.")]  # fmt: skip
     return lines

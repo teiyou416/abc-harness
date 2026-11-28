@@ -1,4 +1,5 @@
-"""M5: permitted edits, sandbox exec, the validation check, and export, with FakeRunner and ScriptedModel."""
+"""Code changes: the playground, source snapshots, the validation check, and export, with FakeRunner and
+ScriptedModel (docs/project-spec.md, "Code changes" and "Playground")."""
 
 from __future__ import annotations
 
@@ -11,9 +12,9 @@ from doubles.metrics import mean_check, metrics
 from doubles.scripted_model import (
     ScriptedModel,
     last_tool_result,
-    run_last_proposed,
     text_turn,
     tool_turn,
+    write_command,
     write_metrics,
 )
 
@@ -22,23 +23,32 @@ from abc_harness.execution.export import ExportError, export_task
 from abc_harness.execution.limits import Budget
 from abc_harness.execution.runner import RunnerError, RunOutcome
 from abc_harness.execution.trace import read_trace
-from abc_harness.planning.plan import PlanError, validate_plan
+from abc_harness.planning.plan import Plan, PlanError, validate_plan
 
 STRATEGY = "Models/Bitcoin/Strategy.py"
 BASE = {"simTime": 86400, "HASH_POWERS": [50, 20, 30]}
+FAKE_SNAPSHOT = "0" * 64
 
 
 def edit_plan(**overrides):
+    """A plan with a code change, as the agent proposes it: the description only."""
     plan = {
         "title": "Selfish mining", "question": "q", "simulator": "blocksim",
         "rationale": "BlockSim lacks selfish mining (BS-N2); SimBlock too (SB-N1).", "seeds": [1, 2],
         "metrics": metrics("stale_rate", "node0_block_share"), "run_timeout_seconds": 30, "baseline": BASE,
         "configurations": [{"name": "selfish"}, {"name": "honest", "edits": False}],
-        "permitted_edits": [{"path": STRATEGY, "purpose": "node 0 withholds blocks"}],
+        "code_change": {"description": "Strategy.py: node 0 withholds blocks"},
         "validation": {"description": "Eyal and Sirer closed form", "params": {"HASH_POWERS": [1, 2]}, "seeds": [7],
                        "script": mean_check("node0_block_share", 0.625, 0.01)},
     }  # fmt: skip
     plan.update(overrides)
+    return plan
+
+
+def filled(plan):
+    """The plan as the harness fills it from a snapshot, for checks that need no playground."""
+    if plan.get("code_change"):
+        plan = {**plan, "code_change": {**plan["code_change"], "source_snapshot": FAKE_SNAPSHOT, "files": [STRATEGY]}}
     return plan
 
 
@@ -56,44 +66,55 @@ def said(model, call):
     return content if isinstance(content, str) else content[0]["text"]
 
 
-@pytest.mark.parametrize(("change", "message"), [
+def change(content="SELFISH = True\n", path=STRATEGY):
+    """A playground command that writes one source file of BlockSim."""
+    return tool_turn("run_command", {"command": write_command(f"/work/src/blocksim/{path}", content)})
+
+
+@pytest.mark.parametrize(("change_", "message"), [
     ({"validation": {"description": "incomplete"}}, "validation check needs exactly"),
-    ({"permitted_edits": [], "configurations": [{"name": "a"}]}, "validation check belongs"),
-    ({"permitted_edits": [{"path": "../evil.py", "purpose": "x"}]}, "plain path"),
-    ({"permitted_edits": [{"path": "/etc/passwd", "purpose": "x"}]}, "plain path"),
-    ({"permitted_edits": [{"path": STRATEGY}]}, "path and a purpose"),
+    ({"code_change": None, "configurations": [{"name": "a"}]}, "validation check belongs"),
+    ({"code_change": {"description": " "}}, "needs a description"),
     ({"validation": {**edit_plan()["validation"], "script": "def f(:"}}, "validation script is not valid Python"),
     ({"validation": {**edit_plan()["validation"], "script": " "}}, "validation script must be Python source"),
 ])  # fmt: skip
-def test_edit_plans_are_validated(change, message):
-    data = edit_plan(**change)
+def test_code_change_plans_are_validated(change_, message):
+    data = filled(edit_plan(**change_))
     data = {k: v for k, v in data.items() if v is not None}
+    if isinstance(change_.get("code_change"), dict):
+        data["code_change"] = {**change_["code_change"], "source_snapshot": FAKE_SNAPSHOT, "files": [STRATEGY]}
     with pytest.raises(PlanError, match=message):
         validate_plan(data)
 
 
-def test_edits_flag_needs_permitted_edits():
-    data = edit_plan(configurations=[{"name": "a", "edits": False}])
-    del data["permitted_edits"], data["validation"]
-    with pytest.raises(PlanError, match="only when the plan has permitted edits"):
+def test_a_snapshot_hash_must_be_the_harness_s():
+    data = filled(edit_plan())
+    data["code_change"]["source_snapshot"] = "abc"
+    with pytest.raises(PlanError, match="SHA-256"):
         validate_plan(data)
 
 
-def test_review_shows_edits_validation_and_which_source_each_configuration_runs():
-    text = validate_plan(edit_plan()).render()
-    assert f"{STRATEGY}: node 0 withholds blocks" in text
+def test_edits_flag_needs_a_code_change():
+    data = edit_plan(configurations=[{"name": "a", "edits": False}])
+    del data["code_change"], data["validation"]
+    with pytest.raises(PlanError, match="only when the plan has a code change"):
+        validate_plan(data)
+
+
+def test_review_shows_the_change_validation_and_which_source_each_configuration_runs():
+    text = validate_plan(filled(edit_plan())).render()
+    assert "Code change (source snapshot 000000000000; the runs use exactly this):" in text
+    assert "Strategy.py: node 0 withholds blocks" in text and f"files: {STRATEGY}" in text
     assert "passes if this script exits 0" in text and "| print(f\"mean node0_block_share" in text
     assert "honest: baseline [original source]" in text and "selfish: baseline [edited source]" in text
 
 
 def coding_steps(plan=None):
     return [
-        tool_turn("read_file", {"path": "source/blocksim/"}),
-        tool_turn("propose_plan", plan or edit_plan()),
-        tool_turn("write_file", {"path": STRATEGY, "content": "SELFISH = True\n"}),
-        tool_turn("write_file", {"path": "scratch/test_strategy.py", "content": "assert True\n"}),
-        tool_turn("run_command", {"command": "python /work/scratch/test_strategy.py"}),
+        tool_turn("run_command", {"command": "ls /work/src/blocksim && grep -rn 'def ' /work/src/blocksim/Main.py"}),
+        change(),
         write_metrics("blocksim"),
+        tool_turn("propose_plan", plan or edit_plan()),
         run_last_proposed_after_tools,
         text_turn("Done."),
     ]
@@ -109,30 +130,101 @@ def run_last_proposed_after_tools(messages):
     raise AssertionError("no plan proposed")
 
 
-def test_agent_writes_tests_validates_and_runs_both_sources(tmp_path):
+def test_agent_changes_tries_validates_and_runs_both_sources(tmp_path):
     seen = {}
     runner = FakeRunner(inspect=lambda run_id, workdir: seen.setdefault(run_id, (workdir / "src" / STRATEGY).exists()))
     result, runner, model = run(coding_steps(), tmp_path, runner)
     assert result.status == "completed", result.stop_reason
-    assert "InputsConfig.py (" in said(model, 1)  # the source listing before approval
-    validation = next(r for r in seen if r.startswith("validation-"))  # named after the edited source's hash
+    assert "InputsConfig.py" in said(model, 1)  # the source listing, before any approval
+    assert f"[saved changes under /work: src/blocksim/{STRATEGY}]" in said(model, 2)
+    validation = next(r for r in seen if r.startswith("validation-"))  # named after the snapshot's hash
     assert seen == {validation: True, "selfish__seed-1": True, "selfish__seed-2": True,
                     "honest__seed-1": False, "honest__seed-2": False}  # fmt: skip
     assert runner.runs[0] == validation and validation.endswith("__seed-7")
-    assert runner.sandbox_calls == ["python /work/scratch/test_strategy.py"]
     d = result.artifact_dir
-    assert "+SELFISH = True" in (d / "changes" / "edits.diff").read_text()
-    assert (d / "workspace" / "scratch" / "test_strategy.py").exists()
-    assert "$ python /work/scratch/test_strategy.py" in (d / "sandbox" / "001.log").read_text()
+    plan = json.loads((d / "plan.json").read_text())
+    sha = plan["code_change"]["source_snapshot"]
+    assert plan["code_change"]["files"] == [STRATEGY] and validation.endswith(f"-{sha[:8]}__seed-7")
+    diff = (d / "changes" / f"code-{sha[:12]}.diff").read_text()
+    assert f"--- /dev/null\n+++ b/src/{STRATEGY}" in diff and "+SELFISH = True" in diff
+    assert "$ ls /work/src/blocksim" in (d / "sandbox" / "001.log").read_text()
     assert json.loads((d / "validation.json").read_text())["passed"] is True
     report = (d / "report.md").read_text()
     assert "## Code changes and validation" in report and "**passed**" in report and "not a result" in report
     events = [e["event"] for e in read_trace(d / "trace.jsonl")]
-    assert events.index("sandbox_finished") < events.index("edits_frozen") < events.index("validation_finished")
+    assert events.index("sandbox_finished") < events.index("snapshot_used") < events.index("validation_finished")
     archive = export_task(d)
     with tarfile.open(archive) as tar:
         names = tar.getnames()
-    assert f"src/{STRATEGY}" in names and "changes/edits.diff" in names and "validation.json" in names
+    assert f"src/{STRATEGY}" in names and f"changes/code-{sha[:12]}.diff" in names and "validation.json" in names
+
+
+def test_the_review_shows_the_diff_and_the_playground_closes_while_it_waits(tmp_path):
+    reviewed = []
+    steps = [change(), tool_turn("propose_plan", edit_plan()), text_turn("ok")]
+    _, runner, model = run(steps, tmp_path, review=lambda p: reviewed.append(p.render()) or ("revise", "more seeds"))
+    assert "+SELFISH = True" in reviewed[0] and "Diff against the original source:" in reviewed[0]
+    assert runner.closed  # closed for the review
+    result = json.loads(said(model, 2))
+    assert result["code_change_files"] == [STRATEGY] and len(result["source_snapshot"]) == 12
+
+
+def test_a_changed_playground_must_be_described_and_an_unchanged_one_must_not(tmp_path):
+    undescribed = {k: v for k, v in edit_plan(configurations=[{"name": "a"}]).items()
+                   if k not in ("code_change", "validation")}  # fmt: skip
+    steps = [tool_turn("propose_plan", edit_plan()), change(), tool_turn("propose_plan", undescribed),
+             text_turn("ok")]  # fmt: skip
+    _, runner, model = run(steps, tmp_path)
+    assert "matches the original" in said(model, 1)
+    assert "differs from the original" in said(model, 3) and "rm -rf /work/src/blocksim" in said(model, 3)
+    assert runner.runs == []
+
+
+def test_the_review_warns_about_rewritten_files_and_lists_files_left_out(tmp_path):
+    reviewed = []
+    steps = [
+        tool_turn("run_command", {"command": "echo '# note' >> /work/src/blocksim/InputsConfig.py && "
+                                             "touch /work/src/blocksim/result.xlsx"}),
+        change(),
+        tool_turn("propose_plan", edit_plan()),
+        text_turn("ok"),
+    ]  # fmt: skip
+    run(steps, tmp_path, review=lambda p: reviewed.append(p) or ("revise", "x"))
+    plan = reviewed[0]
+    assert plan.code_change["files"] == ["InputsConfig.py", STRATEGY]
+    assert any("InputsConfig.py, which the entrypoint rewrites" in n for n in plan.code_notes)
+    assert any("left out: result.xlsx" in n for n in plan.code_notes)
+    assert "entrypoint rewrites" in plan.render()
+
+
+def test_runs_use_the_approved_snapshot_not_later_playground_changes(tmp_path):
+    seen = {}
+    runner = FakeRunner(inspect=lambda run_id, workdir: seen.setdefault(run_id, (workdir / "src" / STRATEGY).read_text()
+                                                                         if (workdir / "src" / STRATEGY).exists() else None))  # fmt: skip
+    plan = {k: v for k, v in edit_plan(configurations=[{"name": "selfish"}]).items() if k != "validation"}
+    steps = [change(), write_metrics("blocksim"), tool_turn("propose_plan", plan), change("SELFISH = False\n"),
+             run_last_proposed_after_tools, text_turn("Done.")]  # fmt: skip
+    result, _, _ = run(steps, tmp_path, runner)
+    assert result.status == "completed", result.stop_reason
+    assert set(seen.values()) == {"SELFISH = True\n"}
+    with tarfile.open(export_task(result.artifact_dir)) as tar:
+        assert tar.extractfile(f"src/{STRATEGY}").read().decode() == "SELFISH = True\n"
+    assert (result.artifact_dir / "workspace" / "playground" / "src" / "blocksim" / STRATEGY).read_text() == "SELFISH = False\n"
+
+
+def test_a_snapshot_changed_behind_the_harness_s_back_does_not_run(tmp_path):
+    def tamper(messages):
+        snapshots = next((tmp_path / "runs").iterdir()) / "workspace" / "snapshots"
+        target = next(p for p in snapshots.iterdir() if p.name != ".staging")
+        (target / STRATEGY).write_text("tampered\n")
+        return run_last_proposed_after_tools(messages)
+
+    plan = {k: v for k, v in edit_plan().items() if k != "validation"}
+    steps = [change(), write_metrics("blocksim"), tool_turn("propose_plan", plan), tamper,
+             lambda m: text_turn(last_tool_result(m)["content"])]  # fmt: skip
+    _, runner, model = run(steps, tmp_path)
+    assert "missing or changed" in said(model, 4)
+    assert runner.runs == []
 
 
 def test_failed_validation_stops_the_task_before_any_configuration(tmp_path):
@@ -167,101 +259,64 @@ def test_a_check_script_reads_raw_output_and_its_reason_stops_the_task(tmp_path)
     assert "one block early" in (result.artifact_dir / "report.md").read_text()
 
 
-def test_a_plan_with_the_old_numeric_check_loads_as_legacy():
-    from abc_harness.planning.plan import Plan
-
+def test_older_plans_load_as_legacy():
     old = {**edit_plan()["validation"], "metric": "node0_block_share", "expected": 0.625, "tolerance": 0.01}
     del old["script"]
-    plan = Plan(edit_plan(validation=old))
+    plan = Plan(filled(edit_plan(validation=old)))
     assert plan.legacy and "passes if the mean node0_block_share is 0.625 ± 0.01" in plan.render()
+    permitted = {k: v for k, v in edit_plan().items() if k != "code_change"}
+    permitted["permitted_edits"] = [{"path": STRATEGY, "purpose": "x"}]
+    assert Plan(permitted).legacy
 
 
-@pytest.mark.parametrize(("tool", "args", "message"), [
-    ("write_file", {"path": "Models/Bitcoin/Node.py", "content": "x"}, "not a permitted edit"),
-    ("write_file", {"path": "../outside.py", "content": "x"}, "plain relative path"),
-    ("edit_file", {"path": STRATEGY, "old_text": "x", "new_text": "y"}, "does not exist yet"),
-])  # fmt: skip
-def test_writes_outside_the_permitted_files_are_refused(tmp_path, tool, args, message):
-    steps = [tool_turn("propose_plan", edit_plan()), tool_turn(tool, args),
+def test_playground_commands_run_before_approval_and_their_output_is_not_a_result(tmp_path):
+    steps = [tool_turn("run_command", {"command": "cat /work/original/blocksim/Main.py | head -n 1"}),
+             lambda m: text_turn(last_tool_result(m)["content"])]  # fmt: skip
+    result, runner, model = run(steps, tmp_path)
+    assert runner.sandbox_calls and "exit code 0" in said(model, 1)
+    assert result.status == "not_executed"
+
+
+def test_only_regular_files_come_back(tmp_path):
+    steps = [tool_turn("run_command", {"command": "ln -s /etc/passwd /work/src/blocksim/link.py"}),
              lambda m: text_turn(last_tool_result(m)["content"])]  # fmt: skip
     result, _, model = run(steps, tmp_path)
-    assert message in said(model, 2)
-    assert not (result.artifact_dir / "outside.py").exists()
-    assert not (result.artifact_dir / "workspace" / "edited" / "Models" / "Bitcoin" / "Node.py").exists()
+    assert "[not saved, only regular files are: src/blocksim/link.py]" in said(model, 1)
+    assert not (result.artifact_dir / "workspace" / "playground" / "src" / "blocksim" / "link.py").exists()
 
 
-@pytest.mark.parametrize("tool", ["write_file", "run_command"])
-def test_nothing_is_written_or_run_before_approval(tmp_path, tool):
-    args = {"path": STRATEGY, "content": "x"} if tool == "write_file" else {"command": "ls"}
-    steps = [tool_turn("propose_plan", edit_plan()), tool_turn(tool, args),
-             lambda m: text_turn(last_tool_result(m)["content"])]  # fmt: skip
-    result, runner, model = run(steps, tmp_path, review=lambda p: ("revise", "more seeds"))
-    assert "no approved plan" in said(model, 2)
-    assert runner.sandbox_calls == [] and not (result.artifact_dir / "workspace" / "edited").exists()
-
-
-def test_edit_file_replaces_exactly_one_passage(tmp_path):
-    steps = [
-        tool_turn("propose_plan", edit_plan()),
-        tool_turn("write_file", {"path": STRATEGY, "content": "a = 1\na = 1\nb = 2\n"}),
-        tool_turn("edit_file", {"path": STRATEGY, "old_text": "a = 1", "new_text": "a = 3"}),
-        tool_turn("edit_file", {"path": STRATEGY, "old_text": "b = 2", "new_text": "b = 4"}),
-        text_turn("ok"),
-    ]  # fmt: skip
-    result, _, model = run(steps, tmp_path)
-    assert "appears 2 times" in said(model, 3)
-    assert (result.artifact_dir / "workspace" / "edited" / STRATEGY).read_text() == "a = 1\na = 1\nb = 4\n"
-
-
-def test_a_change_outside_the_permitted_files_blocks_the_run(tmp_path):
-    def tamper(messages):
-        edited = next((tmp_path / "runs").iterdir()) / "workspace" / "edited"
-        (edited / "InputsConfig.py").write_text("# changed behind the harness's back\n")
-        return run_last_proposed_after_tools(messages)
-
-    steps = [tool_turn("propose_plan", edit_plan()), tool_turn("write_file", {"path": STRATEGY, "content": "x\n"}),
-             write_metrics("blocksim"), tamper, lambda m: text_turn(last_tool_result(m)["content"])]  # fmt: skip
-    _, runner, model = run(steps, tmp_path)
-    assert "does not permit: InputsConfig.py" in said(model, 4)
-    assert runner.runs == []
-
-
-def test_sandbox_time_counts_toward_the_task_limit(tmp_path):
+def test_playground_time_counts_toward_the_task_limit(tmp_path):
     clock = FakeClock()
     runner = FakeRunner(clock=clock, seconds_per_run=8,
-                        sandbox_handler=lambda c, s, w: RunOutcome(None, True, 2, "partial output"))  # fmt: skip
-    steps = [tool_turn("propose_plan", edit_plan()), tool_turn("run_command", {"command": "sleep 100"})]
+                        playground_handler=lambda c, w: RunOutcome(None, True, 2, "partial output"))  # fmt: skip
+    steps = [tool_turn("run_command", {"command": "sleep 100"})]
     result, runner, _ = run(steps, tmp_path, runner, budget=Budget(time_limit_seconds=5, clock=clock))
     assert result.status == "stopped_by_limit"
     assert "sandbox command 1" in result.stop_reason
     assert "partial output" in (result.artifact_dir / "sandbox" / "001.log").read_text()
 
 
-def test_a_sandbox_the_runner_loses_is_a_tool_error_the_agent_can_recover_from(tmp_path):
-    def lost(command, source, scratch):
-        raise RunnerError("the Modal sandbox stopped before the command finished (1300 MB uploaded)")
+def test_a_playground_the_runner_loses_is_a_tool_error_the_agent_can_recover_from(tmp_path):
+    def lost(command, work):
+        raise RunnerError("the playground stopped before the command finished")
 
-    steps = [tool_turn("propose_plan", edit_plan()), tool_turn("run_command", {"command": "sh run.sh"}),
-             lambda m: text_turn(last_tool_result(m)["content"])]  # fmt: skip
-    result, _, model = run(steps, tmp_path, FakeRunner(sandbox_handler=lost))
-    assert "1300 MB uploaded" in said(model, 2) and "delete what you no longer need" in said(model, 2)
+    steps = [tool_turn("run_command", {"command": "sh run.sh"}), lambda m: text_turn(last_tool_result(m)["content"])]
+    result, _, model = run(steps, tmp_path, FakeRunner(playground_handler=lost))
+    assert "stopped before the command finished" in said(model, 1) and "reopens the playground" in said(model, 1)
     assert result.status != "failed"
 
 
-def test_read_file_lists_and_reads_the_original_source(tmp_path):
-    steps = [tool_turn("read_file", {"path": "source/blocksim/"}),
-             tool_turn("read_file", {"path": "source/blocksim/Main.py", "limit": 3}),
-             tool_turn("read_file", {"path": "source/ethereum/x"}), text_turn("ok")]  # fmt: skip
+def test_simulator_source_is_read_in_the_playground_not_with_read_file(tmp_path):
+    steps = [tool_turn("read_file", {"path": "source/blocksim/"}), text_turn("ok")]
     _, _, model = run(steps, tmp_path)
-    assert "[source/blocksim/: directory" in said(model, 1)
-    assert said(model, 2).startswith("[source/blocksim/Main.py: lines 1-3")
-    assert "one folder per simulator" in said(model, 3)
+    assert "read simulator source in the playground" in said(model, 1)
 
 
-def test_a_plan_without_edits_runs_as_before(tmp_path):
+def test_a_plan_without_a_code_change_runs_as_before(tmp_path):
     data = edit_plan(configurations=[{"name": "base"}])
-    del data["permitted_edits"], data["validation"]
-    steps = [tool_turn("propose_plan", data), write_metrics("blocksim"), run_last_proposed, text_turn("ok")]
+    del data["code_change"], data["validation"]
+    steps = [write_metrics("blocksim"), tool_turn("propose_plan", data), run_last_proposed_after_tools,
+             text_turn("ok")]  # fmt: skip
     result, runner, _ = run(steps, tmp_path)
     assert result.status == "completed" and runner.runs == ["base__seed-1", "base__seed-2"]
     assert not (result.artifact_dir / "validation.json").exists()
@@ -270,14 +325,14 @@ def test_a_plan_without_edits_runs_as_before(tmp_path):
 def test_the_validation_checks_parameters_are_checked_before_review(tmp_path):
     reviewed = []
     bad = edit_plan(validation={**edit_plan()["validation"], "params": {"Bdelay": -1}})
-    _, runner, model = run([tool_turn("propose_plan", bad), text_turn("I will fix it.")], tmp_path,
-                                review=lambda plan: reviewed.append(plan) or ("approve", ""))  # fmt: skip
-    assert "validation: Bdelay must be a number between" in said(model, 1) and reviewed == [] and runner.runs == []
+    _, runner, model = run([change(), tool_turn("propose_plan", bad), text_turn("I will fix it.")], tmp_path,
+                           review=lambda plan: reviewed.append(plan) or ("approve", ""))  # fmt: skip
+    assert "validation: Bdelay must be a number between" in said(model, 2) and reviewed == [] and runner.runs == []
 
 
-def test_an_edit_plan_without_a_validation_check_runs_unvalidated_and_says_so(tmp_path):
+def test_a_code_change_without_a_validation_check_runs_unvalidated_and_says_so(tmp_path):
     plan = {k: v for k, v in edit_plan().items() if k != "validation"}
-    assert "The edited source is NOT validated" in validate_plan(plan).render()
+    assert "The edited source is NOT validated" in validate_plan(filled(plan)).render()
     result, runner, _ = run(coding_steps(plan), tmp_path)
     assert result.status == "completed", result.stop_reason
     assert not any(r.startswith("validation") for r in runner.runs) and len(runner.runs) == 4
@@ -286,37 +341,8 @@ def test_an_edit_plan_without_a_validation_check_runs_unvalidated_and_says_so(tm
     assert "**No validation check: the edited source was not validated.**" in (d / "report.md").read_text()
 
 
-def test_write_tools_accept_the_read_file_path_of_the_same_file(tmp_path):
-    steps = [
-        tool_turn("propose_plan", edit_plan()),
-        tool_turn("write_file", {"path": f"task/workspace/edited/{STRATEGY}", "content": "a = 1\n"}),
-        tool_turn("edit_file", {"path": f"task/workspace/edited/{STRATEGY}", "old_text": "a = 1", "new_text": "a = 2"}),
-        tool_turn("write_file", {"path": "task/workspace/scratch/t.py", "content": "pass\n"}),
-        text_turn("ok"),
-    ]  # fmt: skip
-    result, _, model = run(steps, tmp_path)
-    assert said(model, 2) == f"created {STRATEGY} (1 lines)" and said(model, 3) == f"edited {STRATEGY}"
-    workspace = result.artifact_dir / "workspace"
-    assert (workspace / "edited" / STRATEGY).read_text() == "a = 2\n"
-    assert (workspace / "scratch" / "t.py").exists()
-
-
-def test_export_packages_the_source_that_ran_not_later_edits(tmp_path):
-    steps = coding_steps()[:-1] + [
-        tool_turn("edit_file", {"path": STRATEGY, "old_text": "True", "new_text": "False"}),
-        text_turn("Done."),
-    ]  # fmt: skip
+def test_export_refuses_a_task_that_ran_no_plan(tmp_path):
+    steps = [change(), tool_turn("propose_plan", edit_plan()), text_turn("ok")]
     result, _, _ = run(steps, tmp_path)
-    d = result.artifact_dir
-    assert (d / "workspace" / "edited" / STRATEGY).read_text() == "SELFISH = False\n"
-    with tarfile.open(export_task(d)) as tar:
-        exported = tar.extractfile(f"src/{STRATEGY}").read().decode()
-    assert exported == "SELFISH = True\n"
-
-
-def test_export_refuses_edited_source_that_never_ran(tmp_path):
-    steps = [tool_turn("propose_plan", edit_plan()), tool_turn("write_file", {"path": STRATEGY, "content": "x\n"}),
-             text_turn("ok")]  # fmt: skip
-    result, _, _ = run(steps, tmp_path)
-    with pytest.raises(ExportError, match="never ran"):
+    with pytest.raises(ExportError, match="no plan ran"):
         export_task(result.artifact_dir)

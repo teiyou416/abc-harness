@@ -1,0 +1,18 @@
+# The analysis environment
+
+Every execution image (the run image of each simulator and the playground image) installs the same analysis
+environment with the same lines, so a metric, validation or figure script tried in the playground runs the way
+`run_plan` runs it:
+
+```dockerfile
+COPY analysis/requirements.txt /opt/analysis-src/requirements.txt
+COPY analysis/abcplot.py /opt/abcplot/abcplot.py
+ENV PYTHONPATH=/opt/abcplot MPLBACKEND=Agg MPLCONFIGDIR=/opt/mplconfig
+RUN python -m venv /opt/analysis \
+ && /opt/analysis/bin/pip install --no-cache-dir --no-deps -r /opt/analysis-src/requirements.txt \
+ && mkdir -p /opt/mplconfig && /opt/analysis/bin/python -c "import matplotlib.pyplot as plt; plt.figure()" \
+ && chmod -R a+rX /opt/mplconfig
+```
+
+`abc-harness image build` checks after building that the playground image holds every version each run image
+holds (`versions.txt`), and fails on any difference.

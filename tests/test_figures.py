@@ -1,4 +1,5 @@
-"""make_figure: the agent's figure scripts, run in the plot image (FakeRunner here; test_docker.py runs the real one)."""
+"""make_figure: the agent's figure scripts, run in the analysis environment of the run image (FakeRunner here;
+test_docker.py runs the real one)."""
 
 from __future__ import annotations
 
@@ -18,7 +19,6 @@ from test_literature import blocksim_plan
 
 from abc_harness.agent.context import task_state
 from abc_harness.agent.loop import run_agent_task
-from abc_harness.execution.figures import PLOT_IMAGE
 from abc_harness.execution.limits import Budget
 from abc_harness.execution.trace import read_trace
 
@@ -124,10 +124,9 @@ def test_bad_requests_are_refused(tmp_path, args, message):
     assert message in said(model, 4) and runner.plot_calls == []
 
 
-def test_without_the_plot_image_the_tool_says_how_to_build_it(tmp_path):
-    runner = FakeRunner(missing_images={PLOT_IMAGE})
-    _, model, _ = run(tmp_path, after_run(figure_call(), text_turn("Done.")), runner=runner)
-    assert "abc-harness image build" in said(model, 4)
+def test_a_figure_before_any_plan_ran_is_refused(tmp_path):
+    _, model, runner = run(tmp_path, [figure_call(), text_turn("Done.")])
+    assert "no results to draw yet" in said(model, 1) and runner.plot_calls == []
 
 
 def test_drawing_time_counts_and_a_budget_timeout_stops_the_task(tmp_path):

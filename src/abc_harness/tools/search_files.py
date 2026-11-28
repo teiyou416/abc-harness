@@ -24,16 +24,16 @@ SKIP_DIRS = {".git", "__pycache__", ".gradle", "node_modules", ".venv"}
 
 SPEC: dict[str, Any] = {
     "name": "search_files",
-    "description": "Search the files read_file can read: the simulator source (`source/<simulator>/`), example "
-    "plans (`examples/`), this task's directory (`task/`, including saved paper texts and your edited "
-    "source), and earlier tasks of the conversation (`previous/<task_id>/`). With `pattern`, returns matching lines as `path:line: text`; without it, lists files whose names "
+    "description": "Search the files read_file can read: example plans (`examples/`), this task's directory "
+    "(`task/`, including saved paper texts and history.md), and earlier tasks of the conversation "
+    "(`previous/<task_id>/`); search simulator source in your playground with run_command (grep). With `pattern`, returns matching lines as `path:line: text`; without it, lists files whose names "
     "match `glob`. Use it to find where something is defined or used, then read that part with read_file "
     "and an offset, instead of paging through whole folders.",
     "input_schema": {
         "type": "object",
         "properties": {
-            "path": {"type": "string", "description": "Folder or file to search, e.g. 'source/simblock/' or "
-                     "'task/papers/'."},
+            "path": {"type": "string", "description": "Folder or file to search, e.g. 'task/papers/' or "
+                     "'task/history.md'."},
             "pattern": {"type": "string", "description": "Python regular expression matched against each line, "
                         "e.g. 'sendBlock|broadcast'. Leave out to list files by name only."},
             "glob": {"type": "string", "description": "Only files whose name matches, e.g. '*.java'. Default all."},

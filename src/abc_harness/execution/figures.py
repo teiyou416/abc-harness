@@ -1,6 +1,6 @@
 """Figures the agent draws from this task's results (the make_figure tool).
 
-The agent writes a matplotlib script; the harness runs it in the plot image
+The agent writes a matplotlib script; the harness runs it in the analysis environment of the run image
 with the task's results read-only at /data and only an output folder
 writable, so the script can neither read anything else nor reach the network.
 The script, its PNG and SVG, and its output are kept side by side in
@@ -29,7 +29,6 @@ from abc_harness.literature.figures import image_size, media_type
 if TYPE_CHECKING:
     from abc_harness.execution.task import Task
 
-PLOT_IMAGE = "abc-harness-plot:mpl-3.11.2-pandas-3.1.1"
 PLOT_TIMEOUT_SECONDS = 120
 FIGURES_DIR = "figures"
 INDEX_FILE = "figures/index.json"
@@ -60,17 +59,19 @@ def load_index(artifact_dir: Path) -> dict[str, dict[str, Any]]:
 
 
 def draw(task: Task, name: str, script: str, caption: str, raw_runs: list[str] | None = None) -> DrawnFigure:
-    """Run one figure script in the plot image and keep its output. Raises FigureError or LimitReached.
+    """Run one figure script in the analysis environment of the executed plan's run image and keep its output. Raises FigureError or LimitReached.
 
     The script gets results.json, plan.json, and validation.json. `raw_runs` adds raw output under /data/raw/:
     ["all"] for every run, or the run IDs named; without it no raw output is sent."""
     if not NAME.match(name):
         raise FigureError("name must be 1 to 48 lowercase letters, digits, or hyphens, e.g. 'revenue-vs-alpha'")
+    if task.executed is None:
+        raise FigureError("no plan has run yet; draw figures of results after run_plan")
     try:
-        image_id = task.runner.image_info(PLOT_IMAGE)["image_id"]
+        image_id = task.simulator_image(task.executed.simulator)
     except RunnerError as e:
-        raise FigureError(f"the plot image {PLOT_IMAGE} is missing; run `abc-harness image build`") from e
-    task.record_image("plot", image_id)
+        raise FigureError(str(e)) from e
+    task.record_image(task.executed.simulator, image_id)
     task.check_cloud()
     task.write_results()
     root = task.artifact_dir

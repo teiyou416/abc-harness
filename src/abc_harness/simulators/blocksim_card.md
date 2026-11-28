@@ -13,18 +13,18 @@ Cite entries by their ID (for example `BS-M2`) when justifying a plan. The harne
 ## What it does not model
 
 - **BS-N1** Network topology, regions, bandwidth, or per-node reception times. There is no propagation-time metric such as t90.
-- **BS-N2** Mining strategies other than honest mining. Selfish mining, withholding, or any attacker behaviour needs a code change through permitted edits (see BS-S1).
+- **BS-N2** Mining strategies other than honest mining. Selfish mining, withholding, or any attacker behaviour needs a code change (see BS-S1).
 - **BS-N3** BlockSim's Ethereum model (uncles, gas). The harness does not offer it, because it fits a large mixture model on every run.
 - **BS-N4** Difficulty adjustment during a run. The mean block interval stays `Binterval` for the whole run.
 
 ## Where the code is
 
-Paths are relative to the source root, as permitted edits name them. Read them with `read_file` at `source/blocksim/<path>`.
+Paths are relative to the source root, `/work/src/blocksim/` in your playground (`run_command`), where you read, search, change and try them.
 
 - **BS-S1** `Models/Bitcoin/BlockCommit.py`: the block events of the Bitcoin model: a miner generates a block, receives a block, and propagates it. A mining strategy such as withholding blocks changes this file.
 - **BS-S2** `Models/Bitcoin/Node.py` and `Models/Bitcoin/Consensus.py`: a miner's state (hash power, local chain) and the longest-chain fork choice.
-- **BS-S3** `InputsConfig.py` and `Main.py`: the harness writes the plan parameters and the seed into these. A permitted edit of them must keep the lines it patches.
-- **BS-S4** Test in the sandbox from a writable copy, because BlockSim writes its results next to its code: `cp -r /work/src run && cd run && PYTHONDONTWRITEBYTECODE=1 python Main.py`. The results land in `run/` as one `.xlsx` file; `python /opt/abc/xlsx_to_csv.py run out` turns its sheets into CSV files in `out/`.
+- **BS-S3** `InputsConfig.py` and `Main.py`: the harness writes the plan parameters and the seed into these. A code change of them must keep the lines it patches, and an edit inside the parts it rewrites does not take effect.
+- **BS-S4** Try a configuration with `abc-try blocksim '{"simTime": 86400, "HASH_POWERS": [40, 60]}' 1`: it runs your source the way `run_plan` does (BlockSim writes its results next to its code, so each try gets its own copy under `/work/scratch/try/`), and measures the run with `/work/analysis/metrics.py` if it exists. Do not edit `InputsConfig.py` to try parameters.
 
 ## Cost
 
@@ -58,4 +58,4 @@ Every configuration needs `simTime` and `HASH_POWERS`. Other parameters in the t
 
 ## Metric script inputs
 
-Each completed run keeps `stdout.txt`, `stderr.txt`, `result.xlsx`, `SimOutput.csv`, `Chain.csv`, `Profit.csv`, `InputConfig.csv`, and `params.json` (the run's parameters and seed); the metric script reads them under /data. `examples/metrics/blocksim.py` computes the metrics listed above; read it with `read_file` and copy what you need into `analysis/metrics.py`.
+Each completed run keeps `stdout.txt`, `stderr.txt`, `result.xlsx`, `SimOutput.csv`, `Chain.csv`, `Profit.csv`, `InputConfig.csv`, and `params.json` (the run's parameters and seed); the metric script reads them under /data. `/work/analysis/examples/blocksim.py` in your playground computes the metrics listed above; copy it to `/work/analysis/metrics.py` and change what your metrics need.

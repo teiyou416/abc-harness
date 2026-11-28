@@ -7,9 +7,11 @@ points to a fake image ID; `rebuild` points the tag at a new ID, as
 `abc-harness image build` would. The tag behind an ID selects the fixture set:
 a tag containing "blocksim" gets BlockSim files.
 
-`convert_pdf` stands in for the PDF parser image: it copies a trimmed, recorded
+`playground` runs the agent's command with this machine's shell, on a temporary copy of the host copy in which
+/work stands for that copy, and returns the same copy-back the Docker runner would; `playground_handler` replaces
+the shell. `convert_pdf` stands in for the PDF parser image: it copies a trimmed, recorded
 MinerU output (tests/fixtures/pdf/) whatever the PDF says. `plot` stands in for
-the plot image. For a figure (its data includes results.json) it records the
+the analysis environment of a run image. For a figure (its data includes results.json) it records the
 script and the data and writes a fixed PNG and SVG instead of running
 matplotlib. For a metric script it runs the script with this Python, its
 `/data` and `/out` pointed at temporary folders, as the plot image would.
@@ -30,7 +32,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from abc_harness.execution.runner import RunnerError, RunOutcome
+from abc_harness.execution.playground import CopyBack
+from abc_harness.execution.runner import RunnerError, RunOutcome, local_copy_back
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 
@@ -74,9 +77,11 @@ class FakeRunner:
     exports: list[str] = field(default_factory=list)
     cleanups: list[str] = field(default_factory=list)
     cleanup_error: str | None = None  # set to make cleanup fail, as with an unreachable Docker daemon
-    # sandbox exec: each call is recorded; `sandbox_handler(command, source_dir, scratch_dir)` decides the outcome
+    # playground commands: each is recorded; `playground_handler(command, work)` replaces the shell, where `work`
+    # holds src/, analysis/, original/ and scratch/ as /work does
     sandbox_calls: list[str] = field(default_factory=list)
-    sandbox_handler: Callable[[str, Path, Path], RunOutcome] | None = None
+    playground_handler: Callable[[str, Path], RunOutcome] | None = None
+    closed: list[str] = field(default_factory=list)  # close_playground calls
     # called with (run_id, workdir) before a run writes its output, so a test can see which source it got
     inspect: Callable[[str, Path], None] | None = None
     # extra stdout per run, appended after the fixture output; e.g. the ABC_METRIC lines edited code prints
@@ -151,16 +156,28 @@ class FakeRunner:
                 f.write(self.stdout_extra(run_id, workdir))
         return RunOutcome(0, False, self.seconds_per_run)
 
-    def sandbox(
-        self, image: str, task_id: str, name: str, source_dir: Path, scratch_dir: Path, command: str,
+    def playground(
+        self, image: str, task_id: str, name: str, host: Path, original: Path, scratch: Path, command: str,
         timeout_seconds: float,
-    ) -> RunOutcome:
+    ) -> tuple[RunOutcome, CopyBack]:
         self.sandbox_calls.append(command)
         if self.clock:
             self.clock.advance(min(self.seconds_per_run, timeout_seconds))
-        if self.sandbox_handler:
-            return self.sandbox_handler(command, source_dir, scratch_dir)
-        return RunOutcome(0, False, self.seconds_per_run, f"ran: {command}\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp) / "work"
+            shutil.copytree(host, work)
+            shutil.copytree(original, work / "original")
+            (work / "scratch").mkdir()
+            if self.playground_handler:
+                outcome = self.playground_handler(command, work)
+            else:
+                done = subprocess.run(["sh", "-c", command.replace("/work", str(work))], cwd=work / "scratch",
+                                      capture_output=True, text=True, timeout=60, check=False)  # fmt: skip
+                outcome = RunOutcome(done.returncode, False, self.seconds_per_run, done.stdout + done.stderr)
+            return outcome, local_copy_back(work, host)
+
+    def close_playground(self, task_id: str) -> None:
+        self.closed.append(task_id)
 
     def convert_pdf(
         self, image: str, task_id: str, name: str, pdf: Path, out_dir: Path, timeout_seconds: float

@@ -128,6 +128,8 @@ The loop estimates input size before each model call. At the soft limit a
 tool-free model call summarizes the window and counts against the call budget.
 The next window draws plan versions, decisions and run results from task records.
 Full text tool results remain in `history.md` when the window shows a truncated result.
+The summary keeps the facts the agent established (source locations, formulas, chosen
+design), so the agent searches `history.md` for a specific passage instead of rereading it.
 
 Each chat request has its own approval and limits. The session supplies earlier
 task context and read-only access to those tasks. The judge reads the saved

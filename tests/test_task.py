@@ -171,6 +171,36 @@ def test_the_task_keeps_the_versions_file_of_each_image_it_ran(write_plan, tmp_p
     assert "## python" in (result.artifact_dir / "images" / "simblock.txt").read_text()
 
 
+def test_a_second_task_takes_image_exports_from_the_cache(write_plan, tmp_path):
+    runner = FakeRunner()
+    first = run_task(write_plan(), runner, approve, runs_root=tmp_path / "runs")
+    exported = list(runner.exports)
+    runner.exports.clear()
+    second = run_task(write_plan(), runner, approve, runs_root=tmp_path / "runs")
+    assert exported and runner.exports == []
+    assert second.status == "completed"
+    for name in ("simulator_revision.txt", "images/simblock.txt"):
+        assert (second.artifact_dir / name).read_text() == (first.artifact_dir / name).read_text()
+
+
+def test_the_first_sandbox_command_of_a_later_task_exports_nothing(tmp_path):
+    from abc_harness.execution.task import Task
+
+    runner = FakeRunner()
+    first = Task(runner, tmp_path / "runs")
+    first.playground("true", 60)
+    assert {p for p in runner.exports if not p.endswith("versions.txt")} == {
+        s.source_path_in_image for s in SIMULATORS.values()}
+    runner.exports.clear()
+    second = Task(runner, tmp_path / "runs")
+    second.playground("true", 60)
+    assert runner.exports == []
+    for name in SIMULATORS:
+        original = second.workspace.originals_dir / name
+        assert sorted(p.relative_to(original) for p in original.rglob("*")) == sorted(
+            p.relative_to(first.workspace.originals_dir / name) for p in (first.workspace.originals_dir / name).rglob("*"))
+
+
 def test_an_image_without_a_versions_file_is_noted_not_fatal(write_plan, tmp_path):
     class OldImages(FakeRunner):
         def export(self, image, image_path, dest):

@@ -30,7 +30,14 @@ from abc_harness.execution.report import write_json, write_report
 from abc_harness.execution.results import publish, results_root
 from abc_harness.execution.runner import Runner, RunnerError, RunOutcome
 from abc_harness.execution.trace import Trace
-from abc_harness.execution.workspace import SCRIPT, Snapshot, SnapshotError, Workspace, write_diff
+from abc_harness.execution.workspace import (
+    SCRIPT,
+    Snapshot,
+    SnapshotError,
+    Workspace,
+    cached_export,
+    write_diff,
+)
 from abc_harness.literature.pdf import (
     OUTPUT_FILE,
     PARSE_TIMEOUT_SECONDS,
@@ -138,7 +145,9 @@ class Task:
         self.sandbox_calls = 0  # playground commands
         self.figure_calls = 0
         self.metric_calls = 0
-        self.workspace = Workspace(self.artifact_dir, runner)
+        # Files exported from images (simulator source, versions files), keyed by image ID, shared like PDFs.
+        self.export_cache = runs_root / ".cache" / "export"
+        self.workspace = Workspace(self.artifact_dir, runner, self.export_cache)
         self.started_containers = False
         self.manifest: dict[str, Any] = {
             "task_id": self.task_id,
@@ -209,7 +218,7 @@ class Task:
         dest = self.artifact_dir / "images" / f"{name}.txt"
         dest.parent.mkdir(exist_ok=True)
         try:
-            self.runner.export(image_id, VERSIONS_FILE, dest)
+            cached_export(self.runner, self.export_cache, image_id, VERSIONS_FILE, dest)
             versions = str(dest.relative_to(self.artifact_dir))
         except Exception:  # noqa: BLE001 - a missing record must not stop the task
             dest.unlink(missing_ok=True)
@@ -457,7 +466,7 @@ class Task:
         self.manifest.update(plan_version=plan.version, simulator=plan.simulator, command=simulator.command())
         self.manifest["executed_plans"] = [e.plan.version for e in self.executions]
         revision_file = self.artifact_dir / "simulator_revision.txt"
-        self.runner.export(image, simulator.revision_path_in_image, revision_file)
+        cached_export(self.runner, self.export_cache, image, simulator.revision_path_in_image, revision_file)
         self.manifest["simulator_revision"] = revision_file.read_text(encoding="utf-8").strip()
         self.trace.event("workspace_prepared", plan_version=plan.version,
                          simulator_revision=self.manifest["simulator_revision"])  # fmt: skip

@@ -1,6 +1,6 @@
 """The task workspace: the original simulator source, the host copy of the playground, and source snapshots.
 
-    workspace/original/<simulator>/      exported from the simulator's run image; never changed
+    workspace/original/<simulator>/      exported from the simulator's run image (through cached_export); never changed
     workspace/playground/src/<simulator>/  the host copy of the playground's /work/src, changed only by copy-back
     workspace/playground/analysis/       the host copy of /work/analysis: the agent's metric script
     workspace/scratch/                   /work/scratch of the Docker playground (Modal keeps it in the sandbox)
@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import difflib
 import hashlib
+import secrets
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
@@ -45,9 +46,10 @@ class Snapshot:
 
 
 class Workspace:
-    def __init__(self, artifact_dir: Path, runner: Runner) -> None:
+    def __init__(self, artifact_dir: Path, runner: Runner, export_cache: Path) -> None:
         self.root = artifact_dir / "workspace"
         self.runner = runner
+        self.export_cache = export_cache  # files exported from images, shared by tasks (cached_export)
         self.images: dict[str, str] = {}  # simulator -> image ID its original source came from
 
     @property
@@ -70,8 +72,7 @@ class Workspace:
                 raise SnapshotError(f"the workspace holds {simulator_name} source from image "
                                     f"{self.images[simulator_name]}, but the task now uses {image}; start a new task")  # fmt: skip
             return path
-        path.parent.mkdir(parents=True, exist_ok=True)
-        self.runner.export(image, get_simulator(simulator_name).source_path_in_image, path)
+        cached_export(self.runner, self.export_cache, image, get_simulator(simulator_name).source_path_in_image, path)
         self.images[simulator_name] = image
         return path
 
@@ -131,6 +132,40 @@ class Workspace:
         if not path.is_dir() or tree_sha256(path) != sha:
             raise SnapshotError(f"the source snapshot {sha[:12]} is missing or changed; propose the plan again")
         return path
+
+
+def cached_export(runner: Runner, cache_root: Path, image: str, image_path: str, dest: Path) -> None:
+    """Copy a file or folder out of an image to `dest`, as `Runner.export` does, through a host cache shared by
+    the tasks under one runs folder. An image ID names fixed content, so an entry stays valid until it is
+    changed on the host: it keeps its tree hash, and an entry that no longer matches is exported again."""
+    name = image_path.rstrip("/").rpartition("/")[2]
+    key = hashlib.sha256(image_path.encode()).hexdigest()[:16]
+    entry = cache_root / image.replace(":", "-").replace("/", "-") / key
+    tree, recorded = entry / "tree", entry / "tree.sha256"
+    if tree.is_dir() and recorded.is_file() and tree_sha256(tree) == recorded.read_text().strip():
+        _copy(tree / name, dest)
+        return
+    staging = entry.with_name(f".{key}.{secrets.token_hex(4)}")
+    try:
+        (staging / "tree").mkdir(parents=True)
+        runner.export(image, image_path, staging / "tree" / name)
+        (staging / "tree.sha256").write_text(tree_sha256(staging / "tree") + "\n")
+        _copy(staging / "tree" / name, dest)
+        shutil.rmtree(entry, ignore_errors=True)  # a changed entry
+        try:
+            staging.rename(entry)
+        except OSError:  # another task stored the same export first; either copy is fine
+            pass
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+
+
+def _copy(source: Path, dest: Path) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if source.is_dir():
+        shutil.copytree(source, dest, symlinks=True)
+    else:
+        shutil.copy2(source, dest)
 
 
 def tree_sha256(root: Path) -> str:

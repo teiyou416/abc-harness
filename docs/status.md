@@ -58,9 +58,8 @@ history.
   set the researcher's own default for `ask` and `chat`. A key missing from
   `.env` is read from the host environment, by design (read only; it never
   reaches a sandbox). [M5.1]
-- The terminal shows a status line (a magnifying glass while the agent
-  searches), each tool call, milestones, and errors, and ends with run
-  statistics and an estimated cost. [M5.1]
+- The terminal shows a status line (a magnifying glass for searches), each
+  tool call, milestones, errors, run statistics and an estimated cost. [M5.1]
 - Per-task limits on active runtime and model calls (`--time-limit-seconds`,
   `--llm-call-limit`; [values](project-spec.md#limits)).
 - `abc-harness judge` and `/judge` ask another model whether a finished task's

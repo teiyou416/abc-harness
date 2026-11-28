@@ -72,7 +72,7 @@ table or stay within a layer. Planning and literature are peers. The
 | Execution | [`execution/modal_runner.py`](../src/abc_harness/execution/modal_runner.py) | Modal images, transfers, the kept playground, parallelism, spend estimation and cleanup. |
 | Execution | [`execution/runner.py`](../src/abc_harness/execution/runner.py) | Runner protocol, Docker builds, isolated containers and cleanup. |
 | Execution | [`execution/playground.py`](../src/abc_harness/execution/playground.py) | The playground's folders, its content scan, and the all-or-nothing copy-back to the host copy. |
-| Execution | [`execution/workspace.py`](../src/abc_harness/execution/workspace.py) | Original source, the host copy of the playground, source snapshots and their diffs. |
+| Execution | [`execution/workspace.py`](../src/abc_harness/execution/workspace.py) | Original source, the host copy of the playground, source snapshots and their diffs, and the cache of files exported from images. |
 | Execution | [`execution/figures.py`](../src/abc_harness/execution/figures.py) | Stage results and selected raw runs, execute figure scripts and archive images and logs. |
 | Execution | [`execution/cleanup.py`](../src/abc_harness/execution/cleanup.py) | Preview or remove eligible scratch files and old unexecuted tasks. |
 | Execution | [`execution/export.py`](../src/abc_harness/execution/export.py) | `abc-harness export`: packages the source snapshot the latest batch ran with the plan, diff, and validation result. |
@@ -126,6 +126,10 @@ host copy by content, all or nothing, so a closed or expired playground reopens
 from it. Docker runs each command in a fresh container over a copy of the host
 copy, with the same copy-back. The working directory for commands is `/work/scratch`. The harness archives command output under `sandbox/`. Both runners isolate the network and track resources by task for cleanup.
 PDF parsing has a separate timeout and a cache keyed by image and PDF digest.
+Files the harness exports from an image (each simulator's original source, its revision, and the image's
+versions file) go through a cache under `runs/.cache/export/`, keyed by image ID and path and shared by
+every task, so only the first task on an image pays for the export sandboxes. Each entry keeps its tree
+hash; an entry that no longer matches is exported again, so a changed cache never becomes a plan's original.
 See [limits](project-spec.md#limits) and the [verified image inventory](image-versions.md).
 
 ## Context and evidence

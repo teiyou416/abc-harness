@@ -24,6 +24,8 @@ Write = Callable[[str], None]
 PREVIEW_CHARS = 200
 SPINNER = "₿|"  # a coin turning: its face, then its edge
 SPINNER_COLOR = "\033[38;5;214m"  # bitcoin gold
+MAGNIFIER = "🔍🔎"  # a magnifying glass sweeping left and right while the agent searches
+SEARCH_TOOLS = ("search_files", "search_papers")
 # The ₿ cut out of the coin in the chat's opening screen, before it is scaled.
 COIN_GLYPH = (
     ".....###.###......",
@@ -71,7 +73,7 @@ class Console:
         self._lock = threading.RLock()
         self._drawn = False
         self._frame = 0
-        self._command_prompt = False
+        self._marker = ""  # "prompt" for a command, "search" for a search, "" for the coin
         self._ticker: threading.Thread | None = None
         self._task_started = time.monotonic()
         self._pending_tools: list[dict[str, Any]] = []
@@ -85,9 +87,11 @@ class Console:
                 self.write(self._paint(line))
             if status is not None:
                 self.status = status
-                self._command_prompt = event["event"] == "sandbox_started" or (
-                    event["event"] == "tool_started" and event.get("name") == "run_command"
-                )
+                tool = event.get("name") if event["event"] == "tool_started" else None
+                if event["event"] == "sandbox_started" or tool == "run_command":
+                    self._marker = "prompt"
+                else:
+                    self._marker = "search" if tool in SEARCH_TOOLS else ""
             self._draw()
         if self.status and self.live and self.tick_seconds and self._ticker is None:
             self._ticker = threading.Thread(target=self._tick, daemon=True)
@@ -126,7 +130,7 @@ class Console:
         elapsed = int(time.monotonic() - self._task_started)
         clock = f"{elapsed // 60}m{elapsed % 60:02d}s" if elapsed >= 60 else f"{elapsed}s"
         width = max(20, shutil.get_terminal_size().columns - 1)
-        if self._command_prompt:
+        if self._marker == "prompt":
             # A terminal: a blinking prompt, then the command.
             prompt = "$" if self._frame // 3 % 2 == 0 else " "
             room = width - len(f"{prompt}  · {clock}")
@@ -135,6 +139,10 @@ class Console:
                 text = f"\033[32m{prompt}\033[0m {command} · {clock}"
             else:
                 text = f"{prompt} {command} · {clock}"
+        elif self._marker == "search":
+            marker = MAGNIFIER[self._frame // 3 % len(MAGNIFIER)]
+            text = f"{marker} {self.status} · {clock}"
+            text = text if len(text) < width else text[: width - 2] + "…"  # the glass is two cells wide
         else:
             marker = SPINNER[self._frame % len(SPINNER)]
             text = f"{marker} {self.status} · {clock}"
@@ -184,6 +192,8 @@ class Console:
             action = name + (f" {target}" if target else "")
             if name == "run_command":  # the status line shows the command at a prompt
                 return target or "…", [f"● {action}"]
+            if name in SEARCH_TOOLS:
+                return f"Searching {target}" if target else "Searching", [f"● {action}"]
             return f"Using {action}", [f"● {action}"]
         if kind == "tool_call" and e.get("is_error"):
             return None, [f"! {e.get('tool', '')}: {_short(e.get('result', ''))}"]

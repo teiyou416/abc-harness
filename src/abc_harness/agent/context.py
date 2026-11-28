@@ -34,12 +34,14 @@ CHARS_PER_TOKEN = 3
 
 @dataclass(frozen=True)
 class ContextLimits:
-    soft_limit: int = 106_496
-    # Output was 16,384 in the design sketch; thinking shares that cap, and a reply with long thinking plus a
-    # 72-configuration plan was cut off. The hard limit grew by the same amount, so the input room is unchanged.
-    hard_limit: int = 180_224
+    # Raised from 106,496: at that size a BlockSim code task compressed four times, and after each compression
+    # the agent reread history.md, filling the new window again. Every supported model has a context window of
+    # about one million tokens; 272,000 also keeps a full input under GPT-6.2's long-context price step.
+    soft_limit: int = 200_000
+    # The hard limit leaves room for one full reply (thinking shares the output cap) above the soft limit.
+    hard_limit: int = 272_000
     max_output_tokens: int = 65_536
-    # The summary call's reply cap, thinking included; compact.md keeps the summary itself to 1,500 words.
+    # The summary call's reply cap, thinking included; compact.md keeps the summary itself to 2,500 words.
     compact_max_tokens: int = 32_768
     tool_result_max_tokens: int = 8_192
 
@@ -232,7 +234,9 @@ def new_window_message(question: str, state: str, summary: str, latest: str) -> 
     sections = [
         (
             "This conversation continues an earlier window that reached the context limit. "
-            "The full earlier conversation is in `task/history.md`; read it with `read_file` when you need a detail."
+            "The task-state block and the summary below are enough to continue. The full earlier conversation is in "
+            "`task/history.md`; do not reread it from the top. When you need one earlier passage verbatim, find it with "
+            "`search_files` and read only those lines."
         ),
         f"## Original question\n\n{question}",
         state,

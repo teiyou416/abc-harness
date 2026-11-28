@@ -37,10 +37,10 @@ Defaults are relative to the package root in [the module map](architecture.md#mo
 | Active runtime per task (waiting for the researcher and parsing PDFs excluded) | 2 hours; `--time-limit-seconds` changes it | `execution/limits.py` |
 | LLM calls per task, summary calls included | 500; `--llm-call-limit` changes it | `execution/limits.py` |
 | Output per model reply, thinking included | 65,536 tokens | `agent/model.py`, `agent/context.py` |
-| Soft context limit: compress before an input this large | 106,496 tokens | `agent/context.py` |
-| Hard context limit: input plus one full reply | 180,224 tokens | `agent/context.py` |
+| Soft context limit: compress before an input this large | 200,000 tokens | `agent/context.py` |
+| Hard context limit: input plus one full reply | 272,000 tokens | `agent/context.py` |
 | Reply of the summary call, thinking included | 32,768 tokens | `agent/context.py` |
-| Summary length | 1,500 words | `agent/prompts/compact.md` |
+| Summary length | 2,500 words | `agent/prompts/compact.md` |
 | One tool result in the context window | 8,192 tokens | `agent/context.py` |
 | Simulation run and sandbox exec container | 2 CPUs, 4 GB of memory; each run's timeout is set by its plan | `execution/runner.py` |
 | Metric and validation scripts | 120 and 300 seconds respectively | `execution/metrics.py` |

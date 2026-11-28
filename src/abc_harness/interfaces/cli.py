@@ -169,10 +169,10 @@ def build_parser() -> argparse.ArgumentParser:
     tune.add_argument("--tasks", type=Path, default=Path("examples/tuning/testset_1.toml"))
     tune.add_argument("--only", nargs="+", metavar="ID",
                       help="run only these tasks (a partial run), by ID, such as Q1 or C2")
-    tune.add_argument("--mode", nargs="+", choices=["easy", "medium", "hard"],
+    tune.add_argument("--mode", nargs="+", choices=["easy", "medium", "hard", "all"],
                       help="run every task of these kinds: easy (questions that need no simulation), medium "
-                      "(experiments on the simulator's parameters), hard (experiments that change its code); "
-                      "with --only, both. Without either, every task runs")  # fmt: skip
+                      "(experiments on the simulator's parameters), hard (experiments that change its code), all "
+                      "(every task, as without --mode and --only); with --only, both")  # fmt: skip
     tune.add_argument("--judge-model", default="deepseek-v4-pro",
                       help="the judge; keep it the same across runs (default: deepseek-v4-pro)")  # fmt: skip
     tune.add_argument("--note", default="", help="the change under test, for the record")

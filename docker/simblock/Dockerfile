@@ -35,7 +35,7 @@ ENV PYTHONPATH=/opt/abcplot MPLBACKEND=Agg MPLCONFIGDIR=/opt/mplconfig
 RUN python -m venv /opt/analysis \
  && /opt/analysis/bin/pip install --no-cache-dir --no-deps -r /opt/analysis-src/requirements.txt \
  && mkdir -p /opt/mplconfig && /opt/analysis/bin/python -c "import matplotlib.pyplot as plt; plt.figure()" \
- && chmod -R a+rX /opt/mplconfig
+ && chmod -R a+rX /opt/mplconfig && chmod 1777 /opt/mplconfig
 
 # What this image holds, for the record each task keeps (docs/image-versions.md).
 RUN mkdir -p /opt/abc-harness && { \

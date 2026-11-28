@@ -11,8 +11,11 @@ ENV PYTHONPATH=/opt/abcplot MPLBACKEND=Agg MPLCONFIGDIR=/opt/mplconfig
 RUN python -m venv /opt/analysis \
  && /opt/analysis/bin/pip install --no-cache-dir --no-deps -r /opt/analysis-src/requirements.txt \
  && mkdir -p /opt/mplconfig && /opt/analysis/bin/python -c "import matplotlib.pyplot as plt; plt.figure()" \
- && chmod -R a+rX /opt/mplconfig
+ && chmod -R a+rX /opt/mplconfig && chmod 1777 /opt/mplconfig
 ```
+
+The font cache is built at image build time in `/opt/mplconfig`, which every user may write (with the sticky bit), so
+scripts that run as `nobody` use it instead of rebuilding it with a warning.
 
 `abc-harness image build` checks after building that the playground image holds every version each run image
 holds (`versions.txt`), and fails on any difference.

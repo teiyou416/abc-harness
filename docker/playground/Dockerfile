@@ -49,7 +49,7 @@ ENV PYTHONPATH=/opt/abcplot MPLBACKEND=Agg MPLCONFIGDIR=/opt/mplconfig
 RUN python -m venv /opt/analysis \
  && /opt/analysis/bin/pip install --no-cache-dir --no-deps -r /opt/analysis-src/requirements.txt \
  && mkdir -p /opt/mplconfig && /opt/analysis/bin/python -c "import matplotlib.pyplot as plt; plt.figure()" \
- && chmod -R a+rX /opt/mplconfig
+ && chmod -R a+rX /opt/mplconfig && chmod 1777 /opt/mplconfig
 
 # abc-try measures a run as the metric script sees it under run_plan: raw output at /data, results at /out.
 # Commands never write .pyc files next to the source, so a code change holds only what the agent wrote.

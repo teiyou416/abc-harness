@@ -53,8 +53,8 @@ def snapshot(task: Task, path: str = SCRIPT) -> str:
     source = task.workspace.root / workspace.SCRIPT
     if not source.is_file():
         raise NoMetricScript("write /work/analysis/metrics.py in the playground first: it reads one run's raw output "
-                             "from /data and writes /out/metrics.json; see examples/metrics/ for SimBlock and "
-                             "BlockSim")  # fmt: skip
+                             "from /data and writes /out/metrics.json; start from the example for your simulator in "
+                             "/work/analysis/examples/")  # fmt: skip
     return keep(task, "metrics", source.read_bytes())
 
 

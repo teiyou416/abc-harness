@@ -1,6 +1,6 @@
 """The paths the agent may read, shared by read_file and search_files.
 
-Two roots: `examples/` (example plans and metric scripts) and `task/` (this
+Two roots: `examples/` (example plans) and `task/` (this
 task's artifact directory); in a chat session also `previous/<task_id>/`, the
 artifact directory of an earlier task of the same session. Simulator source is
 read in the playground (tools/run_command.py). A path that

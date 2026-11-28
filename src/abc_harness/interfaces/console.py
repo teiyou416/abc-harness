@@ -125,17 +125,22 @@ class Console:
             return
         elapsed = int(time.monotonic() - self._task_started)
         clock = f"{elapsed // 60}m{elapsed % 60:02d}s" if elapsed >= 60 else f"{elapsed}s"
+        width = max(20, shutil.get_terminal_size().columns - 1)
         if self._command_prompt:
-            marker = "$ █" if self._frame // 2 % 2 == 0 else "$  "
-            color = "\033[32m"
+            # A terminal: a blinking prompt, then the command.
+            prompt = "$" if self._frame // 3 % 2 == 0 else " "
+            room = width - len(f"{prompt}  · {clock}")
+            command = self.status if len(self.status) <= room else self.status[: max(0, room - 1)] + "…"
+            if self.color:
+                text = f"\033[32m{prompt}\033[0m {command} · {clock}"
+            else:
+                text = f"{prompt} {command} · {clock}"
         else:
             marker = SPINNER[self._frame % len(SPINNER)]
-            color = SPINNER_COLOR
-        text = f"{marker} {self.status} · {clock}"
-        width = max(20, shutil.get_terminal_size().columns - 1)
-        text = text if len(text) <= width else text[: width - 1] + "…"
-        if self.color:
-            text = f"{color}{marker}\033[0m{text[len(marker):]}"
+            text = f"{marker} {self.status} · {clock}"
+            text = text if len(text) <= width else text[: width - 1] + "…"
+            if self.color:
+                text = f"{SPINNER_COLOR}{marker}\033[0m{text[len(marker):]}"
         self.stream.write("\r" + text)
         self.stream.flush()
         self._drawn = True
@@ -177,13 +182,15 @@ class Console:
             if self._pending_tools and self._pending_tools[0].get("name") == name:
                 target = _target(self._pending_tools.pop(0).get("input"))
             action = name + (f" {target}" if target else "")
+            if name == "run_command":  # the status line shows the command at a prompt
+                return target or "…", [f"● {action}"]
             return f"Using {action}", [f"● {action}"]
         if kind == "tool_call" and e.get("is_error"):
             return None, [f"! {e.get('tool', '')}: {_short(e.get('result', ''))}"]
         if kind == "pdf_parse_started":
             return f"Parsing {Path(str(e.get('pdf', ''))).name}", []
         if kind == "sandbox_started":
-            return f"Sandbox: {_short(e.get('command', ''), 60)}", []
+            return _short(e.get("command", ""), 60) or "…", []
         if kind == "sandbox_finished" and (e.get("timed_out") or e.get("exit_code") != 0):
             reason = "timed out" if e.get("timed_out") else f"exited with code {e.get('exit_code')}"
             return None, [f"! Sandbox command {reason}"]

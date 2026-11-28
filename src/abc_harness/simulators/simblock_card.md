@@ -24,6 +24,7 @@ Paths are relative to the source root, `/work/src/simblock/` in your playground 
 - **SB-S2** `main/java/simblock/task/MiningTask.java` and `main/java/simblock/node/consensus/ProofOfWork.java`: when a node finds a block, and the proof-of-work difficulty.
 - **SB-S3** `main/java/simblock/simulator/Main.java` and `main/java/simblock/settings/SimulationConfiguration.java`: the harness writes the seed and the plan parameters into these. A code change of them must keep the lines it patches, and an edit inside the parts it rewrites does not take effect. Edited code can print a value the raw output lacks (for example a line `ABC_METRIC attacker_share=0.31` in stdout) for the metric script to read.
 - **SB-S4** Check that it compiles with `javac -nowarn -encoding UTF-8 -d /work/scratch/classes $(find /work/src/simblock/main/java -name '*.java')`. Try a configuration with `abc-try simblock '{"NUM_OF_NODES": 300, "END_BLOCK_HEIGHT": 100}' 1`: it compiles and runs your source the way `run_plan` does, in its own copy under `/work/scratch/try/`, and measures the run with `/work/analysis/metrics.py` if it exists. Do not edit the parameter files to try parameters.
+- **SB-S5** Read everything a mining strategy touches (about 920 lines) in two commands: `cd /work/src/simblock/main/java/simblock && tail -n +1 task/MiningTask.java task/AbstractMintingTask.java node/consensus/ProofOfWork.java block/ProofOfWorkBlock.java block/Block.java`, and `cat -n /work/src/simblock/main/java/simblock/node/Node.java`. Send both in one response.
 
 ## Cost
 

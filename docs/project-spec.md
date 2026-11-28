@@ -106,7 +106,9 @@ compares the versions installed in the playground image with each run image and
 fails on any difference. The PDF parser keeps its own image.
 The harness runs on the host, resolves the images per task and records their IDs and
 versions. Each run applies parameters and seed to its own source copy inside the
-isolated image. Agent plan review checks parameters with the simulator entrypoint.
+isolated image; only its raw output (`out/`) and the source files the entrypoint
+rewrote come back, so files the simulator writes for other uses, such as
+SimBlock's visualizer output, never travel. Agent plan review checks parameters with the simulator entrypoint.
 See [execution environment](architecture.md#execution-environment).
 
 ## Literature sources
@@ -122,7 +124,7 @@ See [execution environment](architecture.md#execution-environment).
 
 ## Run and task status
 
-- Each simulation run ends as `completed`, `failed`, `timeout`, or `missing`. A run is `completed` after the simulator succeeds and the metric script returns valid metrics. A planned run that never started is `missing`, whether a limit stopped the task or the agent never requested it.
+- Each simulation run ends as `completed`, `failed`, `timeout`, or `missing`. A run is `completed` after the simulator succeeds and the metric script returns valid metrics. A planned run that never started is `missing`, whether a limit stopped the task or the agent never requested it. A run whose container or sandbox stops before the run finishes, other than at a limit, is `failed` with the reason, and the other runs go on.
 - Each task ends as `completed`, `partial`, `stopped_by_limit`, `rejected`, `not_executed`, or `failed`. A task is `completed` only when every planned simulation run of every plan it ran completed and any validation check passed. A task is `not_executed` when the agent ends without running a plan, for example because no simulator can represent the question.
 - The harness writes the report and manifest for every status, including partial and stopped tasks.
 

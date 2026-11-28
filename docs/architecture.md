@@ -119,7 +119,8 @@ records measurements and script versions. Figures receive results and only the
 raw runs requested. See the [plot helpers](../docker/analysis/abcplot.py).
 
 Modal builds from the repository Dockerfiles in the researcher's account.
-Simulation runs can run in parallel. On Modal the playground is one sandbox kept
+Simulation runs can run in parallel; a run's sandbox lives for its timeout plus time to move its files, and
+only `out/` and the rewritten source files come back. On Modal the playground is one sandbox kept
 for the task and closed while the agent waits for the researcher; after each
 command the changed files under `/work/src` and `/work/analysis` come back to the
 host copy by content, all or nothing, so a closed or expired playground reopens

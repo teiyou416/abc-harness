@@ -590,7 +590,19 @@ class Task:
         self.trace.event("run_started", run_id=spec.run_id, plan_version=plan.version, seed=spec.seed,
                          params=spec.params, timeout_seconds=timeout)
         image = self.simulator_image(plan.simulator)
-        outcome = self.runner.run(image, self.task_id, spec.run_id, run_dir, simulator.command(), timeout)
+        keep = ("out", *(f"src/{name}" for name in simulator.rewritten_files))  # all a run needs to bring back
+        try:
+            outcome = self.runner.run(image, self.task_id, spec.run_id, run_dir, simulator.command(), timeout, keep)
+        except RunnerError as e:
+            # A sandbox that stopped under this run fails the run, not the task; a limit still stops the task.
+            with self._lock:
+                self.budget.check_time()
+                self.check_cloud()
+            record.status, record.error = "failed", f"the run's sandbox stopped before the run finished: {e}"
+            self.trace.event("run_finished", run_id=spec.run_id, status="failed", exit_code=None,
+                             duration_seconds=None, error=record.error)  # fmt: skip
+            shutil.rmtree(run_dir, ignore_errors=True)
+            return
         record.exit_code = outcome.exit_code
         record.duration_seconds = round(outcome.duration_seconds, 3)
 

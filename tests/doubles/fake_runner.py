@@ -66,7 +66,8 @@ class FakeClock:
 
 @dataclass
 class FakeRunner:
-    """Behaviour per run_id: "complete" (default), "fail", "timeout", or "garbage" output."""
+    """Behaviour per run_id: "complete" (default), "fail", "timeout", "garbage" output, or "lost" (the runner
+    loses the run's sandbox)."""
 
     behaviours: dict[str, str] = field(default_factory=dict)
     clock: FakeClock | None = None
@@ -135,9 +136,12 @@ class FakeRunner:
             shutil.copytree(_fixtures(self._tag(image)) / "source", dest)
 
     def run(
-        self, image: str, task_id: str, run_id: str, workdir: Path, command: str, timeout_seconds: float
+        self, image: str, task_id: str, run_id: str, workdir: Path, command: str, timeout_seconds: float,
+        keep: tuple[str, ...] = (),
     ) -> RunOutcome:
         self.runs.append(run_id)
+        if self.behaviours.get(run_id) == "lost":
+            raise RunnerError("the Modal sandbox stopped before the run finished: SandboxTimeoutError: ")
         self.images.append(image)
         if self.inspect:
             self.inspect(run_id, workdir)

@@ -214,7 +214,7 @@ def test_runs_use_the_approved_snapshot_not_later_playground_changes(tmp_path):
 
 def test_a_snapshot_changed_behind_the_harness_s_back_does_not_run(tmp_path):
     def tamper(messages):
-        snapshots = next((tmp_path / "runs").iterdir()) / "workspace" / "snapshots"
+        snapshots = next((tmp_path / "runs").glob("*/workspace/snapshots"))  # runs/ also holds .cache/
         target = next(p for p in snapshots.iterdir() if p.name != ".staging")
         (target / STRATEGY).write_text("tampered\n")
         return run_last_proposed_after_tools(messages)

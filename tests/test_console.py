@@ -66,14 +66,14 @@ def test_run_command_shows_a_terminal_prompt_until_the_next_action():
     assert "\r₿ Thinking" in screen.getvalue()
 
 
-def test_a_search_shows_a_magnifying_glass_until_the_next_action():
+def test_a_search_shows_a_sweeping_light_until_the_next_action():
     lines: list[str] = []
     screen = io.StringIO()
     watcher = console.Console(lines.append, color=False, live=True, stream=screen, tick_seconds=0)
     watcher({"event": "model_call", "tool_uses": [{"name": "search_papers", "input": {"query": "selfish mining"}}]})
     watcher({"event": "tool_started", "name": "search_papers"})
     watcher({"event": "model_call_started"})
-    assert "\r⌕ Searching selfish mining · " in screen.getvalue()
+    assert "\r•·· Searching selfish mining · " in screen.getvalue()
     assert lines == ["● search_papers selfish mining"]
     assert "\r₿ Thinking" in screen.getvalue()
 

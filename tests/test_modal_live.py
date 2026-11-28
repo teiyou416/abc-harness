@@ -208,6 +208,9 @@ def test_playground_timeout_stops_the_command_and_the_playground_takes_the_next(
     outcome, _ = runner.playground(PLAYGROUND_IMAGE, task_id, "sandbox-2", host, original, tmp_path / "scratch",
                                    "echo next", 30)  # fmt: skip
     assert outcome.exit_code == 0 and "next" in outcome.output
+    outcome, _ = runner.playground(PLAYGROUND_IMAGE, task_id, "sandbox-3", host, original, tmp_path / "scratch",
+                                   "grep x; echo read-nothing", 30)  # grep with no file reads stdin  # fmt: skip
+    assert not outcome.timed_out and "read-nothing" in outcome.output and outcome.duration_seconds < 20
     runner.cleanup(task_id)
     assert _left(sdk, task_id) == []
 

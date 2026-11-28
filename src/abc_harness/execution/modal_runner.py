@@ -205,8 +205,10 @@ class ModalRunner:
                 kept = self._open(image, task_id, host, original)
             sandbox = kept.sandbox
             writable = f"{playground.SOURCE} {playground.ANALYSIS} {playground.SCRATCH}"
+            # Stdin is empty, as in a Docker container: a command that reads it (grep with no file) ends at once
+            # instead of waiting out its timeout on a stream that Modal never closes.
             code, output = sandbox.exec(["sh", "-c", _limited(_as_nobody(command, writable), timeout_seconds)
-                                         + " 2>&1"], workdir=playground.SCRATCH)  # fmt: skip
+                                         + " < /dev/null 2>&1"], workdir=playground.SCRATCH)  # fmt: skip
             copy_back = self._copy_back(sandbox, host)
         except Exception as e:
             self._end(task_id)

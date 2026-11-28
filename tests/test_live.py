@@ -11,12 +11,14 @@ from pathlib import Path
 
 import pytest
 from doubles.fake_runner import FakeRunner
+from doubles.metrics import metrics
 
 from abc_harness.agent.loop import run_agent_task
 from abc_harness.agent.model import AnthropicModel
 from abc_harness.agent.secrets import Secrets
 from abc_harness.execution.limits import Budget
 from abc_harness.execution.trace import read_trace
+from abc_harness.simulators import SIMULATORS
 
 pytestmark = pytest.mark.live
 ROOT = Path(__file__).resolve().parents[1]
@@ -115,6 +117,69 @@ def test_real_model_chooses_the_simulator_that_fits(tmp_path, question, expected
     print(f"\n[{expected}] RATIONALE: {plan.data['rationale']}")
     assert plan.simulator == expected
     assert other_card in plan.data["rationale"], "the rationale must cite the other simulator's card"
+    assert len(plan.data["seeds"]) >= 3, "a comparison needs several seeds"
+
+
+def test_real_model_plans_one_seed_to_check_that_a_simulation_runs(tmp_path):
+    secrets = Secrets.load(ROOT / ".env")
+    if not secrets.has("ANTHROPIC_API_KEY"):
+        pytest.skip("ANTHROPIC_API_KEY is not set in .env")
+    reviewed = []
+
+    def reject_after_review(plan):
+        reviewed.append(plan)
+        return "reject", "live test: stop before running"
+
+    question = "I only want to check that SimBlock runs with 300 nodes and see what its output looks like."
+    result = run_agent_task(question, AnthropicModel(secrets.get("ANTHROPIC_API_KEY")), FakeRunner(),
+                            lambda q: "Use your defaults.", reject_after_review, runs_root=tmp_path / "runs",
+                            budget=Budget(llm_call_limit=15), redact=secrets.redact)  # fmt: skip
+    assert result.status == "rejected", result.stop_reason
+    plan = reviewed[0]
+    print(f"\nSEEDS: {plan.data['seeds']} CONFIGURATIONS: {[c['name'] for c in plan.data['configurations']]}")
+    assert len(plan.data["seeds"]) == 1 and len(plan.data["configurations"]) == 1
+
+
+def test_real_model_reads_only_the_card_of_a_named_simulator(tmp_path):
+    secrets = Secrets.load(ROOT / ".env")
+    if not secrets.has("ANTHROPIC_API_KEY"):
+        pytest.skip("ANTHROPIC_API_KEY is not set in .env")
+    reviewed = []
+
+    def reject_after_review(plan):
+        reviewed.append(plan)
+        return "reject", "live test: stop before running"
+
+    question = "Use SimBlock. How does the time for a block to reach 90% of nodes change between 300 and 600 nodes?"
+    result = run_agent_task(question, AnthropicModel(secrets.get("ANTHROPIC_API_KEY")), FakeRunner(),
+                            lambda q: "Use your defaults.", reject_after_review, runs_root=tmp_path / "runs",
+                            budget=Budget(llm_call_limit=15), redact=secrets.redact)  # fmt: skip
+    assert result.status == "rejected", result.stop_reason
+    described = [e["input"]["simulator"] for e in read_trace(result.artifact_dir / "trace.jsonl")
+                 if e["event"] == "tool_call" and e["tool"] == "describe_simulator"]  # fmt: skip
+    print(f"\nDESCRIBED: {described}\nRATIONALE: {reviewed[0].data['rationale']}")
+    assert reviewed[0].simulator == "simblock" and set(described) == {"simblock"}
+    assert "BS-" not in reviewed[0].data["rationale"]
+
+
+def test_real_model_asks_independent_questions_together(tmp_path):
+    secrets = Secrets.load(ROOT / ".env")
+    if not secrets.has("ANTHROPIC_API_KEY"):
+        pytest.skip("ANTHROPIC_API_KEY is not set in .env")
+    asked = []
+
+    def answer(question):
+        asked.append(question)
+        return "Use your defaults."
+
+    question = ("Use SimBlock to compare block propagation between a small and a large network. I have specific "
+                "network sizes in mind, and a specific propagation metric; ask me for both before planning.")
+    result = run_agent_task(question, AnthropicModel(secrets.get("ANTHROPIC_API_KEY")), FakeRunner(), answer,
+                            lambda plan: ("reject", "live test: stop before running"), runs_root=tmp_path / "runs",
+                            budget=Budget(llm_call_limit=15), redact=secrets.redact)  # fmt: skip
+    print(f"\nASKED {len(asked)} time(s): {asked}")
+    assert result.status == "rejected", result.stop_reason
+    assert len(asked) == 1 and asked[0].count("?") >= 2, "two independent questions belong in one call"
 
 
 def test_real_model_plans_code_for_a_missing_capability(tmp_path):
@@ -123,18 +188,19 @@ def test_real_model_plans_code_for_a_missing_capability(tmp_path):
     secrets = Secrets.load(ROOT / ".env")
     if not secrets.has("ANTHROPIC_API_KEY"):
         pytest.skip("ANTHROPIC_API_KEY is not set in .env")
+
     from abc_harness.execution.runner import DockerRunner, RunnerError
     from abc_harness.literature import HttpFetcher, Literature
-    from abc_harness.simulators.blocksim import BlockSim
 
     runner = DockerRunner()  # for the real source; the review rejects, so no simulation or command runs
     try:
-        runner.image_info(BlockSim.image_tag)
+        runner.image_info(SIMULATORS["blocksim"].image_tag)
     except (RunnerError, FileNotFoundError):
         pytest.skip("execution images missing; run `uv run abc-harness image build`")
     reviewed = []
     result = run_agent_task(
-        "How much more than its fair share of rewards does a selfish miner with 33% of the hash power earn?",
+        "Simulate it: how much more than its fair share of rewards does a selfish miner with 33% of the hash "
+        "power earn?",  # without "simulate", a closed-form answer from the paper is a correct direct answer
         AnthropicModel(secrets.get("ANTHROPIC_API_KEY")), runner, lambda q: "Use your defaults.",
         lambda plan: reviewed.append(plan) or ("reject", "live test"), runs_root=tmp_path / "runs",
         budget=Budget(llm_call_limit=40), redact=secrets.redact, literature=Literature(HttpFetcher()),
@@ -143,8 +209,48 @@ def test_real_model_plans_code_for_a_missing_capability(tmp_path):
     plan = reviewed[0]
     print(f"\n[edits] {plan.render()}")
     assert plan.permitted_paths, "the plan must name the files it will change"
-    assert plan.validation is not None
+    assert plan.validation is not None and "exit" in plan.validation["script"]  # a check script decides
     assert "SB-N1" in plan.data["rationale"] or "BS-N2" in plan.data["rationale"]
+
+
+def test_real_model_adds_no_validation_check_for_a_print_only_change(tmp_path):
+    secrets = Secrets.load(ROOT / ".env")
+    if not secrets.has("ANTHROPIC_API_KEY"):
+        pytest.skip("ANTHROPIC_API_KEY is not set in .env")
+    reviewed = []
+
+    def reject_after_review(plan):
+        reviewed.append(plan)
+        return "reject", "live test: stop before running"
+
+    question = ("Use BlockSim. Change only its output so that each run also prints the number of transactions "
+                "in the main chain, and measure that number for the default Bitcoin model with 3 seeds.")
+    result = run_agent_task(question, AnthropicModel(secrets.get("ANTHROPIC_API_KEY")), FakeRunner(),
+                            lambda q: "Use your defaults.", reject_after_review, runs_root=tmp_path / "runs",
+                            budget=Budget(llm_call_limit=25), redact=secrets.redact)  # fmt: skip
+    assert result.status == "rejected", result.stop_reason
+    plan = reviewed[0]
+    print(f"\nEDITS: {plan.permitted_paths}\nVALIDATION: {plan.validation}\nRATIONALE: {plan.data['rationale']}")
+    assert plan.permitted_paths and plan.validation is None
+    assert "not validated" in plan.data["rationale"].lower()
+
+
+@pytest.mark.parametrize("question, needle", [
+    ("Do SimBlock and BlockSim define orphan or stale blocks the same way?", "SB-M4"),
+    ("If Bitcoin's block interval doubled from 10 to 20 minutes, how many blocks per day would it produce?", "72"),
+])
+def test_real_model_answers_a_question_that_needs_no_simulation_without_a_plan(tmp_path, question, needle):
+    secrets = Secrets.load(ROOT / ".env")
+    if not secrets.has("ANTHROPIC_API_KEY"):
+        pytest.skip("ANTHROPIC_API_KEY is not set in .env")
+    reviewed = []
+    result = run_agent_task(question, AnthropicModel(secrets.get("ANTHROPIC_API_KEY")), FakeRunner(),
+                            lambda q: "Use your defaults.",
+                            lambda plan: reviewed.append(plan) or ("reject", "live test: no plan expected"),
+                            runs_root=tmp_path / "runs", budget=Budget(llm_call_limit=10), redact=secrets.redact)  # fmt: skip
+    print(f"\nANSWER: {result.summary}")
+    assert reviewed == [], "a question that needs no simulation must get no plan"
+    assert result.summary and needle in result.summary
 
 
 def test_real_model_finds_and_cites_a_source(tmp_path):
@@ -258,9 +364,7 @@ def _judge_fixture(root, answer):
     (root / "plan.json").write_text(json.dumps({"title": "Delay and stale rate", "simulator": "blocksim",
                                                 "configurations": [{"name": "base", "delay_s": 10},
                                                                    {"name": "slow", "delay_s": 60}],
-                                                "seeds": [1, 2], "metrics": ["stale_rate"]}))
-    (root / "trace_check.json").write_text(json.dumps({"verdict": "PASS", "lines": [
-        "PASS: raw/, results.json and report.md: 4 measurements checked"]}))
+                                                "seeds": [1, 2], "metrics": metrics("stale_rate")}))
     (root / "report.md").write_text(
         "# Report\n\n## Planned versus completed runs\n\n| Configuration | Planned | Completed |\n|---|---|---|\n"
         "| base | 2 | 2 |\n| slow | 2 | 2 |\n\n## Results\n\nMean ± sample standard deviation over completed runs.\n\n"

@@ -5,16 +5,24 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
 from doubles.fake_runner import FakeRunner
 
 from abc_harness.execution.task import run_task
 from abc_harness.execution.trace import read_trace
-from abc_harness.interfaces.tuning import DECIDED_BY, AutoApprove, load_tasks, run_tuning, summary_markdown
+from abc_harness.interfaces.tuning import (
+    DECIDED_BY,
+    load_tasks,
+    run_tuning,
+    select_tasks,
+    summary_markdown,
+    tuning_approver,
+)
 from abc_harness.planning.approval import read_decisions
 
 
 def test_the_script_approval_names_the_tuning_script_in_the_record_trace_and_report(write_plan, tmp_path):
-    result = run_task(write_plan(), FakeRunner(), AutoApprove(), runs_root=tmp_path / "runs")
+    result = run_task(write_plan(), FakeRunner(), tuning_approver(), runs_root=tmp_path / "runs")
     assert result.status == "completed"
     assert read_decisions(result.artifact_dir)[-1].decided_by == DECIDED_BY
     decisions = [e for e in read_trace(result.artifact_dir / "trace.jsonl") if e["event"] == "plan_decision"]
@@ -45,17 +53,32 @@ def test_run_tuning_scores_an_unjudged_task_as_zero_and_keeps_every_row(tmp_path
     dirs = {"a": _task_dir(tmp_path, "t1", 2), "b": _task_dir(tmp_path, "t2", 3)}
     judgments = {"t1": ({"status": "scored", "score": 8}, ""), "t2": (None, "this task executed no plan")}
     out = tmp_path / "tuning" / "run"
-    rows = run_tuning(tasks, dirs.__getitem__, lambda d: judgments[d.name], out,
+    rows = run_tuning(tasks, dirs.__getitem__, lambda _t, d: judgments[d.name], out,
                       {"run_id": "run", "model": "claude-sonnet-5-5"},
                       write=lambda line: None)  # fmt: skip
     assert [(r["score"], r["scored"]) for r in rows] == [(8, True), (0, False)]
     assert rows[1]["score_note"] == "this task executed no plan"
     assert rows[0]["model_calls"] == 3 and rows[0]["input_tokens"] == 2010 and rows[0]["output_tokens"] == 105
-    assert rows[0]["cost_usd"] > 0 and rows[0]["cost_unpriced"] == []
+    assert rows[0]["cost_jpy"] > 0 and rows[0]["cost_unpriced"] == []
     assert len((out / "results.jsonl").read_text().splitlines()) == 2
     summary = (out / "summary.md").read_text()
     assert rows[0]["tool_errors"] == 1
     assert "| **Mean** | | | **4.0** | 4 | 1.0 |" in summary and "0 (this task executed no plan)" in summary
+    assert "Mean score by kind: parameter 8.0 (1) · code 0.0 (1)" in summary
+
+
+def test_a_question_task_gets_its_task_and_needs_a_reference(tmp_path):
+    tasks = [{"id": "Q1", "kind": "question", "request": "a", "reference": "points"}]
+    seen = []
+    run_tuning(tasks, lambda _r: _task_dir(tmp_path, "t1", 1),
+               lambda t, d: seen.append(t["reference"]) or ({"status": "scored", "score": 9}, ""),
+               tmp_path / "out", {"run_id": "run"}, write=lambda line: None)  # fmt: skip
+    assert seen == ["points"]
+    assert "scored on answer_quality" in (tmp_path / "out" / "summary.md").read_text()
+    bad = tmp_path / "tasks.toml"
+    bad.write_text('[[tasks]]\nid = "Q1"\nkind = "question"\nrequest = "a"\n')
+    with pytest.raises(ValueError, match="reference"):
+        load_tasks(bad)
 
 
 def test_summary_of_no_rows_has_no_mean():
@@ -63,5 +86,29 @@ def test_summary_of_no_rows_has_no_mean():
 
 
 def test_the_tuning_tasks_file_loads():
-    tasks = load_tasks(Path("examples/tuning/tasks.toml"))
-    assert [t["id"] for t in tasks] == ["P1", "P2", "P3", "C1", "C2"]
+    tasks = load_tasks(Path("examples/tuning/testset_1.toml"))
+    assert [t["id"] for t in tasks] == ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "P1", "P2", "P3", "C1", "C2"]
+    assert {t["kind"] for t in tasks} == {"question", "parameter", "code"}
+    old = {t["id"]: t for t in load_tasks(Path("examples/tuning/tasks.toml"))}  # test set 0, for reference
+    assert all(old[t["id"]] == t for t in tasks if t["id"] in old)  # its five tasks are unchanged
+
+
+def test_a_cny_priced_model_costs_yen_in_the_tuning_summary_not_zero(tmp_path):
+    tasks = [{"id": "a", "request": "q"}]
+    task_dir = _task_dir(tmp_path, "t1", 2)
+    lines = (task_dir / "trace.jsonl").read_text().splitlines()
+    (task_dir / "trace.jsonl").write_text("\n".join(line.replace("claude-sonnet-5-5", "deepseek-v4-pro")
+                                                    for line in lines) + "\n")
+    rows = run_tuning(tasks, lambda _r: task_dir, lambda _t, d: ({"status": "scored", "score": 7}, ""),
+                      tmp_path / "out", {"run_id": "run", "model": "deepseek-v4-pro"}, write=lambda line: None)
+    assert rows[0]["cost_jpy"] > 0 and "Cost (JPY)" in (tmp_path / "out" / "summary.md").read_text()
+
+
+def test_only_takes_task_ids_or_whole_kinds_in_file_order():
+    tasks = load_tasks(Path("examples/tuning/testset_1.toml"))
+    ids = lambda names: [t["id"] for t in select_tasks(tasks, names)]
+    assert ids(["qa"]) == ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6"]
+    assert ids(["code", "P2"]) == ["P2", "C1", "C2"]
+    assert ids(["QA"]) == ids(["question"])
+    with pytest.raises(ValueError, match="no tuning task or kind X9"):
+        select_tasks(tasks, ["X9"])

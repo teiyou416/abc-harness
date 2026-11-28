@@ -1,7 +1,8 @@
 """Executes simulation runs inside the execution image (AGENTS.md hard rules 4, 5, 7).
 
-It also runs the PDF parser image, one container per PDF, and the plot image,
-one container per figure script, under the same rules. The parser gets more
+It also runs the agent's playground commands in the playground image, the PDF
+parser image, one container per PDF, and the analysis environment of a run image,
+one container per metric, validation or figure script, under the same rules. The parser gets more
 CPU and memory than a simulation because MinerU needs about 5 GB for a
 20-page paper.
 
@@ -14,11 +15,16 @@ simulator running.
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
+import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
+
+from abc_harness.execution import playground
+from abc_harness.execution.playground import CopyBack, CopyBackError
 
 TASK_LABEL = "org.abc-harness.task"
 CONTAINER_WORKDIR = "/work"
@@ -40,9 +46,8 @@ class RunOutcome:
     output: str = ""  # combined stdout and stderr; filled by sandbox exec only
 
 
-SANDBOX_SOURCE = "/work/src"  # the edited source, read-only
-SANDBOX_SCRATCH = "/work/scratch"  # writable; the working directory
 MAX_SANDBOX_OUTPUT = 200_000
+ANALYSIS_PYTHON = "/opt/analysis/bin/python"  # the analysis environment in every execution image
 PLOT_DATA = "/data"  # the task's results, read-only
 PLOT_SCRIPT = "/work/figure.py"  # read-only
 PLOT_OUTPUT = "/out"  # writable; the working directory
@@ -66,13 +71,16 @@ class Runner(Protocol):
     def export(self, image: str, image_path: str, dest: Path) -> None: ...
 
     def run(
-        self, image: str, task_id: str, run_id: str, workdir: Path, command: str, timeout_seconds: float
+        self, image: str, task_id: str, run_id: str, workdir: Path, command: str, timeout_seconds: float,
+        keep: tuple[str, ...] = (),
     ) -> RunOutcome: ...
 
-    def sandbox(
-        self, image: str, task_id: str, name: str, source_dir: Path, scratch_dir: Path, command: str,
+    def playground(
+        self, image: str, task_id: str, name: str, host: Path, original: Path, scratch: Path, command: str,
         timeout_seconds: float,
-    ) -> RunOutcome: ...
+    ) -> tuple[RunOutcome, CopyBack]: ...
+
+    def close_playground(self, task_id: str) -> None: ...
 
     def convert_pdf(self, image: str, task_id: str, name: str, pdf: Path, out_dir: Path,
                     timeout_seconds: float) -> RunOutcome: ...
@@ -117,7 +125,8 @@ class DockerRunner:
             _docker("rm", "-f", container_id, check=False)
 
     def run(
-        self, image: str, task_id: str, run_id: str, workdir: Path, command: str, timeout_seconds: float
+        self, image: str, task_id: str, run_id: str, workdir: Path, command: str, timeout_seconds: float,
+        keep: tuple[str, ...] = (),
     ) -> RunOutcome:
         name = f"abc-{task_id}-{run_id}".replace("__", "-")
         args = [
@@ -137,23 +146,36 @@ class DockerRunner:
             return RunOutcome(None, True, time.monotonic() - started)
         return RunOutcome(result.returncode, False, time.monotonic() - started)
 
-    def sandbox(
-        self, image: str, task_id: str, name: str, source_dir: Path, scratch_dir: Path, command: str,
+    def playground(
+        self, image: str, task_id: str, name: str, host: Path, original: Path, scratch: Path, command: str,
         timeout_seconds: float,
-    ) -> RunOutcome:
-        """Sandbox exec: run the agent's command with the edited source read-only and scratch writable."""
+    ) -> tuple[RunOutcome, CopyBack]:
+        """One playground command in a fresh container over a copy of the host copy (src/ and analysis/), with the
+        original source read-only and scratch/ a host folder that persists. It runs as the host's own user, so
+        what it writes stays the researcher's to remove. Returns the outcome and what to copy back."""
         container = f"abc-{task_id}-{name}"
-        args = [
-            "run", "--rm", "--name", container,
-            "--label", f"{TASK_LABEL}={task_id}",
-            "--network", "none",
-            "--cpus", self.cpus, "--memory", self.memory,
-            "-v", f"{source_dir.resolve()}:{SANDBOX_SOURCE}:ro",
-            "-v", f"{scratch_dir.resolve()}:{SANDBOX_SCRATCH}",
-            "-w", SANDBOX_SCRATCH,
-            image, "sh", "-c", command,
-        ]  # fmt: skip
-        return self._run_capturing(args, container, timeout_seconds)
+        with tempfile.TemporaryDirectory(prefix=".playground-", dir=host.parent) as tmp:
+            work = Path(tmp) / "work"
+            shutil.copytree(host, work)
+            scratch.mkdir(parents=True, exist_ok=True)
+            args = [
+                "run", "--rm", "--name", container,
+                "--label", f"{TASK_LABEL}={task_id}",
+                "--network", "none",
+                "--cpus", self.cpus, "--memory", self.memory,
+                "--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp",
+                "-v", f"{(work / 'src').resolve()}:{playground.SOURCE}",
+                "-v", f"{(work / 'analysis').resolve()}:{playground.ANALYSIS}",
+                "-v", f"{original.resolve()}:{playground.ORIGINAL}:ro",
+                "-v", f"{scratch.resolve()}:{playground.SCRATCH}",
+                "-w", playground.SCRATCH,
+                image, "sh", "-c", command,
+            ]  # fmt: skip
+            outcome = self._run_capturing(args, container, timeout_seconds)
+            return outcome, local_copy_back(work, host)
+
+    def close_playground(self, task_id: str) -> None:
+        """Nothing to close: each playground command is its own container."""
 
     def convert_pdf(self, image: str, task_id: str, name: str, pdf: Path, out_dir: Path,
                     timeout_seconds: float) -> RunOutcome:
@@ -184,7 +206,7 @@ class DockerRunner:
             "-v", f"{script.resolve()}:{PLOT_SCRIPT}:ro",
             "-v", f"{out_dir.resolve()}:{PLOT_OUTPUT}",
             "-w", PLOT_OUTPUT,
-            image, "python", PLOT_SCRIPT,
+            image, ANALYSIS_PYTHON, PLOT_SCRIPT,
         ]  # fmt: skip
         return self._run_capturing(args, container, timeout_seconds)
 
@@ -212,9 +234,20 @@ class DockerRunner:
                 raise RunnerError(f"could not remove containers {', '.join(ids)}: {removed.stderr.strip()}")
 
 
-def build_image(context: Path, tag: str) -> str:
-    """Build the execution image and return its image ID."""
-    subprocess.run(["docker", "build", "-t", tag, str(context)], env=docker_cli_env(), check=True)
+def local_copy_back(work: Path, host: Path) -> CopyBack:
+    """What a command changed in `work` (a copy of the host copy) that the host copy lacks."""
+    after, before = playground.scan(work), playground.scan(host)
+    try:
+        fetch, deleted = playground.compare(after, before)
+    except CopyBackError as e:
+        return CopyBack(refused=after["refused"], error=str(e))
+    return CopyBack({p: (work / p).read_bytes() for p in fetch}, {p: after["files"][p][1] for p in fetch}, deleted,
+                    after["refused"])  # fmt: skip
+
+
+def build_image(dockerfile: Path, context: Path, tag: str) -> str:
+    """Build an image from its Dockerfile and build context and return its image ID."""
+    subprocess.run(["docker", "build", "-f", str(dockerfile), "-t", tag, str(context)], env=docker_cli_env(), check=True)
     return _docker("image", "inspect", tag, "--format", "{{.Id}}").stdout.strip()
 
 

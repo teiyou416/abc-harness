@@ -6,8 +6,16 @@ import json
 
 import pytest
 from doubles.fake_runner import FakeClock, FakeRunner
+from doubles.metrics import metrics
 from doubles.recorded_http import RECORDED, FakeTime, RecordedFetcher, recorded_literature
-from doubles.scripted_model import ScriptedModel, last_tool_result, run_last_proposed, text_turn, tool_turn
+from doubles.scripted_model import (
+    ScriptedModel,
+    last_tool_result,
+    run_last_proposed,
+    text_turn,
+    tool_turn,
+    write_metrics,
+)
 
 from abc_harness.agent.loop import run_agent_task
 from abc_harness.execution.limits import Budget
@@ -30,7 +38,7 @@ def library(tmp_path, s2_key=None, **failures):
 
 def test_first_round_searches_only_the_configured_venues(tmp_path):
     lib, fetcher = library(tmp_path)
-    papers, errors = lib.search("selfish mining", broaden=False, limit=3, time_left=60)
+    papers, errors = lib.search("selfish mining", venues=["FC", "AFT", "ICBC"], limit=3, time_left=60)
     assert errors == []
     assert papers[0].id == "arxiv:2007.05614"
     assert {p.venue for p in papers} <= {"ACM Conference on Advances in Financial Technologies (AFT)",
@@ -44,24 +52,24 @@ def test_first_round_searches_only_the_configured_venues(tmp_path):
 
 def test_broadening_drops_the_venue_filter(tmp_path):
     lib, fetcher = library(tmp_path)
-    papers, _ = lib.search("bitcoin block propagation delay", broaden=True, limit=3, time_left=60)
+    papers, _ = lib.search("bitcoin block propagation delay", venues=None, limit=3, time_left=60)
     assert "filter=" not in fetcher.requests[0][0]
     assert any("Information propagation in the Bitcoin network" in p.title for p in papers)
 
 
 def test_semantic_scholar_gets_the_key_and_nothing_else_does(tmp_path):
     lib, fetcher = library(tmp_path, s2_key=S2_KEY)
-    papers, _ = lib.search("selfish mining", broaden=False, limit=3, time_left=60)
+    papers, _ = lib.search("selfish mining", venues=["FC", "AFT", "ICBC"], limit=3, time_left=60)
     assert papers[0].id == "arxiv:1311.0243" and papers[0].venue == "Financial Cryptography"
     assert fetcher.requests[0][1] == {"x-api-key": S2_KEY}
-    lib.search("bitcoin block propagation delay", broaden=True, limit=3, time_left=60)
+    lib.search("bitcoin block propagation delay", venues=None, limit=3, time_left=60)
     assert all("x-api-key" not in headers for url, headers in fetcher.requests if "openalex" in url)
     assert S2_KEY not in (tmp_path / "literature.json").read_text()
 
 
 def test_full_text_is_saved_once_and_paged_by_outline(tmp_path):
     lib, fetcher = library(tmp_path)
-    lib.search("selfish mining", broaden=False, limit=3, time_left=60)
+    lib.search("selfish mining", venues=["FC", "AFT", "ICBC"], limit=3, time_left=60)
     rel, lines = lib.read("arxiv:2007.05614", time_left=60)
     assert rel == "papers/2007.05614.txt" and (tmp_path / rel).exists()
     assert lines[0] == "# Source: https://arxiv.org/html/2007.05614"
@@ -73,7 +81,7 @@ def test_full_text_is_saved_once_and_paged_by_outline(tmp_path):
 
 def test_full_text_falls_back_to_ar5iv(tmp_path):
     lib, fetcher = library(tmp_path)
-    lib.search("selfish mining", broaden=False, limit=3, time_left=60)
+    lib.search("selfish mining", venues=["FC", "AFT", "ICBC"], limit=3, time_left=60)
     RECORDED["https://ar5iv.labs.arxiv.org/html/2007.05614"] = RECORDED["https://arxiv.org/html/2007.05614"]
     try:
         fetcher.failures["https://arxiv.org/html/2007.05614"] = [404]
@@ -93,7 +101,7 @@ def test_html_keeps_headings_and_math_source():
 
 def test_quotes_are_located_verbatim_and_nowhere_else(tmp_path):
     lib, _ = library(tmp_path)
-    lib.search("selfish mining", broaden=False, limit=3, time_left=60)
+    lib.search("selfish mining", venues=["FC", "AFT", "ICBC"], limit=3, time_left=60)
     assert lib.locate("arxiv:2007.05614", ABSTRACT_QUOTE) == "abstract"
     assert lib.locate("arxiv:2007.05614", FULL_TEXT_QUOTE) is None  # full text not read yet
     lib.read("arxiv:2007.05614", time_left=60)
@@ -123,7 +131,6 @@ def test_polite_client_waits_retries_and_respects_the_deadline():
 @pytest.mark.parametrize("citation", [
     {"paper": "arxiv:1", "supports": "x"},
     {"paper": "arxiv:1", "supports": "", "quote": "q"},
-    {"paper": "arxiv:1", "supports": "x", "quote": "q" * 601},
 ])  # fmt: skip
 def test_malformed_citations_are_refused(citation, write_plan):
     from abc_harness.planning.plan import load_plan
@@ -136,7 +143,7 @@ def blocksim_plan(**extra):
     return {
         "title": "Delay and stale rate", "question": "q", "simulator": "blocksim",
         "rationale": "BS-M2 models delay; SimBlock lacks per-miner hash power (SB-N3).", "seeds": [1, 2],
-        "metrics": ["stale_rate"], "run_timeout_seconds": 30,
+        "metrics": metrics("stale_rate"), "run_timeout_seconds": 30,
         "baseline": {"simTime": 86400, "HASH_POWERS": [50, 20, 30]},
         "configurations": [{"name": "base"}, {"name": "slow", "params": {"Bdelay": 60}}], **extra,
     }  # fmt: skip
@@ -153,10 +160,11 @@ def test_agent_searches_reads_and_cites_and_the_report_shows_where(tmp_path):
     citation = {"paper": "arxiv:2007.05614", "supports": "studying incentives under honest mining",
                 "quote": FULL_TEXT_QUOTE}  # fmt: skip
     model = ScriptedModel([
-        tool_turn("search_papers", {"query": "selfish mining", "limit": 3}),
+        tool_turn("search_papers", {"venues": ["FC", "AFT", "ICBC"], "query": "selfish mining", "limit": 3}),
         tool_turn("read_paper", {"paper": "arxiv:2007.05614"}),
         tool_turn("read_file", {"path": "task/papers/2007.05614.txt", "offset": 26, "limit": 2}),
         tool_turn("propose_plan", blocksim_plan(citations=[citation])),
+        write_metrics("blocksim"),
         run_last_proposed,
         text_turn("Done; relied on Efficient MDP Analysis for Selfish-Mining in Blockchains."),
     ])  # fmt: skip
@@ -177,22 +185,23 @@ def test_agent_searches_reads_and_cites_and_the_report_shows_where(tmp_path):
     ("arxiv:2007.05614", "Selfish mining always pays off for any miner with more than 10% of the power.", "verbatim"),
     ("arxiv:2007.05614", FULL_TEXT_QUOTE, "read_paper first"),
 ])  # fmt: skip
-def test_citations_the_harness_cannot_find_are_refused(tmp_path, paper, quote, problem):
+def test_citations_the_harness_cannot_find_are_shown_to_the_researcher(tmp_path, paper, quote, problem):
     literature, _ = recorded_literature()
     seen = []
     model = ScriptedModel([
-        tool_turn("search_papers", {"query": "selfish mining", "limit": 3}),
+        tool_turn("search_papers", {"venues": ["FC", "AFT", "ICBC"], "query": "selfish mining", "limit": 3}),
         tool_turn("propose_plan", blocksim_plan(citations=[{"paper": paper, "supports": "x", "quote": quote}])),
         lambda messages: text_turn(last_tool_result(messages)["content"]),
     ])  # fmt: skip
-    result = run_agent(model, tmp_path, literature, review=lambda plan: seen.append(plan) or ("approve", ""))
-    assert result.status == "not_executed" and seen == []
-    assert problem in model.calls[2][-1]["content"][0]["content"]
+    run_agent(model, tmp_path, literature, review=lambda plan: seen.append(plan) or ("approve", ""))
+    (plan,) = seen  # the researcher decides; the harness says what it could not find
+    assert "Citation check by the harness:" in plan.render() and problem in plan.render()
+    assert problem in json.loads(model.calls[2][-1]["content"][0]["content"])["citation_problems"][0]
 
 
 def test_without_literature_the_tools_refuse(tmp_path):
     model = ScriptedModel([
-        tool_turn("search_papers", {"query": "selfish mining"}),
+        tool_turn("search_papers", {"venues": ["FC", "AFT", "ICBC"], "query": "selfish mining"}),
         lambda messages: text_turn(last_tool_result(messages)["content"]),
     ])  # fmt: skip
     run_agent(model, tmp_path)
@@ -202,7 +211,7 @@ def test_without_literature_the_tools_refuse(tmp_path):
 def test_search_with_no_time_left_stops_the_task(tmp_path):
     literature, fetcher = recorded_literature()
     clock = FakeClock()
-    model = ScriptedModel([tool_turn("search_papers", {"query": "selfish mining", "limit": 3})], clock=clock,
+    model = ScriptedModel([tool_turn("search_papers", {"venues": ["FC", "AFT", "ICBC"], "query": "selfish mining", "limit": 3})], clock=clock,
                           seconds_per_call=10)  # fmt: skip
     result = run_agent_task("q", model, FakeRunner(), lambda q: "", lambda p: ("approve", ""),
                             runs_root=tmp_path / "runs", budget=Budget(time_limit_seconds=10, clock=clock),
@@ -221,7 +230,7 @@ def test_plan_file_citations_are_reported_as_not_checked(tmp_path):
 
 def test_search_requests_and_results_are_traced_without_the_key(tmp_path):
     literature, _ = recorded_literature(s2_key=S2_KEY)
-    model = ScriptedModel([tool_turn("search_papers", {"query": "selfish mining", "limit": 3}), text_turn("ok")])
+    model = ScriptedModel([tool_turn("search_papers", {"venues": ["FC", "AFT", "ICBC"], "query": "selfish mining", "limit": 3}), text_turn("ok")])
     result = run_agent(model, tmp_path, literature)
     events = read_trace(result.artifact_dir / "trace.jsonl")
     call = next(e for e in events if e["event"] == "tool_call")
@@ -237,7 +246,7 @@ FIGURE_READING = {"paper": "arxiv:2007.05614", "supports": "revenue saturates be
 
 def opened_library(tmp_path):
     lib, fetcher = library(tmp_path)
-    lib.search("selfish mining", broaden=False, limit=3, time_left=60)
+    lib.search("selfish mining", venues=["FC", "AFT", "ICBC"], limit=3, time_left=60)
     lib.read("arxiv:2007.05614", time_left=60)
     return lib, fetcher
 
@@ -289,7 +298,7 @@ def test_image_tokens_come_from_pixels_not_base64():
 
 def figure_flow(citation, view=True):
     steps = [
-        tool_turn("search_papers", {"query": "selfish mining", "limit": 3}),
+        tool_turn("search_papers", {"venues": ["FC", "AFT", "ICBC"], "query": "selfish mining", "limit": 3}),
         tool_turn("read_paper", {"paper": "arxiv:2007.05614"}),
     ]
     if view:
@@ -301,7 +310,7 @@ def figure_flow(citation, view=True):
 def test_agent_views_a_figure_and_cites_a_reading(tmp_path):
     literature, _ = recorded_literature()
     rendered = []
-    model = ScriptedModel([*figure_flow(FIGURE_READING), run_last_proposed, text_turn("Done.")])
+    model = ScriptedModel([*figure_flow(FIGURE_READING), write_metrics("blocksim"), run_last_proposed, text_turn("Done.")])
     result = run_agent(model, tmp_path, literature, review=lambda p: rendered.append(p.render()) or ("approve", ""))
     assert result.status == "completed", result.stop_reason
     sent = model.calls[3][-1]["content"][0]["content"]
@@ -323,21 +332,20 @@ def test_agent_views_a_figure_and_cites_a_reading(tmp_path):
 @pytest.mark.parametrize(("citation", "view", "problem"), [
     (FIGURE_READING, False, "was not viewed with view_figure"),
     ({**FIGURE_READING, "figure": "Figure 9"}, True, "has no 'Figure 9'"),
-    ({**FIGURE_READING, "reading": "0.954 at horizon 10"}, True, "uncertainty with ±"),
 ])  # fmt: skip
-def test_figure_readings_need_a_viewed_figure_and_an_uncertainty(tmp_path, citation, view, problem):
+def test_figure_readings_without_a_viewed_figure_are_shown_to_the_researcher(tmp_path, citation, view, problem):
     literature, _ = recorded_literature()
     seen = []
     model = ScriptedModel([*figure_flow(citation, view), lambda m: text_turn(last_tool_result(m)["content"])])
-    result = run_agent(model, tmp_path, literature, review=lambda p: seen.append(p) or ("approve", ""))
-    assert result.status == "not_executed" and seen == []
-    assert problem in model.calls[-1][-1]["content"][0]["content"]
+    run_agent(model, tmp_path, literature, review=lambda p: seen.append(p) or ("approve", ""))
+    (plan,) = seen
+    assert problem in plan.render()
 
 
 def test_view_figure_refuses_before_read_paper_and_for_svg(tmp_path):
     literature, _ = recorded_literature()
     model = ScriptedModel([
-        tool_turn("search_papers", {"query": "selfish mining", "limit": 3}),
+        tool_turn("search_papers", {"venues": ["FC", "AFT", "ICBC"], "query": "selfish mining", "limit": 3}),
         tool_turn("view_figure", {"paper": "arxiv:2007.05614", "figure": "Figure 1"}),
         tool_turn("read_paper", {"paper": "arxiv:2007.05614"}),
         tool_turn("view_figure", {"paper": "arxiv:2007.05614", "figure": "Figure 3"}),
@@ -358,7 +366,7 @@ def test_compression_does_not_carry_images_into_the_new_window(tmp_path):
     limits = ContextLimits(soft_limit=start + 2650, hard_limit=200_000, max_output_tokens=1000,
                            compact_max_tokens=500, tool_result_max_tokens=8192)  # fmt: skip
     model = ScriptedModel([
-        tool_turn("search_papers", {"query": "selfish mining", "limit": 3}),
+        tool_turn("search_papers", {"venues": ["FC", "AFT", "ICBC"], "query": "selfish mining", "limit": 3}),
         tool_turn("read_paper", {"paper": "arxiv:2007.05614"}),
         tool_turn("view_figure", {"paper": "arxiv:2007.05614", "figure": "Figure 1"}),
         text_turn("summary of the work so far"),

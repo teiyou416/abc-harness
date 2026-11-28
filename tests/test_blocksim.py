@@ -1,18 +1,17 @@
 from __future__ import annotations
 
-import json
 import shutil
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
-from doubles.fake_runner import FakeRunner
+from doubles.fake_runner import FakeRunner, _entrypoint
 
 from abc_harness.execution.task import run_task
-from abc_harness.planning.plan import validate_plan
-from abc_harness.simulators import SimulatorError
-from abc_harness.simulators.blocksim import CONFIG_FILE, MAIN_FILE, BlockSim
+from abc_harness.simulators import SIMULATORS
+
+ENTRYPOINT = _entrypoint("blocksim")  # docker/blocksim/abc_run.py, the image's /opt/abc-harness/run
+CONFIG_FILE, MAIN_FILE = ENTRYPOINT.CONFIG_FILE, ENTRYPOINT.MAIN_FILE
+BLOCKSIM = SIMULATORS["blocksim"]
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests" / "fixtures" / "blocksim"
@@ -28,7 +27,7 @@ def source(tmp_path: Path) -> Path:
 
 def test_apply_params_edits_only_the_bitcoin_block(source):
     params = {"simTime": 3600, "HASH_POWERS": [70, 30], "Bdelay": 60, "Ttechnique": "Full", "hasTrans": False}
-    changed = BlockSim().apply_params(source, params, seed=9)
+    changed = ENTRYPOINT.apply(source, params, seed=9)
     config = (source / CONFIG_FILE).read_text()
     assert changed == [CONFIG_FILE, MAIN_FILE]
     assert "    model = 1\n" in config
@@ -51,8 +50,8 @@ def test_apply_params_edits_only_the_bitcoin_block(source):
 def test_apply_params_refuses_when_upstream_source_changed(source):
     config = source / CONFIG_FILE
     config.write_text(config.read_text().replace("        Bdelay = 0.42", "        BlockDelay = 0.42"))
-    with pytest.raises(SimulatorError, match="exactly one Bdelay"):
-        BlockSim().apply_params(source, {**BASE, "Bdelay": 1}, seed=1)
+    with pytest.raises(ValueError, match="exactly one Bdelay"):
+        ENTRYPOINT.apply(source, {**BASE, "Bdelay": 1}, seed=1)
 
 
 @pytest.mark.parametrize(
@@ -69,22 +68,9 @@ def test_apply_params_refuses_when_upstream_source_changed(source):
         {**BASE, "simTime": "86400"},
     ],
 )
-def test_invalid_params_are_refused(params):
-    with pytest.raises(SimulatorError):
-        BlockSim().validate_params(params)
-
-
-def test_metrics_follow_their_definitions():
-    # Fixture: 10 blocks, 2 stale; 8 main-chain blocks after genesis, 5 by node 0.
-    assert BlockSim().compute_metrics(FIXTURES / "output", BASE) == {"stale_rate": 0.2, "node0_block_share": 0.625}
-
-
-def test_recompute_script_agrees_on_blocksim_output():
-    result = subprocess.run(
-        [sys.executable, "-I", str(ROOT / "scripts" / "recompute_metric.py"), str(FIXTURES / "output")],
-        capture_output=True, text=True, check=True,
-    )  # fmt: skip
-    assert json.loads(result.stdout) == {"stale_rate": 0.2, "node0_block_share": 0.625}
+def test_invalid_params_are_refused_by_the_entrypoint(params):
+    with pytest.raises(ValueError):
+        ENTRYPOINT.check(params)
 
 
 def test_example_plan_runs_in_the_blocksim_image(tmp_path):
@@ -92,25 +78,23 @@ def test_example_plan_runs_in_the_blocksim_image(tmp_path):
     result = run_task(ROOT / "examples" / "blocksim-baseline.toml", runner, lambda p: ("approve", ""),
                       runs_root=tmp_path / "runs")  # fmt: skip
     assert result.status == "completed"
-    assert set(runner.images) == {runner.image_info(BlockSim.image_tag)["image_id"]}
+    assert set(runner.images) == {runner.image_info(BLOCKSIM.image_tag)["image_id"]}
     assert len(runner.runs) == 10
     assert result.runs[0].metrics == {"stale_rate": 0.2, "node0_block_share": 0.625}
     assert (result.artifact_dir / "raw" / "delay-60s__seed-5" / "Chain.csv").exists()
 
 
 def test_capability_card_lists_every_parameter():
-    card = BlockSim().describe()
+    card = BLOCKSIM.describe()
     for name in ("simTime", "HASH_POWERS", "Bdelay", "Ttechnique"):
         assert f"| {name} |" in card
     assert "BS-N2" in card and "Revision: BlockSim 603361d" in card
 
 
-def test_plans_choose_between_simulators():
-    simblock = {"NUM_OF_NODES": 10, "END_BLOCK_HEIGHT": 3}
-    common = {"title": "t", "question": "q", "rationale": "r", "seeds": [1], "run_timeout_seconds": 10,
-              "configurations": [{"name": "base"}]}  # fmt: skip
-    validate_plan({**common, "simulator": "blocksim", "metrics": ["stale_rate"], "baseline": BASE})
-    with pytest.raises(SimulatorError):
-        validate_plan({**common, "simulator": "blocksim", "metrics": ["t90_ms"], "baseline": BASE})
-    with pytest.raises(SimulatorError):
-        validate_plan({**common, "simulator": "blocksim", "metrics": ["stale_rate"], "baseline": simblock})
+def test_a_run_with_another_simulators_parameters_fails_with_the_reason(tmp_path, write_plan):
+    plan = write_plan().read_text().replace('simulator = "simblock"', 'simulator = "blocksim"')
+    (tmp_path / "wrong.toml").write_text(plan)
+    result = run_task(tmp_path / "wrong.toml", FakeRunner(), lambda p: ("approve", ""), runs_root=tmp_path / "runs",
+                      metric_script=ROOT / "examples" / "metrics" / "blocksim.py")  # fmt: skip
+    assert result.status == "failed"
+    assert all("params.json: BlockSim does not accept parameters: END_BLOCK_HEIGHT" in r.error for r in result.runs)

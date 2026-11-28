@@ -19,8 +19,20 @@ The researcher's own instruction file, `skills/<name>/SKILL.md`, with a descript
 _Avoid_: plugin, prompt template, rule (rules.md is the harness's own)
 
 **Tuning run**:
-One unattended pass over the fixed tuning tasks (`abc-harness tune`) to measure the harness before and after a change: the tuning script approves each first plan, a judge scores each answer, and the trace gives the efficiency numbers. Recorded in [tuning](test/tuning.md).
+One unattended pass over the fixed tuning tasks (`abc-harness tune`) to measure the harness before and after a change: the tuning script approves each proposed plan, a judge scores each answer, and the trace gives the efficiency numbers. Recorded in [tuning](test/tuning.md).
 _Avoid_: benchmark (a comparison of models, which this is not), eval
+
+**Auto mode**:
+The researcher's choice to have every plan approved without a review: `ask --auto`, `chat --auto`, or `/auto on` in chat. The plan is still shown and the agent's questions still reach the researcher; the approval record and the report name auto mode as the approver.
+_Avoid_: unattended mode (that is a tuning run), yolo
+
+**Metric script**:
+The agent's `analysis/metrics.py`, which computes the plan's metrics from one run's raw output. Every metric value records the script's SHA-256.
+_Avoid_: analysis code, metric parser
+
+**Simulator entrypoint**:
+`/opt/abc-harness/run` in a simulator image: it applies `params.json` to the source, runs the simulator, and leaves the outputs to keep in `out/`.
+_Avoid_: wrapper, launcher
 
 **Simulation run**:
 One simulator invocation for one configuration and one seed. A task usually contains many simulation runs.
@@ -35,62 +47,58 @@ A task in a chat session that ended without proposing a plan. When it ends, the 
 _Avoid_: chat task, small talk
 
 **Task workspace**:
-`runs/<task_id>/workspace/`, the task's copy of the simulator source, where every file change for the task happens.
+`runs/<task_id>/workspace/`, the host side of a task's code: the original source, the copy of the playground's source and metric script, and the source each batch ran.
 _Avoid_: sandbox, scratch directory
 
 **Execution image**:
-A prebuilt Docker image, one per simulator, holding that simulator at a pinned commit with its dependencies.
+A prebuilt Docker image the agent's work runs in: a run image per simulator, holding that simulator at a pinned commit with its toolchain and the analysis environment, or the playground image, holding every simulator with the same toolchains and analysis environment.
 _Avoid_: container, environment
 
 **Runner**:
-The harness component that starts every container: the simulation runs of an approved plan, sandbox exec commands, PDF parses, and figure scripts.
+The harness component that executes simulations, playground commands, PDF parses, metric and validation scripts, and figures in Docker or Modal.
 _Avoid_: executor, launcher
 
-**Sandbox exec**:
-The tool that runs the agent's own build and test commands inside the execution image after approval.
-_Avoid_: shell, terminal
+**Playground**:
+The task's sandbox from the playground image, where the agent reads, changes, builds and tries the simulator source with `run_command`, before and after approval. Nothing run there counts as a result.
+_Avoid_: sandbox exec, shell, terminal
 
 **Test double**:
 A fake model, runner, simulator, or HTTP response used in tests. Results from a test double are labelled as such.
 _Avoid_: mock (for these project-level fakes)
 
-**Permitted edit**:
-A source file an approved plan lets the agent create or change, with its purpose. Approval covers the scope of the change, not a specific diff.
-_Avoid_: allowed file, patch, change request
+**Code change**:
+The source snapshot in a plan version, which the harness copies from the playground at `propose_plan`, with its diff against the original source and the agent's description of its purpose. Approval covers this exact snapshot, and runs use it.
+_Avoid_: permitted edit, patch, allowed file
 
-**Custom metric**:
-A metric a plan with permitted edits defines by name and definition, because no built-in metric measures it. The edited source prints it as an `ABC_METRIC <name>=<value>` line; the harness reads it from the run's raw output.
-_Avoid_: redefined metric, agent metric
+**Metric**:
+A quantity a plan measures in every run, given as a name and a definition the researcher approves. The agent's metric script computes it from the run's raw output; capability cards list common ones.
+_Avoid_: built-in metric, custom metric (every metric is defined by its plan since M7)
 
 **Validation check**:
-The plan's test of agent-written code: a configuration whose metric must match an expected value within a tolerance. The harness runs it once before any configuration; if it fails, the task stops.
+The plan's test of agent-written code: validation runs of the edited source and a check script, part of the plan, that reads their raw output and metrics and exits 0 to pass. Optional: the agent proposes one by default for new behaviour a known result can check. The harness runs it before any configuration on that source; if it fails, no configuration runs until the fixed code passes. Edited source without one is labelled not validated.
 _Avoid_: unit test, sanity check, acceptance test
 
 **Edited source**:
-The agent's copy of the simulator source in the task workspace, holding its permitted edits. A configuration runs either the edited source or the original source.
+A plan version's source snapshot, which that version's runs use. A configuration runs either the edited source or the original source.
 _Avoid_: modified simulator, fork, patched source
 
 **Result figure**:
 A figure the agent draws from the task's own results with `make_figure`, kept with the script that drew it. Not to be confused with a figure in a paper, which the agent views.
 _Avoid_: plot, chart, graph
 
-**Plot image**:
-The container image that runs the agent's figure scripts, with the task's results read-only and no network.
-_Avoid_: plotting container, matplotlib sandbox
+**Analysis environment**:
+The Python environment in every execution image that runs metric, validation and figure scripts, with read-only inputs and no network.
+_Avoid_: plot image, plotting container, matplotlib sandbox
 
 ## Evidence
 
 **Judgment**:
-A model's score of whether a finished task's final answer is supported by its results, made only when the researcher asks (`abc-harness judge`, `/judge`) and recorded in `judge.jsonl`. It is advice labelled as model-assessed, never evidence, and never changes the task.
+A model's score of whether a finished task's final answer is supported by its results, requested through `abc-harness judge` or `/judge`, or generated during tuning and recorded in `judge.jsonl`. Tuning questions are scored against their reference points and sources. It is advice labelled as model-assessed, never evidence, and never changes the task.
 _Avoid_: evaluation, grade, review (a review is the researcher's decision on a plan)
 
 **Results folder**:
 `results/` beside `runs/`: a copy of each executed task's answer, report, results, and figures in a folder named by date and plan title, with an index. For reading and sharing; it is not evidence, and a measurement's source is always the task's artifact directory.
 _Avoid_: output folder, artifacts (the artifact directory is `runs/<task_id>/`)
-
-**Grounded number**:
-A number in the agent's final answer that some number the task saw or produced rounds to: a tool result, the researcher's message, the plan, `results.json`, or a report table, never the agent's own words. `trace check` warns about each number that is not grounded; such a number is not a failure, since the agent may have derived it.
-_Avoid_: verified number, cited number
 
 **Found paper**:
 A paper that a literature search returned during the task. Found papers and library papers the agent opened are the only ones that can be cited.
@@ -108,16 +116,12 @@ _Avoid_: MinerU container, OCR service
 A full text the PDF parser produced. It may differ from the paper in places, notably table numbers, so values from its tables are cited as figure readings.
 _Avoid_: OCR text, extracted text
 
-**First-round venues**:
-The venues every literature search starts from: FC, AFT, and ICBC. A broadened search drops this restriction.
-_Avoid_: configured sources, default venues
-
 **Citation**:
 An entry in a plan that ties one found or library paper to the parameter, assumption, or metric it supports. Every citation rests on either a quote or a figure reading.
 _Avoid_: reference, source
 
 **Quote**:
-A passage copied verbatim from a found or library paper's abstract or saved full text. The harness confirms it appears there, and refuses one taken from a table of machine-recognized text.
+A passage copied verbatim from a found or library paper's abstract or saved full text. The harness confirms it appears there, and flags one taken from a table of machine-recognized text.
 _Avoid_: excerpt, snippet, evidence text
 
 **Figure reading**:

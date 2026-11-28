@@ -1,11 +1,17 @@
 """Experiment plans: loading, validation, versioning, and display.
 
 A plan version is the SHA-256 of the plan's canonical JSON form. Any change to
-the simulator, parameters, seeds, metrics, permitted edits, or execution image
-changes the version, so an approval recorded for one version never covers
-another. Plans do not pin an execution image: the task uses the simulator's
-current image and records its ID in the manifest. A plan.json from before
-2026-11-25 may still carry `execution_image`; it loads, and it is ignored.
+the simulator, parameters, seeds, metrics, code change (the hash of its source
+snapshot), or validation check changes the version, so an approval recorded for
+one version never covers another. Plans do not pin an execution image: the task uses the simulator's
+current image and records its ID in the manifest.
+
+Each metric is a name and a definition; the agent's metric script computes it
+from each run's raw output (`execution/metrics.py`). A plan.json from before
+metric scripts lists metric names, with `custom_metrics` for the ones it
+defined, and one from before validation scripts has a numeric validation check
+(metric, expected, tolerance); either loads for reading, and `Plan.legacy` says
+it cannot run again; so does one with permitted edits, from before code changes were source snapshots.
 """
 
 from __future__ import annotations
@@ -14,7 +20,7 @@ import hashlib
 import json
 import re
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -32,18 +38,17 @@ REQUIRED_FIELDS = {
     "baseline": dict,
     "configurations": list,
 }
-OPTIONAL_FIELDS = {"permitted_edits": list, "validation": dict, "execution_image": str, "citations": list,
-                   "custom_metrics": list}  # fmt: skip
-EDIT_FIELDS = {"path", "purpose"}
-CUSTOM_METRIC_FIELDS = {"name", "definition"}
-CUSTOM_METRIC_NAME = re.compile(r"[a-z][a-z0-9_]{0,47}")
-VALIDATION_FIELDS = {"description", "params", "seeds", "metric", "expected", "tolerance"}
+OPTIONAL_FIELDS = {"code_change": dict, "validation": dict, "citations": list}
+CODE_CHANGE_FIELDS = {"description", "source_snapshot", "files"}  # the harness fills source_snapshot and files
+SHA256 = re.compile(r"[0-9a-f]{64}")
+METRIC_FIELDS = {"name", "definition"}
+METRIC_NAME = re.compile(r"[a-z][a-z0-9_]{0,47}")
+VALIDATION_FIELDS = {"description", "params", "seeds", "script"}
+MAX_CHECK_SCRIPT_CHARS = 20_000
 VALIDATION_CONFIGURATION = "validation"
 # A citation rests on a quote, or on a figure reading: a value with its uncertainty read off a figure.
 QUOTE_FIELDS = {"paper", "supports", "quote"}
 FIGURE_FIELDS = {"paper", "supports", "figure", "reading"}
-MAX_QUOTE_CHARS = 600
-IMAGE_ID = re.compile(r"sha256:[0-9a-f]{64}")
 
 
 class PlanError(ValueError):
@@ -64,6 +69,12 @@ class SimulationRunSpec:
 @dataclass(frozen=True)
 class Plan:
     data: dict[str, Any]
+    # What the harness found when it checked the citations, shown at review; not part of the version.
+    citation_notes: tuple[str, ...] = field(default=(), compare=False)
+    # The code change's diff and the harness's notes on it (files left out, files the entrypoint rewrites), shown
+    # at review; the version covers the snapshot's hash instead.
+    code_diff: str = field(default="", compare=False)
+    code_notes: tuple[str, ...] = field(default=(), compare=False)
 
     @property
     def version(self) -> str:
@@ -79,26 +90,40 @@ class Plan:
 
     @property
     def metrics(self) -> list[str]:
-        return list(self.data["metrics"])
+        return list(self.metric_definitions)
 
     @property
-    def custom_metrics(self) -> dict[str, str]:
-        """Metrics this plan defines, name -> definition; the edited source prints them as ABC_METRIC lines."""
-        return {m["name"]: m["definition"] for m in self.data.get("custom_metrics", [])}
+    def metric_definitions(self) -> dict[str, str]:
+        """Metric name -> definition, in plan order."""
+        custom = {m["name"]: m["definition"] for m in self.data.get("custom_metrics", [])}  # before metric scripts
+        builtin = f"built-in metric of {self.simulator} before metric scripts"
+        definitions = {}
+        for m in self.data["metrics"]:
+            if isinstance(m, str):
+                definitions[m] = custom.get(m, builtin)
+            else:
+                definitions[m["name"]] = m["definition"]
+        return definitions
 
     @property
-    def builtin_metrics(self) -> list[str]:
-        """The plan's metrics that the simulator adapter computes from the simulator's own output."""
-        return [m for m in self.metrics if m not in self.custom_metrics]
+    def legacy(self) -> bool:
+        """A plan.json from before metric scripts (metric names only) or validation scripts (a numeric check). It
+        can be read, not run."""
+        return (any(isinstance(m, str) for m in self.data.get("metrics", [])) or "expected" in (self.validation or {})
+                or "permitted_edits" in self.data)
 
     @property
     def run_timeout_seconds(self) -> int:
         return self.data["run_timeout_seconds"]
 
     @property
-    def permitted_paths(self) -> list[str]:
-        """Source files the agent may create or change, relative to the simulator source root."""
-        return [e["path"] for e in self.data.get("permitted_edits", [])]
+    def code_change(self) -> dict[str, Any] | None:
+        """The description, source snapshot hash, and changed files of the plan's code change, if it has one."""
+        return self.data.get("code_change")
+
+    @property
+    def source_snapshot(self) -> str | None:
+        return self.code_change["source_snapshot"] if self.code_change else None
 
     @property
     def validation(self) -> dict[str, Any] | None:
@@ -109,7 +134,7 @@ class Plan:
         specs = []
         for config in self.data["configurations"]:
             params = {**self.data["baseline"], **config.get("params", {})}
-            edited = bool(self.permitted_paths) and config.get("edits", True)
+            edited = bool(self.code_change) and config.get("edits", True)
             for seed in self.data["seeds"]:
                 run_id = f"{config['name']}__seed-{seed}"
                 specs.append(SimulationRunSpec(run_id, config["name"], seed, params, edited))
@@ -144,34 +169,40 @@ class Plan:
             changes = config.get("params", {})
             shown = ", ".join(f"{k} = {v}" for k, v in changes.items()) or "baseline"
             source = ""
-            if self.permitted_paths:
+            if self.code_change:
                 source = " [edited source]" if config.get("edits", True) else " [original source]"
             lines.append(f"  {config['name']}: {shown}{source}")
         lines += [
             "",
             f"Seeds: {', '.join(str(s) for s in d['seeds'])}",
             f"Simulation runs: {len(self.runs())} (timeout {d['run_timeout_seconds']}s each)",
-            f"Metrics: {', '.join(d['metrics'])}",
+            "Metrics (the agent's metric script computes each from every run's raw output):",
+            *(f"  {name}: {definition}" for name, definition in self.metric_definitions.items()),
         ]
-        if self.custom_metrics:
-            lines.append("Custom metrics (defined by this plan; the edited source prints `ABC_METRIC <name>=<value>` "
-                         "in each run's stdout, and the harness reads that line):")  # fmt: skip
-            lines += [f"  {name}: {definition}" for name, definition in self.custom_metrics.items()]
-        if not self.permitted_paths:
-            lines.append("Permitted edits beyond parameters and seeds: none")
+        change = self.code_change
+        if not change:
+            lines.append("Code change beyond parameters and seeds: none")
         else:
-            lines += ["", "Permitted edits (the agent may create or change only these files):"]
-            lines += [f"  {e['path']}: {e['purpose']}" for e in d["permitted_edits"]]
-            check = d["validation"]
-            params = ", ".join(f"{k} = {v}" for k, v in check["params"].items()) or "baseline"
-            lines += [
-                "",
-                "Validation check (run by the harness on the edited source before any configuration):",
-                f"  {check['description']}",
-                f"  parameters: {params}; seeds: {', '.join(str(s) for s in check['seeds'])}",
-                f"  passes if the mean {check['metric']} is {check['expected']} ± {check['tolerance']}",
-                "  If it fails, the task stops; the agent cannot change this check without a new plan version.",
-            ]
+            lines += ["", f"Code change (source snapshot {change['source_snapshot'][:12]}; the runs use exactly this):",
+                      f"  {change['description']}", f"  files: {', '.join(change['files'])}"]
+            lines += [f"  ! {note}" for note in self.code_notes]
+            if self.code_diff:
+                lines += ["", "Diff against the original source:", *self.code_diff.rstrip("\n").splitlines()]
+            check = d.get("validation")
+            if check is None:
+                lines += ["", ("Validation check: none. The edited source is NOT validated: its results rest on the "
+                               "agent's code alone. Ask for a check with revise if you want one.")]
+            else:
+                params = ", ".join(f"{k} = {v}" for k, v in check["params"].items()) or "baseline"
+                lines += [
+                    "",
+                    "Validation check (run by the harness on the edited source before any configuration):",
+                    f"  {check['description']}",
+                    f"  parameters: {params}; seeds: {', '.join(str(s) for s in check['seeds'])}",
+                    *_verdict_lines(check),
+                    ("  If it fails, no configuration runs until the code passes; the agent cannot change this "
+                     "check without a new plan version."),
+                ]
         if d.get("citations"):
             lines += ["", "Citations:"]
             for c in d["citations"]:
@@ -181,6 +212,8 @@ class Plan:
                     lines.append(f"  [figure] {c['paper']} {c['figure']} supports {c['supports']}: {c['reading']} "
                                  "(read off the figure by the model; approximate)")  # fmt: skip
                     lines.append(f"           image: {figure_image_glob(c['paper'], c['figure'])} in the task directory")
+            lines += ["", "Citation check by the harness:"]
+            lines += [f"  ! {note}" for note in self.citation_notes] or ["  every quote and figure reading was found"]
         return "\n".join(lines)
 
 
@@ -189,7 +222,8 @@ def canonical_json(data: Any) -> str:
 
 
 def load_plan(path: Path) -> Plan:
-    """Load a plan from TOML (hand-written) or JSON (plan.json in an artifact directory)."""
+    """Load a plan from TOML (hand-written) or JSON (plan.json in an artifact directory). A legacy plan.json loads
+    unchecked, for reading only."""
     text = path.read_text(encoding="utf-8")
     try:
         data = json.loads(text) if path.suffix == ".json" else tomllib.loads(text)
@@ -197,6 +231,8 @@ def load_plan(path: Path) -> Plan:
         raise PlanError(f"{path}: invalid {path.suffix.lstrip('.').upper() or 'TOML'}: {e}") from e
     if not isinstance(data, dict):
         raise PlanError(f"{path}: a plan must be an object")
+    if path.suffix == ".json" and Plan(data).legacy:
+        return Plan(data)
     return validate_plan(data)
 
 
@@ -204,11 +240,11 @@ def validate_plan(data: dict[str, Any]) -> Plan:
     unknown = set(data) - set(REQUIRED_FIELDS) - set(OPTIONAL_FIELDS)
     if unknown:
         raise PlanError(f"unknown plan fields: {', '.join(sorted(unknown))}")
-    for field, kind in REQUIRED_FIELDS.items():
-        if field not in data:
-            raise PlanError(f"missing plan field: {field}")
-        if not isinstance(data[field], kind):
-            raise PlanError(f"plan field {field} must be {kind.__name__}")
+    for name, kind in REQUIRED_FIELDS.items():
+        if name not in data:
+            raise PlanError(f"missing plan field: {name}")
+        if not isinstance(data[name], kind):
+            raise PlanError(f"plan field {name} must be {kind.__name__}")
     if not data["seeds"] or not all(isinstance(s, int) and not isinstance(s, bool) for s in data["seeds"]):
         raise PlanError("seeds must be a non-empty list of integers")
     if len(set(data["seeds"])) != len(data["seeds"]):
@@ -228,84 +264,73 @@ def validate_plan(data: dict[str, Any]) -> Plan:
         names.append(config["name"])
     if len(set(names)) != len(names):
         raise PlanError("configuration names must be unique")
-    if "execution_image" in data and not IMAGE_ID.fullmatch(data["execution_image"]):
-        raise PlanError("execution_image must be a full image ID (sha256: followed by 64 hex digits)")
     for citation in data.get("citations", []):
-        if not isinstance(citation, dict) or set(citation) not in (QUOTE_FIELDS, FIGURE_FIELDS):
+        if not isinstance(citation, dict) or set(citation) not in (QUOTE_FIELDS, FIGURE_FIELDS) or not all(
+            isinstance(v, str) and v.strip() for v in citation.values()
+        ):
             raise PlanError("each citation needs either paper, supports, quote or paper, supports, figure, reading")
-        if not all(isinstance(v, str) and v.strip() for v in citation.values()):
-            raise PlanError("citation fields must be non-empty text")
-        if len(citation.get("quote", "")) > MAX_QUOTE_CHARS:
-            raise PlanError(f"a citation quote may be at most {MAX_QUOTE_CHARS} characters")
-        if "reading" in citation and "±" not in citation["reading"]:
-            raise PlanError("a figure reading must state its uncertainty with ±, for example '0.954 ± 0.003'")
-    simulator = get_simulator(data["simulator"])
-    custom = _validate_custom_metrics(data, simulator)
-    simulator.validate_metrics([m for m in data["metrics"] if m not in custom])
+    get_simulator(data["simulator"])
+    _validate_metrics(data["metrics"])
     for config in data["configurations"]:
-        simulator.validate_params({**data["baseline"], **config.get("params", {})})
-    _validate_edits(data, simulator)
+        if not isinstance(config.get("params", {}), dict):
+            raise PlanError(f"configuration {config['name']} params must be an object")
+    _validate_edits(data)
     return Plan(data)
 
 
-def _validate_custom_metrics(data: dict[str, Any], simulator: Any) -> set[str]:
-    """Custom metrics need permitted edits, a new name, a definition, and a place in `metrics`.
-
-    A configuration that runs the original source cannot print them, so a plan whose only metrics are custom must
-    run every configuration on the edited source.
-    """
-    entries = data.get("custom_metrics", [])
-    names = []
-    for entry in entries:
-        if not isinstance(entry, dict) or set(entry) != CUSTOM_METRIC_FIELDS or not all(
-            isinstance(entry[f], str) and entry[f].strip() for f in CUSTOM_METRIC_FIELDS
+def _validate_metrics(metrics: list[Any]) -> None:
+    """Each metric is a new lowercase name with a definition the researcher can check."""
+    if not metrics:
+        raise PlanError("metrics must not be empty")
+    for m in metrics:
+        if not isinstance(m, dict) or set(m) != METRIC_FIELDS or not all(
+            isinstance(m[f], str) and m[f].strip() for f in METRIC_FIELDS
         ):
-            raise PlanError("each custom metric needs exactly a name and a definition")
-        if not CUSTOM_METRIC_NAME.fullmatch(entry["name"]):
-            raise PlanError(f"custom metric name {entry['name']!r} must be lowercase letters, digits, and _")
-        if entry["name"] in simulator.supported_metrics:
-            raise PlanError(f"{entry['name']} is a built-in metric of {data['simulator']} with its own definition; "
-                            "give the custom metric a new name instead of redefining it")  # fmt: skip
-        if entry["name"] not in data["metrics"]:
-            raise PlanError(f"custom metric {entry['name']} must also be listed in metrics")
-        names.append(entry["name"])
+            raise PlanError("each metric needs exactly a name and a definition, e.g. "
+                            '{"name": "orphan_rate", "definition": "orphan blocks / all blocks in blockList.txt"}')  # fmt: skip
+        if not METRIC_NAME.fullmatch(m["name"]):
+            raise PlanError(f"metric name {m['name']!r} must be lowercase letters, digits, and _")
+    names = [m["name"] for m in metrics]
     if len(set(names)) != len(names):
-        raise PlanError("custom metric names must be unique")
-    if names and not data.get("permitted_edits"):
-        raise PlanError("custom metrics need permitted edits: only edited source can print them")
-    if names and all(m in names for m in data["metrics"]):
-        original = [c["name"] for c in data["configurations"] if c.get("edits") is False]
-        if original:
-            raise PlanError(f"configurations {', '.join(original)} run the original source, which cannot print "
-                            "custom metrics, and the plan has no built-in metric; run them on the edited source")  # fmt: skip
-    return set(names)
+        raise PlanError("metric names must be unique")
 
 
-def _validate_edits(data: dict[str, Any], simulator: Any) -> None:
-    """Permitted edits name plain relative files; a plan that edits code must state its validation check."""
-    edits = data.get("permitted_edits", [])
-    paths = []
-    for edit in edits:
-        if not isinstance(edit, dict) or set(edit) != EDIT_FIELDS or not all(
-            isinstance(edit[f], str) and edit[f].strip() for f in EDIT_FIELDS
-        ):
-            raise PlanError("each permitted edit needs exactly a path and a purpose")
-        path = PurePosixPath(edit["path"])
-        if path.is_absolute() or ".." in path.parts or str(path) != edit["path"] or not path.parts:
-            raise PlanError(f"permitted edit {edit['path']!r} must be a plain path inside the simulator source")
-        paths.append(edit["path"])
-    if len(set(paths)) != len(paths):
-        raise PlanError("permitted edit paths must be unique")
+def _verdict_lines(check: dict[str, Any]) -> list[str]:
+    """How the validation check decides, as the researcher sees it: the check script, or a legacy numeric rule."""
+    if "expected" in check:
+        return [f"  passes if the mean {check['metric']} is {check['expected']} ± {check['tolerance']}"]
+    header = ("  passes if this script exits 0 (it reads each validation run's raw output under /data/<run id>/ "
+              "and every run's metrics in /data/metrics.json):")
+    return [header, *(f"    | {line}" for line in check["script"].splitlines())]
+
+
+def _validate_edits(data: dict[str, Any]) -> None:
+    """A code change has a description and the harness's snapshot hash and file list. A validation check is
+    optional; one that is given must be complete, and belongs only to a plan with a code change."""
+    change = data.get("code_change")
+    if change is not None:
+        if set(change) != CODE_CHANGE_FIELDS or not isinstance(change["description"], str) \
+                or not change["description"].strip():
+            raise PlanError("a code change needs a description of what the change does and why")
+        if not isinstance(change["source_snapshot"], str) or not SHA256.fullmatch(change["source_snapshot"]):
+            raise PlanError("the code change's source_snapshot must be the harness's SHA-256")
+        files = change["files"]
+        if not isinstance(files, list) or not files or not all(
+                isinstance(f, str) and f and not PurePosixPath(f).is_absolute() and ".." not in PurePosixPath(f).parts
+                for f in files):  # fmt: skip
+            raise PlanError("the code change's files must be plain paths inside the simulator source")
     for config in data["configurations"]:
-        if "edits" in config and (not isinstance(config["edits"], bool) or not edits):
-            raise PlanError("a configuration may set edits (true or false) only when the plan has permitted edits")
+        if "edits" in config and (not isinstance(config["edits"], bool) or not change):
+            raise PlanError("a configuration may set edits (true or false) only when the plan has a code change")
     check = data.get("validation")
-    if not edits:
+    if not change:
         if check is not None:
-            raise PlanError("a validation check belongs to a plan with permitted edits")
+            raise PlanError("a validation check belongs to a plan with a code change")
         return
+    if check is None:
+        return  # an unvalidated edit: the review and the report say so
     if not isinstance(check, dict) or set(check) != VALIDATION_FIELDS:
-        raise PlanError(f"a plan with permitted edits needs a validation check with {', '.join(sorted(VALIDATION_FIELDS))}")
+        raise PlanError(f"a validation check needs exactly {', '.join(sorted(VALIDATION_FIELDS))}")
     if not isinstance(check["description"], str) or not check["description"].strip():
         raise PlanError("the validation check needs a description")
     if not isinstance(check["params"], dict):
@@ -315,12 +340,13 @@ def _validate_edits(data: dict[str, Any], simulator: Any) -> None:
         raise PlanError("validation seeds must be a non-empty list of integers")
     if len(set(seeds)) != len(seeds):
         raise PlanError("validation seeds must be unique")
-    numbers = [check["expected"], check["tolerance"]]
-    if any(isinstance(n, bool) or not isinstance(n, (int, float)) for n in numbers) or check["tolerance"] <= 0:
-        raise PlanError("validation expected must be a number and tolerance a positive number")
-    if check["metric"] not in data["metrics"]:
-        raise PlanError("the validation metric must be one of the plan's metrics")
-    simulator.validate_params({**data["baseline"], **check["params"]})
+    script = check["script"]
+    if not isinstance(script, str) or not script.strip() or len(script) > MAX_CHECK_SCRIPT_CHARS:
+        raise PlanError(f"the validation script must be Python source of at most {MAX_CHECK_SCRIPT_CHARS} characters")
+    try:
+        compile(script, "validation check", "exec")
+    except SyntaxError as e:
+        raise PlanError(f"the validation script is not valid Python: line {e.lineno}: {e.msg}") from e
 
 
 def figure_image_glob(paper_id: str, label: str) -> str:

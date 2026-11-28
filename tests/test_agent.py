@@ -4,8 +4,17 @@ from __future__ import annotations
 
 import json
 
+import pytest
 from doubles.fake_runner import FakeClock, FakeRunner
-from doubles.scripted_model import ScriptedModel, last_tool_result, run_last_proposed, text_turn, tool_turn
+from doubles.metrics import metrics
+from doubles.scripted_model import (
+    ScriptedModel,
+    last_tool_result,
+    run_last_proposed,
+    text_turn,
+    tool_turn,
+    write_metrics,
+)
 
 from abc_harness.agent.loop import run_agent_task
 from abc_harness.agent.secrets import Secrets
@@ -23,7 +32,7 @@ def plan_input(seeds=(1, 2), **baseline_extra):
         "simulator": "simblock",
         "rationale": "SB-M4 records orphans.",
         "seeds": list(seeds),
-        "metrics": ["t90_ms", "orphan_rate"],
+        "metrics": metrics("t90_ms", "orphan_rate"),
         "run_timeout_seconds": 5,
         "baseline": {"NUM_OF_NODES": 10, "END_BLOCK_HEIGHT": 3, **baseline_extra},
         "configurations": [{"name": "slow"}, {"name": "fast", "params": {"INTERVAL": 30000}}],
@@ -58,6 +67,7 @@ def test_approved_plan_runs_and_summary_reaches_the_report(tmp_path):
     model = ScriptedModel([
         tool_turn("describe_simulator", {"simulator": "simblock"}),
         tool_turn("propose_plan", plan_input()),
+        write_metrics(),
         run_last_proposed,
         text_turn("The fast configuration produced orphans."),
     ])  # fmt: skip
@@ -69,8 +79,8 @@ def test_approved_plan_runs_and_summary_reaches_the_report(tmp_path):
     report = (result.artifact_dir / "report.md").read_text()
     assert "## Agent summary" in report and "The fast configuration produced orphans." in report
     summary = summarize_trace(result.artifact_dir / "trace.jsonl")
-    assert summary["model_calls"] == 4
-    assert summary["tool_calls"] == {"describe_simulator": 1, "propose_plan": 1, "run_plan": 1}
+    assert summary["model_calls"] == 5
+    assert summary["tool_calls"] == {"describe_simulator": 1, "propose_plan": 1, "run_command": 1, "run_plan": 1}
 
 
 def test_revision_needs_fresh_approval_and_old_version_cannot_run(tmp_path):
@@ -84,6 +94,7 @@ def test_revision_needs_fresh_approval_and_old_version_cannot_run(tmp_path):
         tool_turn("propose_plan", plan_input(seeds=(1, 2))),
         run_v1,
         tool_turn("propose_plan", plan_input(seeds=(1, 2, 3))),
+        write_metrics(),
         run_last_proposed,
         text_turn("Done."),
     ])  # fmt: skip
@@ -108,13 +119,13 @@ def test_rejection_ends_the_task_without_another_model_call(tmp_path):
 
 def test_invalid_plan_is_refused_before_the_researcher_sees_it(tmp_path):
     model = ScriptedModel([
-        tool_turn("propose_plan", plan_input(ALGO="pos")),
+        tool_turn("propose_plan", {**plan_input(), "seeds": [1, 1]}),
         text_turn("I could not build a valid plan."),
     ])  # fmt: skip
     review = decisions()
     result, _ = run(model, review, tmp_path)
     refused = last_tool_result(model.calls[1])
-    assert refused["is_error"] and "ALGO" in refused["content"]
+    assert refused["is_error"] and "seeds must be unique" in refused["content"]
     assert review.seen == []
     assert result.status == "not_executed"
 
@@ -207,7 +218,7 @@ def test_the_agent_cannot_choose_the_execution_image(tmp_path):
     result, runner = run(model, review, tmp_path)
     assert result.status == "not_executed"
     assert review.seen == [] and runner.runs == []
-    assert "harness chooses the simulator's image" in model.calls[1][-1]["content"][0]["content"]
+    assert "unknown plan fields: execution_image" in model.calls[1][-1]["content"][0]["content"]
 
 
 def test_a_failure_while_the_task_is_set_up_still_ends_the_task_with_a_report(tmp_path):
@@ -219,3 +230,31 @@ def test_a_failure_while_the_task_is_set_up_still_ends_the_task_with_a_report(tm
     assert result.status == "failed" and "FileNotFoundError" in result.stop_reason
     assert (result.artifact_dir / "report.md").exists()
     assert read_trace(result.artifact_dir / "trace.jsonl")[-1]["event"] == "task_finished"
+
+
+
+@pytest.mark.parametrize(("change", "reason"), [
+    ({"baseline": {"NUM_OF_NODE": 10, "END_BLOCK_HEIGHT": 3}}, "does not accept parameters: NUM_OF_NODE"),
+    ({"configurations": [{"name": "huge", "params": {"NUM_OF_NODES": 20000}}]}, "huge: NUM_OF_NODES must be between"),
+])
+def test_a_parameter_the_simulator_would_refuse_is_refused_before_review(tmp_path, change, reason):
+    reviewed = []
+    model = ScriptedModel([tool_turn("propose_plan", {**plan_input(), **change}), text_turn("I will fix it.")])
+    _, runner = run(model, lambda plan: reviewed.append(plan) or ("approve", ""), tmp_path)
+    refusal = str(model.calls[1][-1]["content"][0]["content"])
+    assert "plan refused" in refusal and reason in refusal
+    assert reviewed == [] and runner.runs == []  # the researcher never saw the plan
+
+
+def test_auto_mode_approves_without_asking_and_says_so(tmp_path):
+    from abc_harness.interfaces.cli import AUTO_MODE
+    from abc_harness.planning.approval import AutoApprove, read_decisions
+
+    shown = []
+    model = ScriptedModel([tool_turn("propose_plan", plan_input()), write_metrics(), run_last_proposed,
+                           text_turn("Done.")])  # fmt: skip
+    result, runner = run(model, AutoApprove(AUTO_MODE, show=shown.append), tmp_path)
+    assert result.status == "completed", result.stop_reason
+    assert len(runner.runs) == 4 and "Approved by auto mode, without your review." in shown[0]
+    assert read_decisions(result.artifact_dir)[-1].decided_by == AUTO_MODE
+    assert "Approved by auto mode, not by the researcher" in (result.artifact_dir / "report.md").read_text()

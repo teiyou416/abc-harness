@@ -32,6 +32,7 @@ from abc_harness.execution.report import metric_rows
 from abc_harness.execution.runner import Runner
 from abc_harness.execution.task import DecideFn, RunRecord, new_task_id
 from abc_harness.literature.library import Literature
+from abc_harness.planning.plan import Plan
 from abc_harness.tools.base import AskFn
 
 FULL_TASKS = 5  # the latest tasks shown in full; older ones get one line
@@ -157,14 +158,15 @@ def _describe(number: int, turn: Turn) -> list[str]:
                      f"seeds {plan.get('seeds')})")  # fmt: skip
         records = [RunRecord(**r) for r in _read_json(turn.artifact_dir / "results.json") or []]
         if records:
-            metrics = plan.get("metrics", [])
+            metrics = Plan(plan).metrics
             lines.append("Results (mean ± sample standard deviation over completed runs, n runs):")
             for name, cells in metric_rows(records, metrics):
                 lines.append(f"- {name}: " + "; ".join(f"{m} {c}" for m, c in zip(metrics, cells, strict=True)))
         validation = _read_json(turn.artifact_dir / "validation.json")
         if validation:
-            lines.append(f"Validation check {'passed' if validation['passed'] else 'failed'}: mean "
-                         f"{validation['metric']} {validation['mean']}")  # fmt: skip
+            detail = (f"mean {validation['metric']} {validation['mean']}" if "mean" in validation
+                      else ((validation.get("output") or "").splitlines() or [""])[-1])
+            lines.append(f"Validation check {'passed' if validation['passed'] else 'failed'}: {detail}")
     else:
         lines.append("No plan was run.")
     figures = load_index(turn.artifact_dir)

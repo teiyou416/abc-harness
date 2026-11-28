@@ -9,13 +9,21 @@ backstop if the harness itself dies.
 Modal builds each image from its Dockerfile in the researcher's own account and caches it there. Inputs go into a
 sandbox as a tar stream on stdin, and the run directory comes back the same way.
 
+Playground commands (`run_command`) are the exception to one sandbox per command: a task keeps one playground
+sandbox, opened from the host copy of the playground (src/ and analysis/) and the original source. After each
+command the files that changed under /work/src and /work/analysis come back by content (execution/playground.py);
+/work/scratch stays in the sandbox. The task closes the playground while the agent waits for the researcher, and
+Modal ends it after `IDLE_SECONDS` without a command; the next command reopens it from the host copy.
+
 All Modal calls go through `ModalApi`, so tests use a fake (tests/doubles/fake_modal.py) and never reach Modal.
 The Modal token goes only to the Modal client (AGENTS.md hard rule 5); no key enters a sandbox.
 """
 
 from __future__ import annotations
 
+import contextlib
 import io
+import json
 import shlex
 import shutil
 import tarfile
@@ -27,7 +35,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
+from abc_harness.execution import playground
+from abc_harness.execution.playground import CopyBack, CopyBackError
 from abc_harness.execution.runner import (
+    ANALYSIS_PYTHON,
     CONTAINER_WORKDIR,
     MAX_SANDBOX_OUTPUT,
     PDF_COMMAND,
@@ -36,8 +47,6 @@ from abc_harness.execution.runner import (
     PLOT_DATA,
     PLOT_OUTPUT,
     PLOT_SCRIPT,
-    SANDBOX_SCRATCH,
-    SANDBOX_SOURCE,
     RunnerError,
     RunOutcome,
 )
@@ -60,13 +69,24 @@ NOBODY = 65534
 # Docker mounts inputs read-only. A sandbox has no such mount, and root ignores file modes, so commands that must not
 # change their inputs run as `nobody`, with only their output folder theirs to write.
 PARALLEL_RUNS = 8  # simulation runs of one plan at once
-STDIN_CHUNK = 256 * 1024  # bytes per write to a sandbox's stdin, drained after each
+# Bytes per write to a sandbox's stdin, drained after each. Each drain is a round trip, so larger chunks upload
+# faster: 11.6 MB took a median 7.6 s at 256 KiB and 4.0 s at 4 MiB, and 100 MB 71 s and 32 s (2026-11-28).
+# 8 MiB was no faster; neither size hit Modal's BufferError, which one unchunked write does.
+STDIN_CHUNK = 4 * 1024 * 1024
 # Uploads and downloads count against a sandbox's lifetime, so it gets this many seconds per byte uploaded, once for the
 # upload and once for a download of about the same size. 1.3 GB of scratch went past a 300 s grace in a tuning run.
 TRANSFER_BYTES_PER_SECOND = 5 * 1024 * 1024
+# A simulation run's sandbox also gets this long to bring its raw output back, which its upload cannot predict.
+RUN_TRANSFER_SECONDS = 120
+# The playground a task keeps: Modal ends it after this long without a command, and the harness opens a new one a
+# little earlier, so a command never meets a sandbox Modal is ending.
+IDLE_SECONDS = 600
+IDLE_MARGIN_SECONDS = 30
+SANDBOX_LIFETIME_SECONDS = 7200  # the most a playground lives; a command that would outlive it gets a new one
 
 
 def _as_nobody(command: str, writable: str) -> str:
+    """`writable` is one or more folders, separated by spaces."""
     return (f"chown -R {NOBODY}:{NOBODY} {writable} && "
             f"setpriv --reuid={NOBODY} --regid={NOBODY} --clear-groups env HOME=/tmp sh -c {shlex.quote(command)}")
 
@@ -86,20 +106,20 @@ class Sandbox(Protocol):
 class ModalApi(Protocol):
     """The few Modal calls the runner makes."""
 
-    def build_image(self, context: Path) -> str: ...
+    def build_image(self, dockerfile: Path, context: Path) -> str: ...
 
     def create_sandbox(self, image_id: str, cpu: float, memory_mb: int, timeout_seconds: int,
-                       tags: Mapping[str, str]) -> Sandbox: ...
+                       tags: Mapping[str, str], idle_timeout_seconds: int | None = None) -> Sandbox: ...
 
     def list_sandboxes(self, tags: Mapping[str, str]) -> list[Sandbox]: ...
 
 
 @dataclass
 class ModalRunner:
-    """`images` maps each image tag the harness knows to its Docker build context."""
+    """`images` maps each image tag the harness knows to its Dockerfile and build context."""
 
     api: ModalApi
-    images: Mapping[str, Path]
+    images: Mapping[str, tuple[Path, Path]]
     cpus: float = 2.0
     memory_mb: int = 4096
     pdf_cpus: float = 6.0
@@ -110,19 +130,20 @@ class ModalRunner:
     def __post_init__(self) -> None:
         self._built: dict[str, str] = {}
         self.spent_usd = 0.0  # estimated spend on every sandbox this runner started, at list prices
+        self._kept: dict[str, _Kept] = {}  # task ID -> the sandbox kept for its sandbox commands
 
     def image_info(self, image: str) -> dict[str, str]:
         """Build (or take from Modal's cache) the image for a tag. A Modal image ID passes through unchanged."""
         if image.startswith("im-"):
             return {"image": image, "image_id": image}
         if image not in self._built:
-            context = self.images.get(image)
-            if context is None:
+            source = self.images.get(image)
+            if source is None:
                 raise RunnerError(f"no Dockerfile for image {image}")
             try:
-                self._built[image] = self.api.build_image(context)
+                self._built[image] = self.api.build_image(*source)
             except Exception as e:
-                raise RunnerError(f"Modal could not build {image} from {context}: {e}") from e
+                raise RunnerError(f"Modal could not build {image} from {source[0]}: {e}") from e
         return {"image": image, "image_id": self._built[image]}
 
     def export(self, image: str, image_path: str, dest: Path) -> None:
@@ -137,31 +158,130 @@ class ModalRunner:
             shutil.move(str(Path(tmp) / name), dest)
 
     def run(
-        self, image: str, task_id: str, run_id: str, workdir: Path, command: str, timeout_seconds: float
+        self, image: str, task_id: str, run_id: str, workdir: Path, command: str, timeout_seconds: float,
+        keep: tuple[str, ...] = (),
     ) -> RunOutcome:
-        """One simulation run: upload the run directory, run the command, and bring the directory back."""
+        """One simulation run: upload the run directory, run the command, and bring back the paths in `keep`
+        (the whole directory when it is empty). The sandbox lives for the timeout plus time to move the files.
+        A sandbox that stops before the run is done is a RunnerError."""
         started = time.monotonic()
-        with self._sandbox(image, task_id, self.cpus, self.memory_mb, timeout_seconds) as sandbox:
-            sandbox.exec(["mkdir", "-p", CONTAINER_WORKDIR])
-            code, _ = sandbox.exec(["tar", "-x", "-C", CONTAINER_WORKDIR], stdin=_tar(workdir))
-            if code != 0:
-                raise RunnerError(f"could not upload {workdir.name} to the sandbox")
-            code, _ = sandbox.exec(["sh", "-c", _limited(command, timeout_seconds)], workdir=CONTAINER_WORKDIR)
-            _, data = sandbox.exec(["tar", "-c", "-C", CONTAINER_WORKDIR, "."])
-        _untar(data, workdir)
+        archive = _tar(workdir)
+        lifetime = timeout_seconds + 2 * len(archive) / TRANSFER_BYTES_PER_SECOND + RUN_TRANSFER_SECONDS
+        try:
+            with self._sandbox(image, task_id, self.cpus, self.memory_mb, lifetime) as sandbox:
+                sandbox.exec(["mkdir", "-p", CONTAINER_WORKDIR])
+                code, _ = sandbox.exec(["tar", "-x", "-C", CONTAINER_WORKDIR], stdin=archive)
+                if code != 0:
+                    raise RunnerError(f"could not upload {workdir.name} to the sandbox")
+                code, _ = sandbox.exec(["sh", "-c", _limited(command, timeout_seconds)], workdir=CONTAINER_WORKDIR)
+                names = ["."]
+                if keep:
+                    _, listed = sandbox.exec(["ls", "-d", "--", *keep], workdir=CONTAINER_WORKDIR)
+                    names = listed.decode(errors="replace").split()
+                _, data = sandbox.exec(["tar", "-c", "-C", CONTAINER_WORKDIR, "--", *names]) if names else (0, b"")
+        except RunnerError:
+            raise
+        except Exception as e:  # e.g. Modal ended the sandbox at the end of its lifetime
+            raise RunnerError(f"the Modal sandbox stopped before the run finished: {type(e).__name__}: {e}") from e
+        if data:
+            _untar(data, workdir)
         timed_out = code == TIMEOUT_EXIT
         return RunOutcome(None if timed_out else code, timed_out, time.monotonic() - started)
 
-    def sandbox(
-        self, image: str, task_id: str, name: str, source_dir: Path, scratch_dir: Path, command: str,
+    def playground(
+        self, image: str, task_id: str, name: str, host: Path, original: Path, scratch: Path, command: str,
         timeout_seconds: float,
-    ) -> RunOutcome:
-        """Sandbox exec: the edited source at /work/src that the command cannot change, scratch writable."""
-        uploads = {SANDBOX_SOURCE: _tar(source_dir), SANDBOX_SCRATCH: _tar(scratch_dir)}
-        outcome, data = self._capture(image, task_id, self.cpus, self.memory_mb, timeout_seconds, uploads,
-                                      _as_nobody(command, SANDBOX_SCRATCH), SANDBOX_SCRATCH, SANDBOX_SCRATCH)  # fmt: skip
-        _replace_with(scratch_dir, data)
-        return outcome
+    ) -> tuple[RunOutcome, CopyBack]:
+        """One command in the task's kept playground, opened from the host copy when there is none. The command
+        runs as `nobody`, with /work/original root's and read-only. Then the changed files come back by content.
+        If the copy-back fails, the playground is ended, so the next command reopens it from the host copy."""
+        started = time.monotonic()
+        kept = self._kept.get(task_id)
+        if kept is not None and not kept.usable(image, timeout_seconds):
+            self._end(task_id)
+            kept = None
+        try:
+            if kept is None:
+                kept = self._open(image, task_id, host, original)
+            sandbox = kept.sandbox
+            writable = f"{playground.SOURCE} {playground.ANALYSIS} {playground.SCRATCH}"
+            # Stdin is empty, as in a Docker container: a command that reads it (grep with no file) ends at once
+            # instead of waiting out its timeout on a stream that Modal never closes.
+            code, output = sandbox.exec(["sh", "-c", _limited(_as_nobody(command, writable), timeout_seconds)
+                                         + " < /dev/null 2>&1"], workdir=playground.SCRATCH)  # fmt: skip
+            copy_back = self._copy_back(sandbox, host)
+        except Exception as e:
+            self._end(task_id)
+            if isinstance(e, RunnerError):
+                raise
+            # e.g. Modal ended the sandbox at the end of its lifetime
+            raise RunnerError(f"the playground stopped before the command finished: {type(e).__name__}: {e}") from e
+        if copy_back.error:
+            self._end(task_id)
+        else:
+            kept.used = time.monotonic()
+            self._charge(kept, kept.used)
+        text = output.decode(errors="replace")[-MAX_SANDBOX_OUTPUT:]
+        timed_out = code == TIMEOUT_EXIT
+        return RunOutcome(None if timed_out else code, timed_out, time.monotonic() - started, text), copy_back
+
+    def _open(self, image: str, task_id: str, host: Path, original: Path) -> _Kept:
+        """Start the task's playground: the host copy at /work/src and /work/analysis, the original source at
+        /work/original (owned by root, so `nobody` cannot change it), and an empty /work/scratch."""
+        sandbox = self._create(image, task_id, self.cpus, self.memory_mb,
+                               SANDBOX_LIFETIME_SECONDS - MODAL_GRACE_SECONDS, idle=IDLE_SECONDS)  # fmt: skip
+        now = time.monotonic()
+        kept = _Kept(sandbox, image, now, now, now)
+        self._kept[task_id] = kept
+        sandbox.exec(["mkdir", "-p", playground.SOURCE, playground.ANALYSIS, playground.ORIGINAL, playground.SCRATCH])
+        for folder, archive in ((playground.WORK, _tar_files({n: host / n for n in playground.COPIED})),
+                                (playground.ORIGINAL, _tar(original))):  # fmt: skip
+            code, _ = sandbox.exec(["tar", "-x", "-C", folder], stdin=archive)
+            if code != 0:
+                raise RunnerError(f"could not upload {folder} to the playground")
+        sandbox.exec(["chmod", "-R", "a-w", playground.ORIGINAL])
+        return kept
+
+    def _copy_back(self, sandbox: Sandbox, host: Path) -> CopyBack:
+        """What the command changed under /work/src and /work/analysis that the host copy lacks."""
+        code, listed = sandbox.exec(["python3", "-c", playground.SCAN_SCRIPT, playground.WORK, *playground.COPIED])
+        if code != 0:
+            return CopyBack(error="could not list the playground's files")
+        after = json.loads(listed)
+        try:
+            fetch, deleted = playground.compare(after, playground.scan(host))
+        except CopyBackError as e:
+            return CopyBack(refused=after["refused"], error=str(e))
+        files: dict[str, bytes] = {}
+        if fetch:
+            code, data = sandbox.exec(["tar", "-c", "-C", playground.WORK, "--", *fetch])
+            if code != 0:
+                return CopyBack(refused=after["refused"], error="could not copy the changed files back")
+            with tempfile.TemporaryDirectory() as tmp:
+                _untar(data, Path(tmp))
+                files = {p: (Path(tmp) / p).read_bytes() for p in fetch}
+        return CopyBack(files, {p: after["files"][p][1] for p in fetch}, deleted, after["refused"])
+
+    def close_playground(self, task_id: str) -> None:
+        """End the task's playground, for example while the agent waits for the researcher; the next command
+        reopens it from the host copy."""
+        self._end(task_id)
+
+    def _end(self, task_id: str) -> None:
+        """Stop using the task's kept sandbox: terminate it if it may still run, and charge its lifetime."""
+        kept = self._kept.pop(task_id, None)
+        if kept is None:
+            return
+        now = time.monotonic()
+        if now - kept.used < IDLE_SECONDS:
+            with contextlib.suppress(Exception):  # already gone; Modal's own timeouts end it in any case
+                kept.sandbox.terminate()
+        self._charge(kept, min(now, kept.used + IDLE_SECONDS))
+
+    def _charge(self, kept: _Kept, until: float) -> None:
+        if until > kept.charged:
+            self.spent_usd += estimated_usd(until - kept.charged, self.cpus, self.memory_mb)
+            kept.charged = until
 
     def convert_pdf(self, image: str, task_id: str, name: str, pdf: Path, out_dir: Path,
                     timeout_seconds: float) -> RunOutcome:  # fmt: skip
@@ -181,7 +301,7 @@ class ModalRunner:
         uploads = {PLOT_DATA: _tar_files({p.name: p for p in data}), parent: _tar_files({script_name: script}),
                    PLOT_OUTPUT: b""}  # fmt: skip
         outcome, out = self._capture(image, task_id, self.cpus, self.memory_mb, timeout_seconds, uploads,
-                                     _as_nobody(f"python {PLOT_SCRIPT}", PLOT_OUTPUT), PLOT_OUTPUT, PLOT_OUTPUT)  # fmt: skip
+                                     _as_nobody(f"{ANALYSIS_PYTHON} {PLOT_SCRIPT}", PLOT_OUTPUT), PLOT_OUTPUT, PLOT_OUTPUT)  # fmt: skip
         out_dir.mkdir(parents=True, exist_ok=True)
         _untar(out, out_dir)
         return outcome
@@ -215,6 +335,7 @@ class ModalRunner:
 
     def cleanup(self, task_id: str) -> None:
         """End every sandbox of the task. Raises RunnerError if that cannot be confirmed."""
+        self._end(task_id)
         try:
             sandboxes = self.api.list_sandboxes({TASK_TAG: task_id})
             for sandbox in sandboxes:
@@ -236,13 +357,33 @@ class ModalRunner:
             finally:
                 self.spent_usd += estimated_usd(time.monotonic() - started, cpu, memory_mb)
 
-    def _create(self, image: str, task_id: str, cpu: float, memory_mb: int, timeout_seconds: float) -> Sandbox:
+    def _create(self, image: str, task_id: str, cpu: float, memory_mb: int, timeout_seconds: float,
+                idle: int | None = None) -> Sandbox:  # fmt: skip
         image_id = self.image_info(image)["image_id"]
         lifetime = int(timeout_seconds) + MODAL_GRACE_SECONDS
         try:
-            return self.api.create_sandbox(image_id, cpu, memory_mb, lifetime, {TASK_TAG: task_id})
+            if idle is None:
+                return self.api.create_sandbox(image_id, cpu, memory_mb, lifetime, {TASK_TAG: task_id})
+            return self.api.create_sandbox(image_id, cpu, memory_mb, lifetime, {TASK_TAG: task_id}, idle)
         except Exception as e:
             raise RunnerError(f"Modal could not start a sandbox: {e}") from e
+
+
+@dataclass
+class _Kept:
+    """The playground a task keeps between its commands."""
+
+    sandbox: Sandbox
+    image: str
+    created: float
+    used: float  # when its last command ended
+    charged: float  # its lifetime is in spent_usd up to here
+
+    def usable(self, image: str, seconds: float) -> bool:
+        """Whether a command of `seconds` can run here before Modal ends the sandbox."""
+        now = time.monotonic()
+        return (image == self.image and now - self.used < IDLE_SECONDS - IDLE_MARGIN_SECONDS
+                and now - self.created + seconds + IDLE_MARGIN_SECONDS < SANDBOX_LIFETIME_SECONDS)
 
 
 def _limited(command: str, timeout_seconds: float) -> str:
@@ -258,12 +399,12 @@ def _tar(folder: Path) -> bytes:
     return buffer.getvalue()
 
 
-def _tar_files(files: Mapping[str, Path]) -> bytes:
-    """A tar of the given files or folders, each under its name."""
+def _tar_files(files: Mapping[str, Path], recursive: bool = True) -> bytes:
+    """A tar of the given files or folders, each under its name; a folder without its contents if not recursive."""
     buffer = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode="w") as tar:
         for name, path in files.items():
-            tar.add(path, arcname=name)
+            tar.add(path, arcname=name, recursive=recursive)
     return buffer.getvalue()
 
 
@@ -289,15 +430,16 @@ class ModalSdk:
         self._client = modal.Client.from_credentials(token_id, token_secret)
         self._app = modal.App.lookup(app_name, create_if_missing=True, client=self._client)
 
-    def build_image(self, context: Path) -> str:
-        image = self._modal.Image.from_dockerfile(context / "Dockerfile", context_dir=context)
+    def build_image(self, dockerfile: Path, context: Path) -> str:
+        image = self._modal.Image.from_dockerfile(dockerfile, context_dir=context)
         return image.build(self._app).object_id
 
     def create_sandbox(self, image_id: str, cpu: float, memory_mb: int, timeout_seconds: int,
-                       tags: Mapping[str, str]) -> Sandbox:
+                       tags: Mapping[str, str], idle_timeout_seconds: int | None = None) -> Sandbox:
         sandbox = self._modal.Sandbox.create(
             *IDLE_ENTRYPOINT, app=self._app, image=self._modal.Image.from_id(image_id, client=self._client), cpu=cpu,
-            memory=memory_mb, timeout=timeout_seconds, block_network=True, client=self._client,
+            memory=memory_mb, timeout=timeout_seconds, idle_timeout=idle_timeout_seconds, block_network=True,
+            client=self._client,
         )  # fmt: skip
         sandbox.set_tags(dict(tags))
         return _SdkSandbox(sandbox)

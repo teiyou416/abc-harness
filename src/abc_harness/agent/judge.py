@@ -1,7 +1,8 @@
 """The on-demand judge: a model's advice on whether a finished task's final answer is supported by its results.
 
-It runs only when the researcher asks, after the task ended, for a task that executed a plan and whose
-`trace check` found no FAIL. It reads the task's saved artifacts, calls one model through the same client as
+It runs only when the researcher asks, after the task ended, for a task that executed a plan, and in a tuning
+run for every task. A tuning question (a task that needs no simulation) is scored on `answer_quality` against
+the task's reference points and the sources the agent read, with prompts/judge_answer.md. It reads the task's saved artifacts, calls one model through the same client as
 the agent (at most JUDGE_CALLS calls: one retry for an unreadable verdict), and appends one record to
 `judge.jsonl`. It changes nothing else: the judgment is advice labelled as model-assessed, never evidence.
 See docs/project-spec.md#judge.
@@ -19,9 +20,10 @@ from importlib import resources
 from pathlib import Path
 from typing import Any
 
+from abc_harness.agent.loop import READING_TOOLS
 from abc_harness.agent.model import ModelClient, ModelDeadlineExceeded, price_for
-from abc_harness.execution.grounding import final_answer
-from abc_harness.execution.trace_check import check_task
+from abc_harness.execution.report import final_answer
+from abc_harness.execution.trace import read_trace
 
 JUDGE_CALLS = 2
 # Thinking counts toward it; 4,096 let deepseek-v4-pro think past its verdict on a 45-configuration task. Billing
@@ -30,6 +32,8 @@ JUDGE_MAX_TOKENS = 16384
 JUDGE_TIMEOUT_SECONDS = 120.0
 JUDGE_EFFORT = "low"
 DIMENSION = "conclusion_supported"
+ANSWER_DIMENSION = "answer_quality"
+RUBRICS = {DIMENSION: "judge.md", ANSWER_DIMENSION: "judge_answer.md"}
 RECORD_FILE = "judge.jsonl"
 # The cheaper capable models first; the first one with a key that is not the task's own model judges by default.
 JUDGE_PREFERENCE = ("claude-sonnet-5-5", "kimi-k3.1-pro", "deepseek-v4-pro", "deepseek-flash", "claude-opus-5-5",
@@ -37,13 +41,16 @@ JUDGE_PREFERENCE = ("claude-sonnet-5-5", "kimi-k3.1-pro", "deepseek-v4-pro", "de
                     "gpt-6.2-astra", "gpt-6-luna", "qwen4-max")  # fmt: skip
 TYPICAL_OUTPUT_TOKENS = 1000  # for the estimate; JUDGE_MAX_TOKENS bounds it
 # Length caps on each part of the judge's input, in characters.
-CAPS = {"question": 2000, "plan": 6000, "tables": 10000, "validation": 2000, "check": 3000, "answer": 8000}
+# The sources together stay near 20,000 tokens. Each is what the model saw (up to its tool_result_max_tokens, about
+# 32,000 characters), cut to an even share of "sources" but never below "source".
+CAPS = {"question": 2000, "plan": 6000, "tables": 10000, "validation": 2000, "answer": 8000, "reference": 3000,
+        "sources": 80000, "source": 4000}  # fmt: skip
 REPORT_SECTIONS = ("## Planned versus completed runs", "## Results", "## Code changes and validation")
 RETRY_NOTE = "Your reply could not be read. Reply with ONLY the JSON object the instructions describe."
 
 
 class JudgeRefused(Exception):
-    """The task cannot be judged: it executed no plan, has no final answer, or its evidence check failed."""
+    """The task cannot be judged: it executed no plan or has no final answer."""
 
 
 @dataclass(frozen=True)
@@ -51,24 +58,25 @@ class JudgeInput:
     task_dir: Path
     task_model: str
     message: str  # the user message the judge gets
+    dimension: str = DIMENSION
 
     def estimate(self, model: str) -> tuple[float, float, str] | None:
         """(typical cost, at most, currency) for one call, or None without a list price."""
         price = price_for(model)
         if price is None:
             return None
-        tokens_in = (len(rubric()) + len(self.message.encode("utf-8"))) / 4
+        tokens_in = (len(rubric(self.dimension)) + len(self.message.encode("utf-8"))) / 4
         typical = price.cost({"input_tokens": int(tokens_in), "output_tokens": TYPICAL_OUTPUT_TOKENS})
         most = price.cost({"input_tokens": int(tokens_in), "output_tokens": JUDGE_MAX_TOKENS}) * JUDGE_CALLS
         return typical, most, price.currency
 
 
-def rubric() -> str:
-    return resources.files("abc_harness.agent").joinpath("prompts/judge.md").read_text(encoding="utf-8")
+def rubric(dimension: str = DIMENSION) -> str:
+    return resources.files("abc_harness.agent").joinpath(f"prompts/{RUBRICS[dimension]}").read_text(encoding="utf-8")
 
 
-def rubric_hash() -> str:
-    return hashlib.sha256(rubric().encode("utf-8")).hexdigest()
+def rubric_hash(dimension: str = DIMENSION) -> str:
+    return hashlib.sha256(rubric(dimension).encode("utf-8")).hexdigest()
 
 
 def prepare(task_dir: Path, redact: Callable[[str], str] = lambda s: s) -> JudgeInput:
@@ -82,12 +90,6 @@ def prepare(task_dir: Path, redact: Callable[[str], str] = lambda s: s) -> Judge
     answer, rest = final_answer(task_dir, report)
     if not answer.strip():
         raise JudgeRefused("this task has no final answer from the agent to judge")
-    check = _read_json(task_dir / "trace_check.json")
-    lines = check["lines"] if check else check_task(task_dir)[1]
-    failures = [line for line in lines if line.startswith("FAIL")]
-    if failures:
-        raise JudgeRefused("the evidence check found contradictions, so judging the answer would not mean "
-                           f"anything; fix those first: {failures[0]}")  # fmt: skip
     plan = _read_json(task_dir / "plan.json") or {}
     plan_text = json.dumps({k: v for k, v in plan.items() if k not in ("citations",)}, ensure_ascii=False, indent=1)
     tables = "\n\n".join(_section(rest, heading) for heading in REPORT_SECTIONS if heading in rest)
@@ -97,11 +99,39 @@ def prepare(task_dir: Path, redact: Callable[[str], str] = lambda s: s) -> Judge
         ("The executed plan (plan.json)", plan_text, "plan"),
         ("Tables computed by the harness from the raw output", tables, "tables"),
         ("Validation check (validation.json)", validation or "(the plan had none)", "validation"),
-        ("The harness's evidence check", "\n".join(lines), "check"),
         ("The agent's final answer", answer.strip(), "answer"),
     ]
     message = "\n\n".join(f"## {title}\n\n{_cap(text, CAPS[key])}" for title, text, key in parts)
     return JudgeInput(task_dir, str(manifest.get("model") or ""), redact(message))
+
+
+def prepare_answer(task_dir: Path, reference: str, redact: Callable[[str], str] = lambda s: s) -> JudgeInput:
+    """The judge's input for answer_quality: the question, the reference points, what the agent read (tool
+    results from the trace), how many plans it proposed, and its final answer."""
+    manifest = _read_json(task_dir / "manifest.json")
+    if manifest is None:
+        raise JudgeRefused(f"{task_dir} has no manifest.json: it is not a finished task")
+    answer, _ = final_answer(task_dir, _read_text(task_dir / "report.md"))
+    if not answer.strip():
+        raise JudgeRefused("this task has no final answer from the agent to judge")
+    events = read_trace(task_dir / "trace.jsonl") if (task_dir / "trace.jsonl").exists() else []
+    read = [e for e in events if e.get("event") == "tool_call" and e.get("tool") in READING_TOOLS]
+    share = max(CAPS["source"], CAPS["sources"] // max(1, len(read)))
+    sources = "\n\n".join(
+        f"### {e['tool']} {json.dumps(e.get('input') or {}, ensure_ascii=False)}"
+        f"{' (refused or failed)' if e.get('is_error') else ''}\n\n{_cap(str(e.get('result') or ''), share)}"
+        for e in read
+    )  # fmt: skip
+    proposed = sum(e.get("event") == "plan_proposed" for e in events)
+    parts = [
+        ("The researcher's question", manifest.get("question") or "(none recorded)", "question"),
+        ("Reference points", reference.strip() or "(none given)", "reference"),
+        ("Sources the agent read", sources or "(the agent read nothing in this task)", "sources"),
+        ("Plans the agent proposed", str(proposed), "question"),
+        ("The agent's final answer", answer.strip(), "answer"),
+    ]
+    message = "\n\n".join(f"## {title}\n\n{_cap(text, CAPS[key])}" for title, text, key in parts)
+    return JudgeInput(task_dir, str(manifest.get("model") or ""), redact(message), ANSWER_DIMENSION)
 
 
 def default_model(task_model: str, has_key: Callable[[str], bool]) -> str | None:
@@ -126,7 +156,7 @@ def judge(prepared: JudgeInput, model: ModelClient, now: Callable[[], datetime] 
     for _ in range(JUDGE_CALLS):
         calls += 1
         try:
-            turn = model.create(rubric(), messages, [], max_tokens=JUDGE_MAX_TOKENS,
+            turn = model.create(rubric(prepared.dimension), messages, [], max_tokens=JUDGE_MAX_TOKENS,
                                 timeout_seconds=JUDGE_TIMEOUT_SECONDS)  # fmt: skip
         except ModelDeadlineExceeded:
             error = f"the judge did not answer within {JUDGE_TIMEOUT_SECONDS:.0f} seconds"
@@ -140,7 +170,7 @@ def judge(prepared: JudgeInput, model: ModelClient, now: Callable[[], datetime] 
         price = price_for(answered_by)
         if price is not None:
             cost[price.currency] = cost.get(price.currency, 0.0) + price.cost(turn.usage, now())
-        verdict = parse_verdict(turn.text())
+        verdict = parse_verdict(turn.text(), prepared.dimension)
         if verdict is not None:
             break
         cut = turn.stop_reason == "max_tokens"
@@ -148,13 +178,13 @@ def judge(prepared: JudgeInput, model: ModelClient, now: Callable[[], datetime] 
     record = {
         "ts": now().astimezone().isoformat(timespec="seconds"),
         "status": "scored" if verdict else ("error" if error else "no_verdict"),
-        "dimension": DIMENSION,
+        "dimension": prepared.dimension,
         **(verdict or {"score": None, "reason": error or _no_verdict_reason(cut), "faulted": []}),
         "judge_model": answered_by,
         "effort": getattr(model, "effort", None),
         "task_model": prepared.task_model,
         "same_model_as_task": answered_by == prepared.task_model,
-        "rubric_sha256": rubric_hash(),
+        "rubric_sha256": rubric_hash(prepared.dimension),
         "model_calls": calls,
         "usage": usage,
         "estimated_cost": {k: round(v, 6) for k, v in cost.items()},
@@ -171,14 +201,14 @@ def _no_verdict_reason(cut: bool) -> str:
     return "the judge's reply held no readable verdict"
 
 
-def parse_verdict(text: str) -> dict[str, Any] | None:
+def parse_verdict(text: str, dimension: str = DIMENSION) -> dict[str, Any] | None:
     """The score, reason, and faulted sentences from the judge's JSON reply, or None if it cannot be read."""
     match = re.search(r"\{.*\}", text, re.DOTALL)
     if not match:
         return None
     try:
         obj = json.loads(match.group(0))
-        score = obj[DIMENSION]
+        score = obj[dimension]
         if isinstance(score, bool) or not isinstance(score, int | float):
             return None
         faulted = obj.get("faulted") or []

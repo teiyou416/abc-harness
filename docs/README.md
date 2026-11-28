@@ -3,6 +3,16 @@
 Start with [AGENTS.md](../AGENTS.md) at the repo root. It routes each kind of
 change to the one file that covers it. This folder holds those files.
 
+## Find code by task
+
+| Change | Start here |
+|---|---|
+| CLI, chat commands or tuning | [CLI dispatcher](../src/abc_harness/interfaces/cli.py) |
+| Model behavior or tool access | [Agent loop](../src/abc_harness/agent/loop.py), [workflow rules](../src/abc_harness/agent/prompts/rules.md), [tool registry](../src/abc_harness/tools/__init__.py) |
+| Plan fields, approval or execution | [Plan schema](../src/abc_harness/planning/plan.py), [approval records](../src/abc_harness/planning/approval.py), [task lifecycle](../src/abc_harness/execution/task.py) |
+| Simulator parameters or raw output | [Simulator descriptors and cards](../src/abc_harness/simulators/), [image entrypoints](../docker/) |
+| Other components | [Complete module map](architecture.md#module-map) |
+
 ## Start here
 
 - [status.md](status.md): what works, what is broken or not verified, and
@@ -22,10 +32,7 @@ change to the one file that covers it. This folder holds those files.
 
 - [image-versions.md](image-versions.md): what the maintainer's verified build of each execution image contains, to compare with your own build.
 - [test/tuning.md](test/tuning.md): the tuning runs, the baseline and every run after a change, to compare prompts and architecture.
-
-## Reviews
-
-- [Code health review](code-health-review.md) covers maintenance risks, supporting evidence, and the three recommended refactors.
+- [test/testset_1.md](test/testset_1.md): the tasks tuning runs use from now on (questions, parameter tasks, code tasks) and how each kind is scored.
 
 ## The rulebook
 

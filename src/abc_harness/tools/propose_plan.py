@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from typing import Any
 
 from abc_harness.execution.runner import RunnerError
-from abc_harness.execution.task import FAILED, REJECTED
+from abc_harness.execution.task import FAILED, MAX_PLANS, REJECTED
+from abc_harness.execution.workspace import Snapshot
 from abc_harness.literature.library import MIN_QUOTE_CHARS
 from abc_harness.planning.plan import PlanError, validate_plan
 from abc_harness.simulators import SIMULATORS, SimulatorError
@@ -20,55 +22,57 @@ PLAN_SCHEMA: dict[str, Any] = {
         "simulator": {"type": "string", "enum": sorted(SIMULATORS)},
         "rationale": {
             "type": "string",
-            "description": "Why this simulator fits, citing capability card entry IDs, plus assumptions and limits.",
+            "description": "Why this simulator fits, citing capability card entry IDs, plus assumptions and limits; compare with the other simulators only if you chose it.",
         },
         "seeds": {"type": "array", "items": {"type": "integer"}, "description": "Distinct integer seeds."},
-        "metrics": {"type": "array", "items": {"type": "string"}, "description": "Built-in metrics from the "
-                    "capability card, and any custom_metrics you define."},
-        "custom_metrics": {
+        "metrics": {
             "type": "array",
-            "description": "Only with permitted_edits, when the question needs a quantity no built-in metric "
-            "measures (for example the attacker's revenue share). Each has a new name and a precise definition; "
-            "your edited source prints one line 'ABC_METRIC <name>=<value>' to stdout at the end of each run, and "
-            "the harness reads it. Never give a built-in metric a new meaning instead.",
+            "description": "What each run measures. Your metric script /work/analysis/metrics.py (in the playground) "
+            "computes every metric here from one run's raw output; the card lists common ones and an example "
+            "script. A quantity the raw output lacks (for example an attacker's revenue in a strategy you add) needs "
+            "a code change that prints it, for example a stdout line the script reads.",
             "items": {
                 "type": "object",
                 "properties": {
-                    "name": {"type": "string", "description": "Lowercase letters, digits, _; e.g. attacker_revenue_share."},
-                    "definition": {"type": "string", "description": "What is counted and divided by what, e.g. "
-                                   "'blocks mined by the pool on the final main chain / all main-chain blocks'."},
+                    "name": {"type": "string", "description": "Lowercase letters, digits, _; e.g. orphan_rate."},
+                    "definition": {"type": "string", "description": "What is counted and divided by what, from "
+                                   "which file, e.g. 'blocks mined by node 0 on the final main chain / all "
+                                   "main-chain blocks, from Chain.csv'."},
                 },
                 "required": ["name", "definition"],
             },
         },
         "run_timeout_seconds": {"type": "integer", "description": "Timeout for one simulation run."},
         "baseline": {"type": "object", "description": "Parameters shared by every configuration."},
-        "permitted_edits": {
-            "type": "array",
-            "description": "Only when the simulator lacks a capability the question needs: the source files you "
-            "will create or change after approval, each with its purpose. Paths are relative to the source root "
-            "(the card's 'Where the code is' section). Needs a validation check.",
-            "items": {
-                "type": "object",
-                "properties": {"path": {"type": "string"}, "purpose": {"type": "string"}},
-                "required": ["path", "purpose"],
+        "code_change": {
+            "type": "object",
+            "description": "Only when the simulator lacks a capability the question needs and you changed its "
+            "source in the playground. The harness takes /work/src/<simulator>/ as it is now as the plan's source "
+            "snapshot and shows the researcher its diff; the runs use exactly that snapshot. Leave this out when "
+            "/work/src/<simulator>/ matches the original. A validation check is optional; without one the review "
+            "and report say the edited source is not validated.",
+            "properties": {
+                "description": {"type": "string", "description": "What the change does and why, file by file."},
             },
+            "required": ["description"],
         },
         "validation": {
             "type": "object",
-            "description": "Required with permitted_edits. A deterministic check the harness runs on your edited "
-            "source before any configuration: the mean of one plan metric over the given seeds must equal "
-            "expected within tolerance, for a case with a known answer (e.g. a closed-form result from a paper). "
-            "If it fails, the task stops.",
+            "description": "Optional, only with code_change. A check the harness runs on the source snapshot "
+            "before any configuration: it runs the simulator with these params and seeds, measures each run with "
+            "your metric script, then runs `script`, which must exit 0 to pass. If it fails, no configuration "
+            "runs; fix the code in the playground and propose a new plan version.",
             "properties": {
-                "description": {"type": "string", "description": "What the check shows and where expected comes from."},
+                "description": {"type": "string", "description": "What the check shows and why it passes only if "
+                                "the changed behaviour is right; where any expected value comes from."},
                 "params": {"type": "object", "description": "Parameters that differ from the baseline for the check."},
                 "seeds": {"type": "array", "items": {"type": "integer"}},
-                "metric": {"type": "string"},
-                "expected": {"type": "number"},
-                "tolerance": {"type": "number"},
+                "script": {"type": "string", "description": "Python 3 source (numpy, pandas, and scipy "
+                           "available, no network). Each validation run's raw output is under /data/<run id>/ (with params.json), "
+                           "and /data/metrics.json maps run id to its metrics. Print what you checked; exit 0 if the "
+                           "check passes, non-zero if it fails. Part of the plan: changing it needs a new version."},
             },
-            "required": ["description", "params", "seeds", "metric", "expected", "tolerance"],
+            "required": ["description", "params", "seeds", "script"],
         },
         "citations": {
             "type": "array",
@@ -105,7 +109,7 @@ PLAN_SCHEMA: dict[str, Any] = {
                     "params": {"type": "object", "description": "Parameters that differ from the baseline."},
                     "edits": {
                         "type": "boolean",
-                        "description": "Only with permitted_edits: run the edited source (default true) or the "
+                        "description": "Only with code_change: run the edited source (default true) or the "
                         "original source (false), e.g. for an honest-mining comparison.",
                     },
                 },
@@ -128,17 +132,25 @@ SPEC: dict[str, Any] = {
 
 
 def run(ctx: ToolContext, args: dict[str, Any]) -> str:
-    if ctx.execution:
-        raise ToolError("this task already ran a plan; write your final answer instead")
-    if "execution_image" in args:
-        raise ToolError("plan refused: leave out execution_image; the harness chooses the simulator's image")
+    if len(ctx.task.executions) >= MAX_PLANS:
+        raise ToolError(f"this task already ran {MAX_PLANS} plans, its limit; write your final answer instead")
+    data = dict(args)
+    snapshot = _code_change(ctx, data)
     try:
-        plan = validate_plan(dict(args))
+        plan = validate_plan(data)
+        simulator = SIMULATORS[plan.simulator]
+        for name, params in _parameter_sets(plan):
+            try:
+                simulator.check_params(params)
+            except SimulatorError as e:
+                raise PlanError(f"configuration {name}: {e}") from e
     except (PlanError, SimulatorError) as e:
         raise ToolError(f"plan refused: {e}") from e
+    # Citations are checked, not refused: the researcher sees what was not found and decides.
     problems = check_citations(ctx, plan.data.get("citations", []))
-    if problems:
-        raise ToolError("plan refused: " + "; ".join(problems))
+    code_notes = _code_notes(ctx, snapshot) if snapshot else []
+    plan = dataclasses.replace(plan, citation_notes=tuple(problems), code_notes=tuple(code_notes),
+                               code_diff=snapshot.diff if snapshot else "")  # fmt: skip
     try:
         ctx.task.simulator_image(plan.simulator)  # a missing image ends the task before the review
     except RunnerError as e:
@@ -147,7 +159,63 @@ def run(ctx: ToolContext, args: dict[str, Any]) -> str:
     decision, comment = ctx.task.review(plan, ctx.review)
     if decision == "reject":
         raise EndTask(REJECTED, "plan rejected by researcher" + (f": {comment}" if comment else ""))
-    return json.dumps({"plan_version": plan.version, "decision": decision, "comment": comment})
+    result = {"plan_version": plan.version, "decision": decision, "comment": comment}
+    if problems:
+        result["citation_problems"] = problems  # shown to the researcher with the plan
+    if snapshot:
+        result["source_snapshot"] = snapshot.sha256[:12]
+        result["code_change_files"] = snapshot.files
+        if code_notes:
+            result["code_change_notes"] = code_notes  # shown to the researcher with the plan
+    return json.dumps(result)
+
+
+def _code_change(ctx: ToolContext, data: dict[str, Any]) -> Snapshot | None:
+    """Fill the plan's code change from the playground: its source snapshot and changed files. A plan must
+    describe a change the playground holds, and must not leave one out."""
+    simulator = data.get("simulator")
+    if simulator not in SIMULATORS:
+        return None
+    snapshot = ctx.task.take_snapshot(simulator)
+    change = data.get("code_change")
+    if isinstance(change, str):  # the description alone
+        change = {"description": change}
+    if change is None:
+        if snapshot:
+            raise ToolError(f"plan refused: /work/src/{simulator}/ in your playground differs from the original "
+                            f"({', '.join(snapshot.files[:10])}). Describe the change in code_change, or restore it "
+                            f"with `rm -rf /work/src/{simulator} && cp -a /work/original/{simulator} /work/src/` "
+                            "and propose again.")  # fmt: skip
+        return None
+    if not snapshot:
+        raise ToolError(f"plan refused: code_change is given, but /work/src/{simulator}/ in your playground matches "
+                        "the original. Change the source with run_command first, or leave code_change out.")  # fmt: skip
+    description = change.get("description") if isinstance(change, dict) else None
+    data["code_change"] = {"description": description, "source_snapshot": snapshot.sha256, "files": snapshot.files}
+    return snapshot
+
+
+def _code_notes(ctx: ToolContext, snapshot: Snapshot) -> list[str]:
+    """What the researcher should know about the code change beyond its diff."""
+    notes = []
+    if snapshot.rewritten:
+        notes.append(f"it changes {', '.join(snapshot.rewritten)}, which the entrypoint rewrites before every run "
+                     "(parameters and seed); an edit inside the rewritten parts does not take effect in the runs")  # fmt: skip
+    if snapshot.left_out:
+        shown = ", ".join(snapshot.left_out[:10]) + (" ..." if len(snapshot.left_out) > 10 else "")
+        notes.append(f"new files that are not source were left out: {shown}")
+    previous = next((p for p in reversed(ctx.task.plans.values()) if p.source_snapshot), None)
+    if previous and previous.source_snapshot != snapshot.sha256:
+        changed = sorted(set(previous.code_change["files"]) ^ set(snapshot.files)) if previous.code_change else []
+        notes.append(f"the source differs from the previous plan version's snapshot {previous.source_snapshot[:12]}"
+                     + (f" (files added to or removed from the change: {', '.join(changed)})" if changed else ""))  # fmt: skip
+    return notes
+
+
+def _parameter_sets(plan: Any) -> list[tuple[str, dict[str, Any]]]:
+    """Each configuration's parameters (baseline merged in), and the validation check's."""
+    sets = {spec.configuration: spec.params for spec in plan.runs() + plan.validation_runs()}
+    return list(sets.items())
 
 
 def check_citations(ctx: ToolContext, citations: list[dict[str, str]]) -> list[str]:

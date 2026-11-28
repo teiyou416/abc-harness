@@ -6,9 +6,11 @@ import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 
+from abc_harness.execution.money import usd_in_jpy
+
 DEFAULT_TIME_LIMIT_SECONDS = 2 * 60 * 60
 DEFAULT_LLM_CALL_LIMIT = 500
-DEFAULT_CLOUD_LIMIT_USD = 2.0
+DEFAULT_CLOUD_LIMIT_USD = 3.0  # about an hour of 8 default sandboxes at once
 
 
 class LimitReached(Exception):
@@ -77,8 +79,8 @@ class Budget:
     def check_cloud(self) -> None:
         """Checked before and after each sandbox, so a task can pass its limit by at most one sandbox's cost."""
         if self.cloud_usd >= self.cloud_limit_usd:
-            raise LimitReached("cloud_spend", f"an estimated ${self.cloud_usd:.2f} of ${self.cloud_limit_usd:.2f} "
-                                              "spent on cloud sandboxes")  # fmt: skip
+            raise LimitReached("cloud_spend", f"an estimated {usd_in_jpy(self.cloud_usd)} of "
+                                              f"{usd_in_jpy(self.cloud_limit_usd)} spent on cloud sandboxes")  # fmt: skip
 
     def count_llm_call(self) -> None:
         if self.llm_calls >= self.llm_call_limit:

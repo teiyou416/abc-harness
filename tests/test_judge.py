@@ -4,7 +4,7 @@ import json
 
 import pytest
 from doubles.fake_runner import FakeRunner
-from doubles.scripted_model import ScriptedModel, run_last_proposed, text_turn, tool_turn
+from doubles.scripted_model import ScriptedModel, run_last_proposed, text_turn, tool_turn, write_metrics
 from test_literature import blocksim_plan
 
 from abc_harness.agent.judge import (
@@ -14,10 +14,13 @@ from abc_harness.agent.judge import (
     judge,
     parse_verdict,
     prepare,
+    prepare_answer,
     rubric_hash,
 )
+from abc_harness.agent.loop import TRACE_RESULT_CHARS
 from abc_harness.agent.model import ModelDeadlineExceeded
 from abc_harness.agent.session import ChatSession
+from abc_harness.execution.trace import read_trace
 from abc_harness.interfaces.chat import judge_task, run_chat
 from abc_harness.interfaces.console import task_summary
 
@@ -29,7 +32,7 @@ VERDICT = json.dumps({"conclusion_supported": 4, "reason": "Two runs cannot supp
 def finished_task(tmp_path, answer=ANSWER):
     """An agent task that executed a plan (fake runner) and ended with `answer`."""
     session = ChatSession(tmp_path / "runs")
-    agent = ScriptedModel([tool_turn("propose_plan", blocksim_plan()), run_last_proposed, text_turn(answer)])
+    agent = ScriptedModel([tool_turn("propose_plan", blocksim_plan()), write_metrics("blocksim"), run_last_proposed, text_turn(answer)])
     turn = session.run_turn("Does delay raise the stale rate?", agent, FakeRunner(), lambda q: "",
                             lambda p: ("approve", ""))  # fmt: skip
     return session, turn.artifact_dir
@@ -54,7 +57,7 @@ def test_the_judge_sees_the_saved_evidence_and_its_verdict_is_recorded(tmp_path)
     (message,) = model.calls[0]
     text = message["content"]
     assert "Does delay raise the stale rate?" in text and ANSWER in text
-    assert "## Results" in text and "PASS:" in text  # the harness tables and the evidence check
+    assert "## Results" in text and "evidence check" not in text  # the harness tables, no audit since its removal
     assert model.requests[0]["tools"] == [] and model.requests[0]["system"].startswith("You are a strict")
     assert record["status"] == "scored" and record["score"] == 4 and record["faulted"] == [ANSWER]
     assert record["judge_model"] == "scripted" and record["task_model"] == "scripted-model"
@@ -105,13 +108,6 @@ def test_tasks_that_cannot_be_judged_are_refused(tmp_path):
     with pytest.raises(JudgeRefused, match="executed no plan"):
         prepare(reply.artifact_dir)
 
-    _, task_dir = finished_task(tmp_path / "b")
-    check = json.loads((task_dir / "trace_check.json").read_text())
-    check["lines"].append("FAIL: raw/base__seed-1/stale_rate: raw value 0.2 differs from results.json (0.3)")
-    (task_dir / "trace_check.json").write_text(json.dumps(check))
-    with pytest.raises(JudgeRefused, match="evidence check found contradictions.*raw value 0.2"):
-        prepare(task_dir)
-
 
 def test_the_default_judge_is_another_model_with_a_key():
     keys = {"ANTHROPIC_API_KEY", "DEEPSEEK_API_KEY"}
@@ -142,7 +138,7 @@ def test_judging_shows_the_cost_first_and_can_be_declined(tmp_path):
     code = judge_task(task_dir, None, lambda name: model, lambda k: k == "ANTHROPIC_API_KEY", lambda: False,
                       lambda s: s, out.append)  # fmt: skip
     assert code == 0 and out[-1] == "Not judged." and not (task_dir / "judge.jsonl").exists()
-    assert out[0].startswith(f"Judge {task_dir.name} with claude-sonnet-5-5, effort low: about $")
+    assert out[0].startswith(f"Judge {task_dir.name} with claude-sonnet-5-5, effort low: about JPY ")
     assert model.calls == []
 
     out.clear()
@@ -167,5 +163,28 @@ def test_an_answer_with_its_own_headings_is_judged_and_checked_whole(tmp_path):
     assert (task_dir / "answer.md").read_text().strip() == answer
     message = prepare(task_dir).message
     assert "## Limitations\n\nOnly 2 runs; the true rate may be 0.47." in message.split("The agent's final answer")[1]
-    lines = json.loads((task_dir / "trace_check.json").read_text())["lines"]
-    assert any(line.startswith("WARN") and "0.47" in line for line in lines)  # the answer is no source for itself
+
+
+def test_a_question_is_judged_on_answer_quality_against_its_reference_and_what_was_read(tmp_path):
+    session = ChatSession(tmp_path / "runs")
+    agent = ScriptedModel([tool_turn("describe_simulator", {"simulator": "simblock"}),
+                           text_turn("SimBlock counts blocks that lose a fork as orphans (SB-M4).")])  # fmt: skip
+    turn = session.run_turn("How does SimBlock define orphans?", agent, FakeRunner(), lambda q: "",
+                            lambda p: ("approve", ""))  # fmt: skip
+    with pytest.raises(JudgeRefused, match="no plan"):
+        prepare(turn.artifact_dir)
+    prepared = prepare_answer(turn.artifact_dir, "Blocks that lose a fork are orphans (SB-M4).")
+    verdict = json.dumps({"answer_quality": 9, "reason": "Correct and sourced.", "faulted": []})
+    model = judge_model(verdict)
+    record = judge(prepared, model)
+    text = model.calls[0][0]["content"]
+    assert "## Reference points" in text and "Blocks that lose a fork are orphans" in text
+    assert "### describe_simulator" in text and "SB-M4" in text.split("## Sources the agent read")[1]
+    assert "## Plans the agent proposed\n\n0" in text
+    assert model.requests[0]["system"].startswith("You are a strict, fair reviewer of one answer")
+    assert record["dimension"] == "answer_quality" and record["score"] == 9
+    assert record["rubric_sha256"] == rubric_hash("answer_quality") != rubric_hash()
+    assert parse_verdict(verdict) is None  # a conclusion_supported verdict needs its own key
+    card = next(e for e in read_trace(turn.artifact_dir / "trace.jsonl")
+                if e["event"] == "tool_call" and e["tool"] == "describe_simulator")["result"]  # fmt: skip
+    assert len(card) > TRACE_RESULT_CHARS and card[-200:] in text  # the whole card, not its first 2,000 characters

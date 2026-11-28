@@ -6,7 +6,7 @@ import io
 import json
 
 from doubles.fake_runner import FakeRunner
-from doubles.scripted_model import ScriptedModel, run_last_proposed, text_turn, tool_turn
+from doubles.scripted_model import ScriptedModel, run_last_proposed, text_turn, tool_turn, write_metrics
 from test_literature import blocksim_plan
 
 from abc_harness.agent.loop import run_agent_task
@@ -32,6 +32,7 @@ def test_a_status_line_shows_the_current_action_and_milestones_stay(tmp_path):
         tool_turn("describe_simulator", {"simulator": "blocksim"}, text="Checking BlockSim first.",
                   thinking="BlockSim models block intervals directly; check its card."),
         tool_turn("propose_plan", blocksim_plan()),
+        write_metrics("blocksim"),
         run_last_proposed,
         text_turn("Done."),
     ])  # fmt: skip
@@ -39,7 +40,8 @@ def test_a_status_line_shows_the_current_action_and_milestones_stay(tmp_path):
     # Lasting lines: each tool call, the approval, and the final answer; not each model call or run.
     assert lines[:2] == ["● describe_simulator blocksim", "● propose_plan blocksim"]
     assert lines[2].startswith("✓ Plan ") and "approved (4 runs)" in lines[2]
-    assert lines[3:] == ["● run_plan", "Done."]
+    assert lines[3].startswith("● run_command mkdir -p $(dirname /work/analysis/metrics.py)")
+    assert lines[4:] == ["● run_plan", "Done."]
     # The status line is redrawn in place (\r) and says what is happening now.
     drawn = [part.split(" · ")[0][2:] for part in screen.split("\r") if " · " in part]
     states = [s for i, s in enumerate(drawn) if i == 0 or s != drawn[i - 1]]
@@ -49,6 +51,39 @@ def test_a_status_line_shows_the_current_action_and_milestones_stay(tmp_path):
     trace = (result.artifact_dir / "trace.jsonl").read_text()
     for detail in ("BlockSim models block intervals directly", "Checking BlockSim first.", "stale_rate"):
         assert detail not in screen + "\n".join(lines) and detail in trace
+
+
+def test_run_command_shows_a_terminal_prompt_until_the_next_action():
+    screen = io.StringIO()
+    watcher = console.Console(lambda line: None, color=False, live=True, stream=screen, tick_seconds=0)
+    watcher({"event": "model_call", "tool_uses": [{"name": "run_command", "input": {"command": "pwd"}}]})
+    watcher({"event": "tool_started", "name": "run_command"})
+    watcher({"event": "sandbox_started", "command": "pwd"})
+    watcher({"event": "model_call_started"})
+    # The command sits after the prompt, and stays put when the sandbox starts.
+    assert screen.getvalue().count("\r$ pwd · ") == 2
+    assert "Sandbox:" not in screen.getvalue() and "Using run_command" not in screen.getvalue()
+    assert "\r₿ Thinking" in screen.getvalue()
+
+
+def test_a_search_shows_a_sweeping_light_until_the_next_action():
+    lines: list[str] = []
+    screen = io.StringIO()
+    watcher = console.Console(lines.append, color=False, live=True, stream=screen, tick_seconds=0)
+    watcher({"event": "model_call", "tool_uses": [{"name": "search_papers", "input": {"query": "selfish mining"}}]})
+    watcher({"event": "tool_started", "name": "search_papers"})
+    watcher({"event": "model_call_started"})
+    assert "\r•·· Searching selfish mining · " in screen.getvalue()
+    assert lines == ["● search_papers selfish mining"]
+    assert "\r₿ Thinking" in screen.getvalue()
+
+
+def test_a_file_search_has_its_own_marker():
+    screen = io.StringIO()
+    watcher = console.Console(lambda line: None, color=False, live=True, stream=screen, tick_seconds=0)
+    watcher({"event": "model_call", "tool_uses": [{"name": "search_files", "input": {"path": "task/papers/"}}]})
+    watcher({"event": "tool_started", "name": "search_files"})
+    assert "\r■□□ Searching task/papers/ · " in screen.getvalue()
 
 
 def test_off_a_terminal_only_the_lasting_lines_are_written(tmp_path):
@@ -87,9 +122,10 @@ def test_summary_lists_run_statistics_not_results(tmp_path, write_plan):
     assert "── Run statistics of task" in summary and "Status: completed" in summary
     assert "Time: " in summary and "waiting for you" in summary
     runs = len(result.runs)
-    assert f"Simulation runs: {runs} of {runs} completed" in summary and "Report: " in summary
+    assert f"Simulation runs: {runs} of {runs} completed" in summary and "Results: " in summary
+    assert "(answer, report, figures, code); full record in" in summary
     plan = json.loads((result.artifact_dir / "plan.json").read_text())
-    assert not any(metric in summary for metric in plan["metrics"])  # results stay in report.md
+    assert not any(m["name"] in summary for m in plan["metrics"])  # results stay in report.md
 
 
 def test_agent_summary_counts_model_calls_tokens_and_tools(tmp_path):
@@ -102,8 +138,8 @@ def test_agent_summary_counts_model_calls_tokens_and_tools(tmp_path):
 def test_every_tool_image_has_a_build_context():
     from abc_harness.interfaces.cli import TOOL_IMAGES
 
-    for name, (context, _) in TOOL_IMAGES.items():
-        assert (context / "Dockerfile").is_file(), name
+    for name, (_, dockerfile, context) in TOOL_IMAGES.items():
+        assert dockerfile.is_file() and dockerfile.is_relative_to(context), name
 
 
 def test_estimated_cost_prices_each_call_from_its_usage(tmp_path):
@@ -119,7 +155,7 @@ def test_estimated_cost_prices_each_call_from_its_usage(tmp_path):
     totals, priced, unknown = console.estimated_cost(tmp_path / "trace.jsonl", "claude-opus-5-5")
     assert round(totals["USD"], 6) == 1.06 and priced == {"claude-opus-5-5"} and unknown == set()
     line = console.estimated_cost_line(tmp_path / "trace.jsonl", "claude-opus-5-5")
-    assert line == "Estimated cost: $1.06 at list prices for claude-opus-5-5 (an estimate, not a bill)"
+    assert line == "Estimated cost: JPY 169 at list prices for claude-opus-5-5 (an estimate, not a bill)"  # $1.06
 
 
 def test_cny_and_usd_prices_are_summed_apart(tmp_path):
@@ -133,7 +169,8 @@ def test_cny_and_usd_prices_are_summed_apart(tmp_path):
     trace.close()
     totals, _, _ = console.estimated_cost(tmp_path / "trace.jsonl")
     assert round(totals["USD"], 6) == 4.0 and round(totals["CNY"], 6) == 9.4
-    assert console.estimated_cost_line(tmp_path / "trace.jsonl").startswith("Estimated cost: $4.00 + ¥9.40 at")
+    # one total in yen: $4.00 / 0.006281 + CNY 9.40 / 0.04186 = 636.8 + 224.6
+    assert console.estimated_cost_line(tmp_path / "trace.jsonl").startswith("Estimated cost: JPY 861 at")
 
 
 def test_unknown_models_are_named_not_guessed(tmp_path):

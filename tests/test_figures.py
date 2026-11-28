@@ -1,4 +1,5 @@
-"""make_figure: the agent's figure scripts, run in the plot image (FakeRunner here; test_docker.py runs the real one)."""
+"""make_figure: the agent's figure scripts, run in the analysis environment of the run image (FakeRunner here;
+test_docker.py runs the real one)."""
 
 from __future__ import annotations
 
@@ -6,12 +7,18 @@ import json
 
 import pytest
 from doubles.fake_runner import FakeClock, FakeRunner
-from doubles.scripted_model import ScriptedModel, last_tool_result, run_last_proposed, text_turn, tool_turn
+from doubles.scripted_model import (
+    ScriptedModel,
+    last_tool_result,
+    run_last_proposed,
+    text_turn,
+    tool_turn,
+    write_metrics,
+)
 from test_literature import blocksim_plan
 
 from abc_harness.agent.context import task_state
 from abc_harness.agent.loop import run_agent_task
-from abc_harness.execution.figures import PLOT_IMAGE
 from abc_harness.execution.limits import Budget
 from abc_harness.execution.trace import read_trace
 
@@ -28,8 +35,8 @@ abcplot.save(fig)
 CAPTION = "Stale rate per configuration; mean ± sample standard deviation over 2 seeds."
 
 
-def figure_call(name="stale-rate", script=SCRIPT, caption=CAPTION):
-    return tool_turn("make_figure", {"name": name, "script": script, "caption": caption})
+def figure_call(name="stale-rate", script=SCRIPT, caption=CAPTION, **extra):
+    return tool_turn("make_figure", {"name": name, "script": script, "caption": caption, **extra})
 
 
 def run(tmp_path, steps, runner=None, budget=None):
@@ -41,7 +48,7 @@ def run(tmp_path, steps, runner=None, budget=None):
 
 
 def after_run(*steps):
-    return [tool_turn("propose_plan", blocksim_plan()), run_last_proposed, *steps]
+    return [tool_turn("propose_plan", blocksim_plan()), write_metrics("blocksim"), run_last_proposed, *steps]
 
 
 def said(model, call):
@@ -51,13 +58,13 @@ def said(model, call):
 def test_the_agent_draws_sees_and_reports_a_figure(tmp_path):
     result, model, runner = run(tmp_path, after_run(figure_call(), text_turn("See figure stale-rate.")))
     assert result.status == "completed", result.stop_reason
-    sent = model.calls[3][-1]["content"][0]["content"]
+    sent = model.calls[4][-1]["content"][0]["content"]
     assert [b["type"] for b in sent] == ["text", "image"] and sent[1]["source"]["media_type"] == "image/png"
     assert "[figure stale-rate: saved task/figures/stale-rate.png and task/figures/stale-rate.svg" in sent[0]["text"]
 
     call = runner.plot_calls[0]
     assert call["script"] == SCRIPT
-    assert call["data"] == ["plan.json", "raw", "results.json"]  # only this task's results
+    assert call["data"] == ["plan.json", "results.json"]  # only this task's results, no raw output unasked
     assert {r["status"] for r in call["results"]} == {"completed"}  # results.json was current when drawn
 
     task_dir = result.artifact_dir
@@ -99,7 +106,7 @@ def test_script_failures_go_back_to_the_agent(tmp_path, behaviour, message):
     runner = FakeRunner(plot_behaviour=behaviour)
     result, model, _ = run(tmp_path, after_run(figure_call(), text_turn("Gave up.")), runner=runner)
     assert result.status == "completed"  # a failed figure does not undo the experiment
-    error = said(model, 3)
+    error = said(model, 4)
     assert error.startswith("figure 'stale-rate' was not drawn") and message in error
     assert not (result.artifact_dir / "figures" / "stale-rate.png").exists()
     assert (result.artifact_dir / "figures" / "stale-rate.log").exists()
@@ -114,13 +121,12 @@ def test_script_failures_go_back_to_the_agent(tmp_path, behaviour, message):
 def test_bad_requests_are_refused(tmp_path, args, message):
     call = tool_turn("make_figure", {"name": "stale-rate", "script": SCRIPT, "caption": CAPTION, **args})
     _, model, runner = run(tmp_path, after_run(call, text_turn("Done.")))
-    assert message in said(model, 3) and runner.plot_calls == []
+    assert message in said(model, 4) and runner.plot_calls == []
 
 
-def test_without_the_plot_image_the_tool_says_how_to_build_it(tmp_path):
-    runner = FakeRunner(missing_images={PLOT_IMAGE})
-    _, model, _ = run(tmp_path, after_run(figure_call(), text_turn("Done.")), runner=runner)
-    assert "abc-harness image build" in said(model, 3)
+def test_a_figure_before_any_plan_ran_is_refused(tmp_path):
+    _, model, runner = run(tmp_path, [figure_call(), text_turn("Done.")])
+    assert "no results to draw yet" in said(model, 1) and runner.plot_calls == []
 
 
 def test_drawing_time_counts_and_a_budget_timeout_stops_the_task(tmp_path):
@@ -147,7 +153,23 @@ def test_a_model_that_cannot_see_images_gets_the_figure_saved_but_not_shown(tmp_
                                     text_turn("Done.")))  # fmt: skip
     model.sees_images = False
     result = run_agent_task("q", model, FakeRunner(), lambda q: "", lambda p: ("approve", ""), runs_root=tmp_path / "runs")
-    drawn = model.calls[3][-1]["content"][0]["content"]
+    drawn = model.calls[4][-1]["content"][0]["content"]
     assert isinstance(drawn, str) and "cannot see images, so the figure is saved and in the report" in drawn
     assert (result.artifact_dir / "figures" / "stale-rate.png").exists()
-    assert "cannot see images, so it cannot read a figure" in model.calls[4][-1]["content"][0]["content"]
+    assert "cannot see images, so it cannot read a figure" in model.calls[5][-1]["content"][0]["content"]
+
+
+def test_raw_output_is_sent_only_for_the_runs_a_figure_names(tmp_path):
+    result, model, runner = run(tmp_path, after_run(
+        figure_call(name="one", raw_runs=["base__seed-1"]),
+        figure_call(name="every", raw_runs=["all"]),
+        figure_call(name="typo", raw_runs=["base__seed-9"]),
+        text_turn("Done.")))  # fmt: skip
+    assert result.status == "completed", result.stop_reason
+    one, every = runner.plot_calls
+    assert one["data"] == ["plan.json", "raw", "results.json"] and one["raw_runs"] == ["base__seed-1"]
+    assert len(every["raw_runs"]) == len({r.run_id for r in result.runs if r.status == "completed"}) > 1
+    assert "no raw output for base__seed-9" in str(model.calls[6][-1]["content"][0]["content"])
+    figures = result.artifact_dir / "figures"
+    assert not list(figures.glob(".raw-*"))  # the hard-linked selection is removed after drawing
+    assert json.loads((figures / "index.json").read_text())["one"]["raw_runs"] == ["base__seed-1"]

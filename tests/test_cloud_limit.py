@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime
 
 import pytest
 from doubles.fake_modal import FakeModal
@@ -13,7 +12,7 @@ from abc_harness.execution.limits import Budget, LimitReached
 from abc_harness.execution.modal_runner import ModalRunner, estimated_usd
 from abc_harness.execution.task import run_task
 from abc_harness.execution.trace import read_trace
-from abc_harness.interfaces.console import cloud_usd_this_month, task_summary
+from abc_harness.interfaces.console import task_summary
 from abc_harness.simulators import SIMULATORS
 
 
@@ -40,7 +39,7 @@ def test_the_budget_stops_at_the_cloud_limit():
     budget.cloud_usd = 0.49
     budget.check_cloud()
     budget.cloud_usd = 0.5
-    with pytest.raises(LimitReached, match=r"cloud_spend limit reached: an estimated \$0.50 of \$0.50"):
+    with pytest.raises(LimitReached, match=r"cloud_spend limit reached: an estimated JPY 79.6 of JPY 79.6"):
         budget.check_cloud()
 
 
@@ -55,8 +54,8 @@ def test_a_task_stops_at_its_cloud_limit_and_keeps_its_finished_runs(write_plan,
     assert sum(e["event"] == "cloud_cost" for e in events) == 3
     assert any(e["event"] == "limit_reached" and e["limit"] == "cloud_spend" for e in events)
     assert result.task_id in runner.cleanups
-    assert "estimated cloud spend $0.3000" in (result.artifact_dir / "report.md").read_text()
-    assert any(line.startswith("Cloud: an estimated $0.3000 of $0.25") for line in task_summary(result.artifact_dir))
+    assert "estimated cloud spend JPY 47.8" in (result.artifact_dir / "report.md").read_text()  # $0.30
+    assert any(line.startswith("Cloud: an estimated JPY 47.8 of JPY 39.8") for line in task_summary(result.artifact_dir))
 
 
 def test_a_shared_runner_charges_each_task_only_its_own_spend(write_plan, tmp_path):
@@ -75,22 +74,11 @@ def test_docker_spends_nothing_and_says_nothing_about_the_cloud(write_plan, tmp_
 
 
 def test_the_modal_runner_charges_each_sandbox_lifetime(tmp_path):
-    runner = ModalRunner(FakeModal(), {s.image_tag: s.docker_context for s in SIMULATORS.values()})
+    runner = ModalRunner(FakeModal(), {s.image_tag: (s.dockerfile, s.dockerfile.parents[1]) for s in SIMULATORS.values()})
     (tmp_path / "run").mkdir()
     runner.run(SIMULATORS["simblock"].image_tag, "t", "r", tmp_path / "run", "x", 5)
     assert runner.spent_usd > 0
     assert estimated_usd(3600, 2.0, 4096) == pytest.approx(3600 * (2 * 0.0000394 + 4 * 0.0000067))
-
-
-def test_the_month_sums_only_this_months_tasks(tmp_path):
-    for name, created, usd in (("a", "2026-11-03T10:00:00+09:00", 0.5), ("b", "2026-11-20T10:00:00+09:00", 0.25),
-                               ("c", "2026-10-30T10:00:00+09:00", 9.0)):  # fmt: skip
-        (tmp_path / name).mkdir()
-        (tmp_path / name / "manifest.json").write_text(json.dumps({"created_at": created, "cloud_usd": usd}))
-    reply = tmp_path / "sessions" / "s1" / "replies" / "d"
-    reply.mkdir(parents=True)
-    (reply / "manifest.json").write_text(json.dumps({"created_at": "2026-11-21T10:00:00+09:00", "cloud_usd": 0.1}))
-    assert cloud_usd_this_month(tmp_path, datetime(2026, 11, 25)) == pytest.approx(0.85)
 
 
 class ParallelRunner(SpendingRunner):

@@ -38,19 +38,21 @@ as defined there, and add a term there before using a new one.
    plans, progress updates, review findings, and handoffs. Keep each reply
    short: the point in a few sentences, not long sections. Keep code and
    copy-ready repository text in English, also in chat.
-3. **Require approval before execution.** The agent may read files and search
-   sources while drafting a plan. Before modifying experiment files or starting
-   a simulation, the harness records approval for the specific plan version. A
-   change to the simulator, parameters, metrics, permitted edits, or validation
-   check requires a new plan version and fresh approval. The execution image is
-   not part of the approval; the manifest records the one each task used.
-   Only `abc-harness tune` approves without the researcher, and its records
-   and reports say so ([tuning](docs/test/tuning.md)).
-4. **Enforce limits in code.** Write only inside the task workspace. There,
-   change simulator source only in the files the approved plan permits, and
-   put builds and tests in `scratch/`. The harness itself may save a paper the
-   agent read to the local library through `save_paper`; the agent never
-   writes there.
+3. **Require approval before execution.** Before approval the agent may read,
+   change and try the simulator in its playground; nothing run there counts.
+   Before a simulation run that counts, the harness records approval for the
+   plan version, including the exact source snapshot its runs use. A change to
+   the snapshot, parameters, metrics, or validation check needs a new plan version and
+   fresh approval. The execution image is
+   not part of the approval; the manifest records the ones each task used.
+   Only `abc-harness tune` and auto mode (`--auto` or `/auto`, which the
+   researcher turns on) approve without a review, and their records and
+   reports say so ([tuning](docs/test/tuning.md)).
+4. **Enforce limits in code.** The agent's commands run only in its playground;
+   on the host, write only inside the task workspace. A run uses exactly the
+   approved source snapshot, checked by hash. The harness itself
+   may save a paper the agent read to the local library through `save_paper`;
+   the agent never writes there.
    Enforce three limits per task, with the values in
    [Limits](docs/project-spec.md#limits): active runtime, excluding time
    spent waiting for the researcher or parsing PDFs (the PDF parser has its
@@ -58,15 +60,16 @@ as defined there, and add a term there before using a new one.
    At any limit, stop active work, remove the task's containers or sandboxes,
    and preserve partial results.
 5. **Keep credentials private.** Every API key lives in `.env` (gitignored;
-   `.env.example` lists the names). Pass each key only to the client that needs
-   it, never through `os.environ`. Keep keys out of containers, traces,
-   artifacts, and version control.
+   `.env.example` lists the names); a key missing from `.env` may be read from
+   the host environment. Pass each key only to the client that needs it, never
+   through `os.environ`. Keep keys out of containers, traces, artifacts, and
+   version control.
 6. **Report what actually ran.** Keep the approved plan, simulator revision,
    configuration, code changes, raw output, and `trace.jsonl` for each task.
    Every reported measurement links to its source. Label missing runs, test
    doubles, and unverified results explicitly.
 7. **Run commands only inside the execution image.** Simulations go through the
-   runner, and the agent's build and test commands go through sandbox exec. Do
+   runner, and the agent's own commands go through its playground. Do
    not add a general shell tool on the host.
 8. **Fix the doc your change makes false** in the same commit.
 9. **Protect `main` and `dev`.** Never commit to either directly; run
@@ -85,7 +88,7 @@ fails on:
 | a failing test that needs neither Docker nor an API key | `pytest` |
 | this file over 100 lines, a broken relative link or heading anchor, an unindexed doc, a gotcha without `Retire when:`, an import from a higher layer, a module missing from the module map | `tests/test_rulebook.py` |
 
-Tests marked `docker`, `modal`, or `live` are skipped by `make check`. Run them
+Judge evaluations run separately with `make eval-judge`. Integration tests are also skipped by `make check`. Run them
 with `make test-docker`, `make test-modal`, and `make test-live` when a change
 touches the runner or the model client.
 

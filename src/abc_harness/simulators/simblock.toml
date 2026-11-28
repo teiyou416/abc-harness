@@ -1,0 +1,15 @@
+# SimBlock (dsg-titech/simblock). The image (docker/simblock) holds the pinned source and the harness
+# entrypoint /opt/abc-harness/run, which applies each run's parameters and seed; the card is what the agent reads.
+name = "simblock"
+title = "SimBlock"
+commit = "8a1285aa37b832385b0be2ae6f804885a4a7031f"
+image_tag = "abc-harness-sim:simblock-8a1285a-py3.11"
+dockerfile = "docker/simblock/Dockerfile"  # built with docker/ as its context
+source_path_in_image = "/opt/simblock/simulator/src"
+revision_path_in_image = "/opt/simblock/REVISION"
+card = "simblock_card.md"
+# A code change keeps changed original files and new files with these extensions; other new files (bytecode,
+# class files, simulator output) are left out.
+source_extensions = [".java"]
+# Files the entrypoint rewrites before every run (parameters and seed); a code change touching one gets a warning.
+rewritten_files = ["main/java/simblock/settings/SimulationConfiguration.java", "main/java/simblock/simulator/Main.java"]

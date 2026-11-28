@@ -11,11 +11,11 @@ READ_DEFAULT_LINES = 400
 
 SPEC: dict[str, Any] = {
     "name": "read_file",
-    "description": "Read lines of a text file, or list a directory. Allowed paths: `examples/<file>` (example "
-    "plans), `source/<simulator>/<path>` (the simulator's original source, read-only; for example "
-    "`source/blocksim/` to list it), and `task/<path>` (this task's artifact directory, for example "
-    "`task/history.md`, `task/raw/<run_id>/stdout.txt`, or your edited source `task/workspace/edited/<path>`), "
-    "and in a conversation `previous/<task_id>/<path>` (an earlier task's directory, e.g. its report.md). "
+    "description": "Read lines of a text file on the host, or list a directory: `examples/<file>` (example "
+    "plans), `task/<path>` (this task's artifact directory, for example a saved paper text "
+    "under `task/papers/`, `task/history.md`, or `task/raw/<run_id>/stdout.txt`), and in a conversation "
+    "`previous/<task_id>/<path>` (an earlier task's directory, e.g. its report.md). Simulator source is not "
+    "here: read and search it in your playground with run_command. "
     "Returns at most `limit` lines starting at line `offset`.",
     "input_schema": {
         "type": "object",

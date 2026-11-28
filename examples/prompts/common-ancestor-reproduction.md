@@ -11,12 +11,9 @@ new task of the same conversation.
 
 ## Before a live demo
 
-- Docker Desktop is running with at least 12 GB of memory
-  (`docker info --format '{{.MemTotal}}'`).
-- All images are built: `uv run abc-harness image build` (SimBlock, BlockSim,
-  PDF parser, plot).
-- `.env` holds `ANTHROPIC_API_KEY`.
-- `make check` passes.
+- Put the named PDF in `papers/` and configure the chosen provider's key in `.env`.
+- Use the default Modal runner with a Modal token, or configure local Docker
+  and build the images. See the [setup instructions](../../README.md#requirements).
 - The paper has been parsed once before, so the parse cache makes it instant.
   If not, start the chat a few minutes early: the first parse takes 1 to 6
   minutes.
@@ -46,7 +43,7 @@ uv run abc-harness chat
 - 攻击：L-stubborn
 - 分叉规则：Smallest-Hash 和 CA+Smallest-Hash
 - 攻击者算力 α：0.1、0.2、0.3、0.4，每个点 5 个随机种子
-- 区块数可以比论文少，但请先在沙箱里测运行时间，保证能在时限内跑完，并在计划里说明区块数和理由
+- 区块数可以比论文少，但请先按模拟器能力卡估算运行时间，保证能在时限内跑完，并在计划里说明区块数和理由
 
 要求：
 1. 先读论文里这个实验的设置和对应的结果图，计划中的关键参数要引用论文原文或读图结果。
@@ -80,7 +77,7 @@ uv run abc-harness chat
 - 攻撃：L-stubborn
 - フォーク選択ルール：Smallest-Hash と CA+Smallest-Hash
 - 攻撃者のハッシュレート α：0.1、0.2、0.3、0.4、各点 5 つの乱数シード
-- ブロック数は論文より少なくて構いませんが、まずサンドボックスで実行時間を測り、制限時間内に終わることを確認し、計画の中でブロック数とその理由を説明してください
+- ブロック数は論文より少なくて構いませんが、まずシミュレータの能力カードから実行時間を見積もり、制限時間内に終わることを確認し、計画の中でブロック数とその理由を説明してください
 
 要件：
 1. まず論文のこの実験の設定と対応する結果の図を読み、計画の主要なパラメータには論文の原文または図の読み取り値を引用してください。
@@ -114,7 +111,7 @@ Scope, only this part:
 - Attack: L-stubborn
 - Fork-choice rules: Smallest-Hash and CA+Smallest-Hash
 - Attacker hash power α: 0.1, 0.2, 0.3, 0.4, with 5 random seeds per point
-- You may simulate fewer blocks than the paper, but first measure the run time in the sandbox so the experiment fits in the time limit, and explain the block count and why in the plan
+- You may simulate fewer blocks than the paper, but estimate the run time from the simulator card before approval so the experiment fits in the time limit, and explain the block count and why in the plan
 
 Requirements:
 1. First read the paper's setup for this experiment and the corresponding result figure; cite the paper's text or a figure reading for each key parameter in the plan.

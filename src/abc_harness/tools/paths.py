@@ -1,9 +1,9 @@
 """The paths the agent may read, shared by read_file and search_files.
 
-Three roots: `examples/` (example plans), `source/<simulator>/` (the original
-simulator source, exported from its image on first use), and `task/` (this
+Two roots: `examples/` (example plans) and `task/` (this
 task's artifact directory); in a chat session also `previous/<task_id>/`, the
-artifact directory of an earlier task of the same session. A path that
+artifact directory of an earlier task of the same session. Simulator source is
+read in the playground (tools/run_command.py). A path that
 resolves outside its root is refused.
 """
 
@@ -11,27 +11,17 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from abc_harness.execution.runner import RunnerError
-from abc_harness.simulators import SIMULATORS
 from abc_harness.tools.base import ToolContext, ToolError
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-ROOTS_HINT = "path must start with examples/, source/<simulator>/, task/, or previous/<task_id>/"
+ROOTS_HINT = ("path must start with examples/, task/, or previous/<task_id>/; read simulator source in the playground "
+              "with run_command")
 
 
 def resolve(ctx: ToolContext, path: str) -> tuple[Path, Path, str]:
     """Return (root, target, prefix) for an agent path; `prefix` turns a file under root back into one."""
     head, _, rest = path.strip().rstrip("/").partition("/")
-    if head == "source":
-        name, _, rest = rest.partition("/")
-        if name not in SIMULATORS:
-            raise ToolError(f"source/ holds one folder per simulator: {', '.join(sorted(SIMULATORS))}")
-        try:
-            root = ctx.task.original_source(name).resolve()
-        except RunnerError as e:
-            raise ToolError(str(e)) from e
-        prefix = f"source/{name}"
-    elif head == "examples":
+    if head == "examples":
         root, prefix = (REPO_ROOT / "examples").resolve(), "examples"
     elif head == "task":
         root, prefix = ctx.task.artifact_dir.resolve(), "task"

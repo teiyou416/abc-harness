@@ -1,12 +1,16 @@
 # Example plan for milestone M1. The researcher reviews and approves it with:
 #   uv run abc-harness run examples/simblock-baseline.toml
+# Its metrics come from examples/metrics/simblock.py, the default metric script for SimBlock.
 
 title = "SimBlock: block interval versus propagation and orphans"
 question = "With 300 nodes, how do the time for a block to reach 90% of nodes and the orphan rate change when the block interval shrinks from 600 s to 30 s?"
 simulator = "simblock"
 rationale = "SimBlock models block propagation over a Bitcoin-like peer-to-peer network with regional bandwidth and latency, and reports per-node reception times and orphan blocks, which are the two quantities this question compares."
 seeds = [1, 2, 3, 4, 5]
-metrics = ["t90_ms", "orphan_rate"]
+metrics = [
+  { name = "t90_ms", definition = "mean over blocks of the ms until ceil(0.9 x NUM_OF_NODES) nodes received the block, from stdout.txt" },
+  { name = "orphan_rate", definition = "orphan blocks / all blocks in blockList.txt" },
+]
 run_timeout_seconds = 120
 
 [baseline]

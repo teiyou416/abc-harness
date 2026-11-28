@@ -23,7 +23,6 @@ from abc_harness.agent.model import (
 )
 from abc_harness.agent.secrets import DEFAULT_ENV_FILE, Secrets
 from abc_harness.execution.export import ExportError, export_task
-from abc_harness.execution.figures import PLOT_IMAGE
 from abc_harness.execution.limits import (
     DEFAULT_CLOUD_LIMIT_USD,
     DEFAULT_LLM_CALL_LIMIT,
@@ -31,13 +30,14 @@ from abc_harness.execution.limits import (
     Budget,
 )
 from abc_harness.execution.runner import DockerRunner, RunnerError, build_image
-from abc_harness.execution.task import TaskResult, run_task
+from abc_harness.execution.task import EXAMPLE_METRICS, TaskResult, run_task
 from abc_harness.execution.trace import summarize_trace
 from abc_harness.interfaces.chat import ModelControl, SkillControl, clean_runs, judge_task, run_chat, terminal_reader
-from abc_harness.interfaces.console import Console, task_summary
+from abc_harness.interfaces.console import Console, Spend, task_summary
 from abc_harness.literature.pdf import PARSER_IMAGE
+from abc_harness.planning.approval import AutoApprove
 from abc_harness.planning.plan import Plan, PlanError, load_plan
-from abc_harness.simulators import SIMULATORS, SimulatorError, get_simulator
+from abc_harness.simulators import DOCKER_DIR, PLAYGROUND_DOCKERFILE, PLAYGROUND_IMAGE, SIMULATORS, SimulatorError
 from abc_harness.tools.read_skill import SkillError, load_skills, skill_name
 
 Read = Callable[[str], str]
@@ -46,12 +46,18 @@ Write = Callable[[str], None]
 
 S2_KEY = "SEMANTIC_SCHOLAR_API_KEY"  # optional; without it literature search uses OpenAlex only
 PDF_PARSER = "pdf-parser"
-PLOT = "plot"
-# Images that are not simulators: name for --only -> (Docker build context, tag).
+PLAYGROUND = "playground"
+# Images that are not a simulator's run image: name for --only -> (tag, Dockerfile, build context).
 TOOL_IMAGES = {
-    PDF_PARSER: (Path(__file__).resolve().parents[3] / "docker" / "mineru", PARSER_IMAGE),
-    PLOT: (Path(__file__).resolve().parents[3] / "docker" / "plot", PLOT_IMAGE),
+    PLAYGROUND: (PLAYGROUND_IMAGE, PLAYGROUND_DOCKERFILE, DOCKER_DIR),
+    PDF_PARSER: (PARSER_IMAGE, DOCKER_DIR / "mineru" / "Dockerfile", DOCKER_DIR / "mineru"),
 }
+
+
+def all_images() -> dict[str, tuple[str, Path, Path]]:
+    """Every image the harness builds: name -> (tag, Dockerfile, build context)."""
+    runs = {name: (sim.image_tag, sim.dockerfile, DOCKER_DIR) for name, sim in sorted(SIMULATORS.items())}
+    return runs | TOOL_IMAGES
 
 DEFAULT_LIBRARY_DIR = Path("papers")
 DEFAULT_SKILLS_DIR = Path("skills")
@@ -59,7 +65,8 @@ IMAGE_VERSIONS_DOC = Path("docs/image-versions.md")
 # The researcher's defaults in .env, read but never written by the harness; --model and --effort override them.
 MODEL_SETTING, EFFORT_SETTING = "ABC_HARNESS_MODEL", "ABC_HARNESS_EFFORT"
 RUNNER_SETTING, RUNNERS, DEFAULT_RUNNER = "ABC_HARNESS_RUNNER", ("docker", "modal"), "modal"
-MODAL_TOKEN_NAMES = ("MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET")  # the researcher's skills, one <name>/SKILL.md each  # the researcher's local papers, read on demand
+MODAL_TOKEN_NAMES = ("MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET")
+AUTO_MODE = "auto mode"  # who approves when the researcher turned on --auto or /auto  # the researcher's skills, one <name>/SKILL.md each  # the researcher's local papers, read on demand
 
 
 def prompt_decision(
@@ -132,6 +139,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     run = sub.add_parser("run", help="review a plan file (TOML or plan.json) and run it after approval")
     run.add_argument("plan", type=Path)
+    run.add_argument("--metrics", type=Path, help="the metric script for the plan's metrics "
+                     "(default: examples/metrics/<simulator>.py)")  # fmt: skip
     task_options(run)
 
     def agent_options(p: argparse.ArgumentParser) -> None:
@@ -151,10 +160,16 @@ def build_parser() -> argparse.ArgumentParser:
     agent_options(ask)
     chat = sub.add_parser("chat", help="a conversation with the agent; each request runs as its own task")
     agent_options(chat)
+    for p in (ask, chat):
+        p.add_argument("--auto", action="store_true",
+                       help="auto mode: approve every plan without asking you; the plan is still shown, and its "
+                            "approval record and report say auto mode approved it")  # fmt: skip
     tune = sub.add_parser("tune", help="run the tuning tasks unattended, judge each answer, and sum up the metrics; "
                                        "the script approves every first plan itself")  # fmt: skip
-    tune.add_argument("--tasks", type=Path, default=Path("examples/tuning/tasks.toml"))
-    tune.add_argument("--only", nargs="+", metavar="ID", help="run only these task IDs (a partial run)")
+    tune.add_argument("--tasks", type=Path, default=Path("examples/tuning/testset_1.toml"))
+    tune.add_argument("--only", nargs="+", metavar="ID|KIND",
+                      help="run only these tasks (a partial run): task IDs such as Q1 or C2, or whole kinds: "
+                      "qa (the questions), parameter, code")  # fmt: skip
     tune.add_argument("--judge-model", default="deepseek-v4-pro",
                       help="the judge; keep it the same across runs (default: deepseek-v4-pro)")  # fmt: skip
     tune.add_argument("--note", default="", help="the change under test, for the record")
@@ -184,8 +199,6 @@ def build_parser() -> argparse.ArgumentParser:
     export.add_argument("--runs-dir", type=Path, default=Path("runs"))
     summary = trace_sub.add_parser("summary", help="summarize model calls, tokens, tools, and errors")
     summary.add_argument("task_dir", type=Path, help="runs/<task_id>")
-    check = trace_sub.add_parser("check", help="verify execution order and reported metrics from saved artifacts")
-    check.add_argument("task_dir", type=Path, help="runs/<task_id>")
     return parser
 
 
@@ -196,15 +209,23 @@ def _chat(
     from abc_harness.agent.session import ChatSession
 
     current = {"model": model}
+    auto = {"on": args.auto}
 
     skills = SkillControl(lambda: {n: s.description for n, s in load_skills(args.skills_dir).items()}, [])
 
     def status() -> str:
         m = current["model"]
         pinned = f" · skills (next task): {', '.join(skills.pinned)}" if skills.pinned else ""
-        return f"{m.name} · effort {m.effort}{pinned} · /help for commands · Alt+Enter for a new line"
+        mode = " · AUTO-APPROVE (/auto off)" if auto["on"] else ""
+        return f"{m.name} · effort {m.effort}{mode}{pinned} · /help for commands · Alt+Enter for a new line"
 
     console = None if args.quiet else Console()
+    spend = Spend()  # this chat's running cost, shown at the right of the input box; gone when the chat ends
+
+    def on_event(event: dict[str, Any]) -> None:
+        spend(event)
+        if console:
+            console(event)
 
     def switch(name: str, effort: str | None = None) -> str | None:
         try:
@@ -229,25 +250,27 @@ def _chat(
         return session.run_turn(
             text, current["model"], runner,
             lambda question: prompt_answer(question, read=read),
+            AutoApprove(AUTO_MODE, show=print) if auto["on"] else
             lambda plan: prompt_decision(plan, read=read, allow_revise=True),
             budget=lambda: Budget(time_limit_seconds=args.time_limit_seconds, llm_call_limit=args.llm_call_limit,
                                  cloud_limit_usd=args.cloud_limit_usd),
-            literature=literature, redact=redact, on_event=console, on_start=_announce, library_dir=args.library,
+            literature=literature, redact=redact, on_event=on_event, on_start=_announce, library_dir=args.library,
             skills_dir=args.skills_dir, pinned_skills=list(skills.pinned),
         )  # fmt: skip
 
     def judge(task_dir: Path) -> None:
         judge_task(task_dir, None, lambda name: make_model(name, JUDGE_EFFORT, key),
-                   lambda name: key(name) is not None, lambda: _confirm_yes(read), redact)  # fmt: skip
+                   lambda name: key(name) is not None, lambda: _confirm_yes(read), redact,
+                   on_record=spend.add_judgment)  # fmt: skip
 
     models = ModelControl(lambda: current["model"].name, switch, available,
                           effort=lambda: current["model"].effort,
                           set_effort=lambda level: switch(current["model"].name, level))
-    read = terminal_reader(args.runs_dir / ".chat_history", status, models, skills)  # draws the opening screen
+    read = terminal_reader(args.runs_dir / ".chat_history", status, models, skills, cost=spend.short)  # draws the opening screen
     print(f"ABC Harness chat with {model.name}.")
     return run_chat(lambda: ChatSession(args.runs_dir), turn, read, show_answers=args.quiet,
                     models=models, limits=lambda: (args.time_limit_seconds, args.llm_call_limit),
-                    judge=judge, skills=skills)  # fmt: skip
+                    judge=judge, skills=skills, spend=spend, auto=auto)  # fmt: skip
 
 
 def _tune(
@@ -256,18 +279,26 @@ def _tune(
 ) -> int:
     import subprocess
 
-    from abc_harness.agent.judge import JudgeRefused, default_model, judge, prepare
+    from abc_harness.agent.judge import JudgeRefused, default_model, judge, prepare, prepare_answer
     from abc_harness.agent.loop import run_agent_task
     from abc_harness.execution.results import results_root, write_index
-    from abc_harness.interfaces.tuning import NO_RESEARCHER_REPLY, AutoApprove, load_tasks, new_run_id, run_tuning
+    from abc_harness.interfaces.tuning import (
+        NO_RESEARCHER_REPLY,
+        QUESTION,
+        load_tasks,
+        new_run_id,
+        run_tuning,
+        select_tasks,
+        tuning_approver,
+    )
 
     tasks = load_tasks(args.tasks)
     if args.only:
-        unknown = set(args.only) - {t["id"] for t in tasks}
-        if unknown:
-            print(f"error: no tuning task {', '.join(sorted(unknown))} in {args.tasks}", file=sys.stderr)
+        try:
+            tasks = select_tasks(tasks, args.only)
+        except ValueError as e:
+            print(f"error: {e} in {args.tasks}", file=sys.stderr)
             return 2
-        tasks = [t for t in tasks if t["id"] in args.only]
     judge_name = args.judge_model or default_model(model.name, lambda name: key(name) is not None)
     if judge_name is None:
         print("error: no judge model: add a key for a model other than the agent's to .env", file=sys.stderr)
@@ -288,7 +319,7 @@ def _tune(
 
     def run_one(request: str) -> Path:
         result = run_agent_task(
-            request, model, runner, lambda question: NO_RESEARCHER_REPLY, AutoApprove(),
+            request, model, runner, lambda question: NO_RESEARCHER_REPLY, tuning_approver(),
             runs_root=args.runs_dir,
             budget=Budget(time_limit_seconds=args.time_limit_seconds, llm_call_limit=args.llm_call_limit,
                                  cloud_limit_usd=args.cloud_limit_usd),
@@ -297,9 +328,11 @@ def _tune(
         )  # fmt: skip
         return result.artifact_dir
 
-    def judge_one(task_dir: Path) -> tuple[dict[str, Any] | None, str]:
+    def judge_one(task: dict[str, str], task_dir: Path) -> tuple[dict[str, Any] | None, str]:
         try:
-            record = judge(prepare(task_dir, redact), judge_model)
+            prepared = (prepare_answer(task_dir, task["reference"], redact) if task.get("kind") == QUESTION
+                        else prepare(task_dir, redact))  # fmt: skip
+            record = judge(prepared, judge_model)
         except JudgeRefused as e:
             return None, str(e)
         if (root := results_root(task_dir.parent)).is_dir():
@@ -315,18 +348,12 @@ def write_image_versions(out: Path, runner: Any = None) -> int:
     for researchers to compare with their own."""
     from datetime import date
 
-    from abc_harness.execution.task import VERSIONS_FILE
-
     runner = runner or DockerRunner()
-    images = [(name, get_simulator(name).image_tag) for name in sorted(SIMULATORS)]
-    images += [(name, tag) for name, (_, tag) in TOOL_IMAGES.items()]
+    images = [(name, tag) for name, (tag, _, _) in all_images().items()]
     sections, missing = [], []
     for name, tag in images:
         try:
-            image_id = runner.image_info(tag)["image_id"]
-            with tempfile.TemporaryDirectory() as tmp:
-                runner.export(image_id, VERSIONS_FILE, Path(tmp) / "versions.txt")
-                text = (Path(tmp) / "versions.txt").read_text(encoding="utf-8").strip()
+            image_id, text = _versions(runner, tag)
         except Exception as e:  # noqa: BLE001 - report every image that cannot be read, then stop
             missing.append(f"{tag}: {e}")
             continue
@@ -340,6 +367,54 @@ def write_image_versions(out: Path, runner: Any = None) -> int:
     out.write_text(f"{head}\n\nGenerated by `abc-harness image versions` on {date.today().isoformat()}.\n\n"
                    + "\n".join(sections), encoding="utf-8")  # fmt: skip
     print(f"Wrote {out} for {len(images)} images.")
+    return 0
+
+
+def _versions(runner: Any, tag: str) -> tuple[str, str]:
+    """An image's ID and the versions file it wrote at build time."""
+    from abc_harness.execution.task import VERSIONS_FILE
+
+    image_id = runner.image_info(tag)["image_id"]
+    with tempfile.TemporaryDirectory() as tmp:
+        runner.export(image_id, VERSIONS_FILE, Path(tmp) / "versions.txt")
+        return image_id, (Path(tmp) / "versions.txt").read_text(encoding="utf-8").strip()
+
+
+def playground_mismatches(playground: str, run_images: dict[str, str]) -> list[str]:
+    """What a run image's versions file holds that the playground's lacks, section by section (the image's own
+    name aside): the playground must hold every simulator's toolchain and the same analysis environment."""
+    def sections(text: str) -> dict[str, set[str]]:
+        found: dict[str, set[str]] = {}
+        current = ""
+        for line in text.splitlines():
+            if line.startswith("## "):
+                current = line[3:].strip()
+            elif line.strip():
+                found.setdefault(current, set()).add(line.strip())
+        found.pop("image", None)
+        return found
+
+    held = sections(playground)
+    problems = []
+    for name, text in run_images.items():
+        for section, lines in sections(text).items():
+            for line in sorted(lines - held.get(section, set())):
+                problems.append(f"{name} {section}: {line}")
+    return problems
+
+
+def check_playground(runner: Any = None) -> int:
+    """Fail when the playground image differs from a run image in a version they share (docs/project-spec.md,
+    "Execution environment")."""
+    runner = runner or DockerRunner()
+    _, playground = _versions(runner, PLAYGROUND_IMAGE)
+    runs = {name: _versions(runner, sim.image_tag)[1] for name, sim in sorted(SIMULATORS.items())}
+    problems = playground_mismatches(playground, runs)
+    if problems:
+        print("error: the playground image differs from the run images; rebuild them together:\n  "
+              + "\n  ".join(problems[:40]), file=sys.stderr)  # fmt: skip
+        return 3
+    print("The playground image holds every version the run images hold.")
     return 0
 
 
@@ -358,8 +433,7 @@ def make_runner(args: argparse.Namespace) -> Any:
                          "Modal under Settings, API Tokens")  # fmt: skip
     from abc_harness.execution.modal_runner import ModalRunner, ModalSdk
 
-    images = {sim.image_tag: sim.docker_context for sim in SIMULATORS.values()}
-    images |= {tag: context for context, tag in TOOL_IMAGES.values()}
+    images = {tag: (dockerfile, context) for tag, dockerfile, context in all_images().values()}
     return ModalRunner(ModalSdk(*(secrets.get(n) for n in MODAL_TOKEN_NAMES)), images)
 
 
@@ -410,14 +484,11 @@ def main(argv: list[str] | None = None) -> int:
         return write_image_versions(args.out)
 
     if args.command == "image":
-        names = [*sorted(SIMULATORS), *TOOL_IMAGES] if args.only == "all" else [args.only]
-        for name in names:
-            if name in TOOL_IMAGES:
-                context, tag = TOOL_IMAGES[name]
-            else:
-                context, tag = get_simulator(name).docker_context, get_simulator(name).image_tag
-            print(f"Built {tag} ({build_image(context, tag)})")
-        return 0
+        images = all_images()
+        for name in images if args.only == "all" else [args.only]:
+            tag, dockerfile, context = images[name]
+            print(f"Built {tag} ({build_image(dockerfile, context, tag)})")
+        return check_playground() if args.only == "all" else 0
 
     if args.command == "judge":
         task_dir = Path(args.task) if Path(args.task).is_dir() else args.runs_dir / args.task
@@ -449,14 +520,6 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "trace":
-        if args.trace_command == "check":
-            from abc_harness.execution.trace_check import check_task
-
-            verdict, lines = check_task(args.task_dir)
-            console = Console()
-            for line in lines:
-                console.print_line(line)
-            return verdict
         print(json.dumps(summarize_trace(args.task_dir / "trace.jsonl"), indent=2, ensure_ascii=False))
         return 0
 
@@ -494,7 +557,7 @@ def main(argv: list[str] | None = None) -> int:
             model,
             runner,
             prompt_answer,
-            lambda plan: prompt_decision(plan, allow_revise=True),
+            AutoApprove(AUTO_MODE, show=print) if args.auto else lambda plan: prompt_decision(plan, allow_revise=True),
             runs_root=args.runs_dir,
             budget=Budget(time_limit_seconds=args.time_limit_seconds, llm_call_limit=args.llm_call_limit,
                                  cloud_limit_usd=args.cloud_limit_usd),
@@ -512,7 +575,11 @@ def main(argv: list[str] | None = None) -> int:
         return _print_result(result)
 
     try:
-        load_plan(args.plan)
+        plan = load_plan(args.plan)
+        if plan.legacy:
+            raise PlanError(f"{args.plan} is from before metric scripts and cannot run again")
+        metrics = args.metrics or EXAMPLE_METRICS / f"{plan.simulator}.py"
+        metrics.read_bytes()
         runner = make_runner(args)
     except (PlanError, SimulatorError, OSError, RunnerError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
@@ -521,6 +588,7 @@ def main(argv: list[str] | None = None) -> int:
         args.plan,
         runner,
         prompt_decision,
+        metric_script=metrics,
         runs_root=args.runs_dir,
         budget=Budget(time_limit_seconds=args.time_limit_seconds, cloud_limit_usd=args.cloud_limit_usd),
         on_start=_announce,

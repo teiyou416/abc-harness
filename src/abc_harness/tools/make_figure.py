@@ -13,8 +13,10 @@ MAX_CAPTION_CHARS = 800
 SPEC: dict[str, Any] = {
     "name": "make_figure",
     "description": "Draw a static figure of this task's results, after run_plan. Write a Python script; the "
-    "harness runs it in a container with matplotlib, numpy, and the `abcplot` helper, with no network, the "
-    "results read-only under /data (results.json, plan.json, validation.json, raw/), and only /out writable. "
+    "harness runs it in a container with matplotlib, numpy, pandas, scipy, and the `abcplot` helper, with no network, the "
+    "results read-only under /data (results.json, plan.json, validation.json), and only /out writable. Raw "
+    "simulator output is not sent unless you name it in raw_runs: most figures need only abcplot, and a large "
+    "task's raw output takes minutes to upload for each figure. "
     "Read every value with abcplot or from /data; never type a number into the script.\n\n"
     "abcplot:\n"
     "- use_style(): call first.\n"
@@ -46,6 +48,9 @@ SPEC: dict[str, Any] = {
             "name": {"type": "string", "description": "File name: lowercase letters, digits, hyphens, e.g. "
                      "'revenue-vs-alpha'. The same name replaces an earlier figure."},
             "script": {"type": "string", "description": "The complete Python script."},
+            "raw_runs": {"type": "array", "items": {"type": "string"}, "description": "Only for a figure that "
+                         "needs raw simulator output, such as a distribution within runs: the run IDs whose raw "
+                         "output to send under /data/raw/<run id>/, or [\"all\"]. Send as few as the figure needs."},
             "caption": {"type": "string", "description": "What the figure shows, including what the error bars "
                         "are and how many seeds each point averages, e.g. 'Stale rate per configuration; mean "
                         "± sample standard deviation over 5 seeds.'"},
@@ -59,6 +64,9 @@ def run(ctx: ToolContext, args: dict[str, Any]) -> ToolOutput:
     name = str(args.get("name", "")).strip()
     script = str(args.get("script", ""))
     caption = " ".join(str(args.get("caption", "")).split())
+    raw_runs = args.get("raw_runs")
+    if raw_runs is not None and (not isinstance(raw_runs, list) or not all(isinstance(r, str) for r in raw_runs)):
+        raise ToolError('raw_runs must be a list of run IDs, or ["all"]')
     if ctx.task.executed is None:
         raise ToolError("there are no results to draw yet; figures plot this task's results after run_plan")
     if not script.strip() or len(script) > MAX_SCRIPT_CHARS:
@@ -67,7 +75,7 @@ def run(ctx: ToolContext, args: dict[str, Any]) -> ToolOutput:
         raise ToolError(f"caption must be 1 to {MAX_CAPTION_CHARS} characters")
     ctx.task.budget.check_time()
     try:
-        drawn = draw(ctx.task, name, script, caption)
+        drawn = draw(ctx.task, name, script, caption, raw_runs or None)
     except FigureError as e:
         raise ToolError(f"figure {name!r} was not drawn: {e}") from e
     files = f"task/{drawn.png}" + (f" and task/{drawn.svg}" if drawn.svg else "")

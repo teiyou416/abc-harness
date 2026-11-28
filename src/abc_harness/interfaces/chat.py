@@ -20,13 +20,11 @@ from typing import Any
 from abc_harness.agent.model import EFFORTS, MODELS, efforts_of
 from abc_harness.agent.session import ChatSession, Turn
 from abc_harness.execution.cleanup import LARGE_RUNS_BYTES, apply_cleanup, describe, dir_size, human_size, plan_cleanup
+from abc_harness.execution.money import jpy, to_jpy
 from abc_harness.execution.results import results_root, write_index
 from abc_harness.interfaces.console import (
-    CURRENCY_SIGNS,
+    Spend,
     Write,
-    cloud_usd_this_month,
-    cost_line,
-    estimated_cost,
     judgment_lines,
     splash,
     task_summary,
@@ -40,6 +38,7 @@ HELP = """Type a research request and press Enter (Alt+Enter for a new line). Ea
   /model [name]   show the model, or switch the following tasks to another one
   /effort [level] show the effort, or set it for the following tasks
   /skills [name]  list your skills, or pin one to your next request only; /skills off [name] unpins
+  /auto [on|off]  approve every plan without asking (auto mode), or ask again; shows the mode without an argument
   /status         show the model, effort, limits, tasks, estimated cost, and disk use
   /judge [n]      ask a model whether task n's answer (default: the latest with a plan) follows from its results
   /clean [days]   free disk space: list sandbox files (and with days, unrun tasks older than that), then ask
@@ -85,8 +84,12 @@ def run_chat(
     limits: Callable[[], tuple[float, int]] | None = None,
     judge: Callable[[Path], None] | None = None,
     skills: SkillControl | None = None,
+    spend: Spend | None = None,
+    auto: dict[str, bool] | None = None,
 ) -> int:
     """Run the conversation until the researcher leaves. Returns the exit status.
+
+    `auto["on"]` is auto mode: the turn approves every plan without asking. /auto switches it.
 
     `show_answers` prints each final answer after its task; leave it off when the live output already shows it.
     `limits` returns the active runtime limit in seconds and the LLM call limit that each following task gets.
@@ -114,7 +117,7 @@ def run_chat(
             elif command == "/tasks":
                 write(_task_list(session))
             elif command == "/status":
-                write(_status(session, models, limits))
+                write(_status(session, models, limits, spend, auto))
             elif command == "/judge":
                 _judge_command(session, argument.strip(), judge, write)
             elif command == "/clean":
@@ -126,6 +129,8 @@ def run_chat(
                 write(_model_command(models, argument.strip()))
             elif command == "/effort":
                 write(_effort_command(models, argument.strip().lower()))
+            elif command == "/auto":
+                write(_auto_command(auto, argument.strip().lower()))
             elif command == "/skills":
                 write(_skills_command(skills, argument.strip()))
             else:
@@ -148,6 +153,19 @@ def run_chat(
             write(out)
 
 
+def _auto_command(auto: dict[str, bool] | None, argument: str) -> str:
+    if auto is None:
+        return "! auto mode is not available here"
+    if argument in ("on", "off"):
+        auto["on"] = argument == "on"
+    elif argument:
+        return "! /auto takes on or off"
+    if auto["on"]:
+        return ("Auto mode is on: every plan is approved without asking you, and its record and report say so. "
+                "/auto off asks again.")
+    return "Auto mode is off: you approve each plan. /auto on approves them without asking."
+
+
 def _task_list(session: ChatSession) -> str:
     if not session.turns:
         return "No task yet in this conversation."
@@ -158,9 +176,13 @@ def _task_list(session: ChatSession) -> str:
 
 
 def _status(
-    session: ChatSession, models: ModelControl | None, limits: Callable[[], tuple[float, int]] | None
+    session: ChatSession, models: ModelControl | None, limits: Callable[[], tuple[float, int]] | None,
+    spend: Spend | None = None, auto: dict[str, bool] | None = None,
 ) -> str:
     lines = [f"Conversation {session.session_id} (log: {session.dir / 'session.jsonl'})"]
+    if auto is not None:
+        lines.append("Auto mode: on, plans are approved without asking you (/auto off)" if auto["on"]
+                     else "Auto mode: off, you approve each plan")  # fmt: skip
     if models is not None:
         effort = f", effort {models.effort()}" if models.effort else ""
         lines.append(f"Model: {models.current()}{effort} (for the following tasks)")
@@ -168,30 +190,19 @@ def _status(
         seconds, calls = limits()
         lines.append(f"Limits per task: {seconds:g} s of active runtime, {calls} LLM calls")
     lines.append(f"Disk: {session.runs_root} uses {human_size(dir_size(session.runs_root))}; /clean frees space")
-    month = cloud_usd_this_month(session.runs_root)
-    if month:
-        lines.append(f"Cloud this month: an estimated ${month:.2f} on Modal sandboxes at list prices, all tasks "
-                     "under this runs folder (Modal's usage page is the bill)")  # fmt: skip
+    if spend is not None:
+        lines += spend.lines()
     if not session.turns:
         lines.append("Tasks: none yet")
         return "\n".join(lines)
     counts: dict[str, int] = {}
-    totals: dict[str, float] = {}
-    priced, unknown = set[str](), set[str]()
     for t in session.turns:
         if not t.is_reply:
             counts[t.status] = counts.get(t.status, 0) + 1
-        trace = t.artifact_dir / "trace.jsonl"
-        if trace.exists():
-            costs, p, u = estimated_cost(trace, t.model)
-            for currency, amount in costs.items():
-                totals[currency] = totals.get(currency, 0.0) + amount
-            priced, unknown = priced | p, unknown | u
     tasks = sum(counts.values())
     by_status = f" ({', '.join(f'{n} {s}' for s, n in counts.items())})" if tasks else ""
     lines.append(f"Tasks with a plan: {tasks}{by_status}; replies without a plan: {len(session.turns) - tasks}; "
                  "/tasks lists both")  # fmt: skip
-    lines.append(cost_line(totals, priced, unknown) if priced or unknown else "Estimated cost: no model call yet")
     return "\n".join(lines)
 
 
@@ -218,6 +229,7 @@ def _judge_command(
 def judge_task(
     task_dir: Path, model_name: str | None, make: Callable[[str], Any], has_key: Callable[[str], bool],
     confirm: Callable[[], bool], redact: Callable[[str], str], write: Write = print,
+    on_record: Callable[[dict[str, Any]], None] | None = None,
 ) -> int:
     """Check the task can be judged, show the judge and its estimated cost, and judge it if `confirm()` says yes.
 
@@ -245,8 +257,8 @@ def judge_task(
     estimate = prepared.estimate(name)
     if estimate:
         typical, most, currency = estimate
-        sign = CURRENCY_SIGNS.get(currency, currency + " ")
-        cost = f"about {sign}{typical:.3f}, at most {sign}{most:.3f} at list prices"
+        cost = (f"about {jpy(to_jpy({currency: typical}))}, at most {jpy(to_jpy({currency: most}))} "
+                "at list prices")
     else:
         cost = "cost unknown (no list price)"
     write(f"Judge {task_dir.name} with {name}{same}, effort {JUDGE_EFFORT}: {cost}.")
@@ -254,6 +266,8 @@ def judge_task(
         write("Not judged.")
         return 0
     record = judge(prepared, model)
+    if on_record is not None:
+        on_record(record)  # the chat's running cost
     if (root := results_root(task_dir.parent)).is_dir():
         write_index(root)  # the index shows the new score
     for line in judgment_lines(record):
@@ -385,6 +399,9 @@ def completions(
             options = [(name, ("pinned · " if name in skills.pinned else "") + about) for name, about in available.items()]
             options += [("off", "unpin a skill, or all of them")] if " " not in argument else []
         return [(name, about, len(word)) for name, about in options if name.startswith(word)]
+    if command == "/auto":
+        options = [("on", "approve every plan without asking"), ("off", "ask me to approve each plan")]
+        return [(name, about, len(argument)) for name, about in options if name.startswith(argument)]
     if models is None or " " in argument:
         return []
     if command == "/model":
@@ -403,9 +420,10 @@ def terminal_reader(
     status: Callable[[], str] | None = None,
     models: ModelControl | None = None,
     skills: SkillControl | None = None,
+    cost: Callable[[], str] | None = None,
 ) -> Read:
     """A prompt_toolkit line reader drawn as an input box: a rule above the prompt and below it a rule and a
-    status line (`status`, for example the model). History with the arrow keys, Enter sends, Alt+Enter (Esc
+    status line (`status`, for example the model, with `cost` in color at its right end). History with the arrow keys, Enter sends, Alt+Enter (Esc
     Enter) adds a line. On a terminal it starts by pushing the cursor to the last row, so the box sits at
     the bottom from the first prompt. When a line is sent, the box is erased and the prompt with the answer stays in the
     scrollback, the answer highlighted, so the conversation reads as history above the next box.
@@ -431,11 +449,19 @@ def terminal_reader(
         return "─" * max(1, get_app().output.get_size().columns)
 
     def toolbar() -> list[tuple[str, str]]:
-        line = [("class:rule", rule())]
-        text = status() if status else ""
-        return line + ([("", "\n"), ("class:status", f" {text}")] if text else [])
+        from prompt_toolkit.utils import get_cwidth
 
-    style = Style.from_dict({"rule": "#808080", "prompt": "bold", "status": "#808080",
+        line = [("class:rule", rule())]
+        text = f" {status()}" if status else ""
+        right = f"{cost()} " if cost else ""
+        if not (text or right):
+            return line
+        gap = get_app().output.get_size().columns - get_cwidth(text) - get_cwidth(right)
+        if gap < 2:  # too narrow for both: the cost wins, the settings can be read with /status
+            text, gap = "", max(0, get_app().output.get_size().columns - get_cwidth(right))
+        return line + [("", "\n"), ("class:status", text), ("", " " * gap), ("class:cost", right)]
+
+    style = Style.from_dict({"rule": "#808080", "prompt": "bold", "status": "#808080", "cost": "bold #e5b72e",
                              "bottom-toolbar": "noreverse bg:default", "bottom-toolbar.text": ""})  # fmt: skip
     if sys.stdout.isatty():
         # Fill one screen: the coin in the middle, then the cursor on the last row, so the box starts at the

@@ -7,11 +7,19 @@ import re
 
 import pytest
 from doubles.fake_runner import FakeRunner
-from doubles.scripted_model import ScriptedModel, last_tool_result, run_last_proposed, text_turn, tool_turn
+from doubles.scripted_model import (
+    ScriptedModel,
+    last_tool_result,
+    run_last_proposed,
+    text_turn,
+    tool_turn,
+    write_metrics,
+)
 from test_literature import blocksim_plan
 
 from abc_harness.agent.session import ChatSession
 from abc_harness.interfaces.chat import HELP, ModelControl, _echo, run_chat
+from abc_harness.interfaces.console import Spend
 
 
 class Inputs:
@@ -30,7 +38,7 @@ class Inputs:
 
 
 def experiment(answer="The 60 s delay raised the stale rate."):
-    return [tool_turn("propose_plan", blocksim_plan()), run_last_proposed, text_turn(answer)]
+    return [tool_turn("propose_plan", blocksim_plan()), write_metrics("blocksim"), run_last_proposed, text_turn(answer)]
 
 
 def chat(tmp_path, model, inputs, runner=None, show_answers=True):
@@ -73,7 +81,7 @@ def test_each_request_is_a_task_and_the_next_one_remembers_it(tmp_path):
     assert second.artifact_dir == session.dir / "replies" / second.task_id and second.is_reply
     assert not (tmp_path / "runs" / second.task_id).exists() and (second.artifact_dir / "trace.jsonl").exists()
 
-    memory = first_message(model, 3)
+    memory = first_message(model, 4)
     assert memory.startswith("Which configuration was lower?")
     assert f"### Task 1: `{first.task_id}` (completed" in memory
     assert "Researcher asked: Does delay raise the stale rate?" in memory
@@ -136,7 +144,7 @@ def test_ctrl_c_during_a_task_stops_it_and_the_chat_continues(tmp_path):
             raise KeyboardInterrupt
 
     runner = FakeRunner(inspect=press_ctrl_c)
-    model = ScriptedModel([*experiment()[:2], text_turn("Still here.")])
+    model = ScriptedModel([*experiment()[:3], text_turn("Still here.")])
     inputs = Inputs("Run it.", "approve", "Are you there?", "/quit")
     status, out, (session,) = chat(tmp_path, model, inputs, runner=runner)
     assert status == 0
@@ -242,19 +250,42 @@ def test_status_command_shows_settings_tasks_and_cost(tmp_path):
                           effort=lambda: "medium", set_effort=lambda _l: None)  # fmt: skip
     model = ScriptedModel([text_turn("Hi.")])
 
-    def turn(session, text):
-        return session.run_turn(text, model, FakeRunner(), lambda q: "", lambda p: ("approve", ""))
-
     out = []
+    spend = Spend()
+
+    def turn(session, text):
+        return session.run_turn(text, model, FakeRunner(), lambda q: "", lambda p: ("approve", ""), on_event=spend)
+
     inputs = Inputs("/status", "hello", "/status", "/quit")
     run_chat(lambda: ChatSession(tmp_path / "runs"), turn, inputs, out.append, models=models,
-             limits=lambda: (7200.0, 500))  # fmt: skip
+             limits=lambda: (7200.0, 500), spend=spend)  # fmt: skip
     before, after = [line for line in out if line.startswith("Conversation ") and "\n" in line]
     assert "Model: claude-opus-5-5, effort medium (for the following tasks)" in before
     assert "Limits per task: 7200 s of active runtime, 500 LLM calls" in before
-    assert "Tasks: none yet" in before
+    assert "Tasks: none yet" in before and "Models this chat (since it started; /quit ends it): no model call yet" in before
     assert "Tasks with a plan: 0; replies without a plan: 1; /tasks lists both" in after
-    assert "Estimated cost:" in after
+    assert "Models this chat" in after and "no model call yet" not in after
+    assert "Modal this chat: an estimated JPY 0.0" in after
+
+
+def test_the_chat_cost_adds_model_calls_summaries_modal_and_judgments():
+    spend = Spend()
+    assert spend.short() == "model JPY 0.0 · Modal JPY 0.0"
+    usage = {"input_tokens": 1_000_000, "output_tokens": 0}
+    spend({"event": "model_call", "model": "claude-opus-5-5", "usage": usage})
+    spend({"event": "compaction", "model": "claude-opus-5-5", "usage": usage})
+    spend({"event": "cloud_cost", "usd": 0.05, "total_usd": 0.05})
+    spend({"event": "cloud_cost", "usd": 0.03, "total_usd": 0.08})
+    spend({"event": "tool_call", "tool": "read_file"})
+    spend.add_judgment({"judge_model": "deepseek-v4-pro", "estimated_cost": {"CNY": 0.5}})
+    from abc_harness.agent.model import price_for
+    from abc_harness.execution.money import jpy, to_jpy
+    once = price_for("claude-opus-5-5").cost(usage, None)
+    models = jpy(to_jpy({"USD": 2 * once, "CNY": 0.5}))  # one total in yen, whatever each model is priced in
+    assert spend.short() == f"model {models} · Modal JPY 12.7"  # $0.08 at 0.006281 USD per yen
+    spend({"event": "model_call", "model": "no-such-model", "usage": usage})
+    assert spend.short().startswith(f"model {models}+?")
+    assert "calls to no-such-model are not included" in spend.lines()[0]
 
 
 def test_switching_to_a_model_without_the_current_effort_moves_to_its_nearest_level(tmp_path):
@@ -331,3 +362,30 @@ def test_scroll_back_returns_the_screen_and_puts_the_cursor_at_the_top_of_a_bott
 
     assert _scroll_back(9, 30) == "\033[1;1H" + "\033M" * 9 + f"\033[{30 - BOX_ROWS + 1};1H"
     assert _scroll_back(40, 10).count("\033M") == 10 - BOX_ROWS  # never more than the screen could scroll
+
+
+def test_auto_command_switches_auto_mode(tmp_path):
+    auto = {"on": False}
+    out = []
+    run_chat(lambda: ChatSession(tmp_path / "runs"), lambda s, t: None,
+             Inputs("/auto", "/auto on", "/status", "/auto maybe", "/auto off", "/quit"), out.append, auto=auto)  # fmt: skip
+    assert out[1].startswith("Auto mode is off") and out[2].startswith("Auto mode is on")
+    assert "Auto mode: on, plans are approved without asking you" in out[3]
+    assert out[4] == "! /auto takes on or off" and out[5].startswith("Auto mode is off") and auto == {"on": False}
+
+
+def test_the_live_chat_cost_and_the_task_statistics_price_the_same_trace_alike(tmp_path):
+    from abc_harness.interfaces.console import estimated_cost
+
+    usage = {"input_tokens": 40_000, "output_tokens": 8_000}
+    events = [{"ts": "2026-11-27T10:00:00+00:00", "event": "model_call", "model": "claude-opus-5-5", "usage": usage},
+              {"ts": "2026-11-27T10:01:00+00:00", "event": "compaction", "usage": usage},  # older traces: no model
+              {"ts": "2026-11-27T10:02:00+00:00", "event": "model_call", "model": "claude-opus-5-5", "usage": usage}]
+    trace = tmp_path / "trace.jsonl"
+    trace.write_text("".join(json.dumps(e) + "\n" for e in events))
+    spend = Spend()
+    for e in events:
+        spend(e)
+    totals, priced, unknown = estimated_cost(trace, "claude-opus-5-5")
+    assert spend.models == pytest.approx(totals) and spend.priced == priced and spend.unpriced == unknown == set()
+    assert "+?" not in spend.short()

@@ -1,36 +1,46 @@
-"""Sandbox exec: run a command inside the execution image to build and test the agent's code.
+"""Run a shell command in the task's playground (docs/project-spec.md, "Playground").
 
-The edited source is mounted read-only at /work/src and scratch/ is the writable working directory
-/work/scratch, so a command cannot change a source file. There is no network and no host environment.
-The output never counts as a result: only run_plan's simulation runs reach the report.
+The playground holds every simulator's source at /work/src/<simulator> (writable), the original at
+/work/original/<simulator> (read-only), the metric script at /work/analysis, and /work/scratch for builds and
+trial output. The agent reads, changes, builds and tries the source here, before or after approval. After each
+command the changed source and metric script come back to the task workspace; the result names them. Nothing
+run here counts as a result: only run_plan's simulation runs of an approved source snapshot reach the report.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from abc_harness.execution.runner import SANDBOX_SCRATCH, SANDBOX_SOURCE, RunnerError
+from abc_harness.execution.playground import ANALYSIS, ORIGINAL, SCRATCH, SOURCE
+from abc_harness.execution.runner import RunnerError
 from abc_harness.tools.base import ToolContext, ToolError
-from abc_harness.tools.edits import approved_plan_with_edits
 
 DEFAULT_TIMEOUT = 120
 MAX_TIMEOUT = 600
-OUTPUT_CHARS = 9000  # the model sees the end of the output; the log keeps all of it
+# The model sees the end of the output, about one tool result's worth (8,192 tokens at 3 characters a token), so
+# one command can read 500 lines of source; the log keeps all of it.
+OUTPUT_CHARS = 24_000
+LISTED_FILES = 20  # changed files named in the result
 
 SPEC: dict[str, Any] = {
     "name": "run_command",
-    "description": f"Run a shell command in the simulator's execution image to build or test your code. Each "
-    f"command runs in a new container and starts in {SANDBOX_SCRATCH}, so no `cd` is needed. What lasts between "
-    f"commands: files in {SANDBOX_SCRATCH} (scratch/), such as compiled classes and test scripts; it is copied into "
-    "and out of each container, so delete large outputs you no longer need (a long SimBlock run writes an "
-    "output/output.json of hundreds of MB). What does not: "
-    "the current directory, environment variables, background processes, and files anywhere else. The container "
-    f"holds only {SANDBOX_SOURCE} (your edited source, read-only) and {SANDBOX_SCRATCH} (writable); the plan, "
-    "papers, and results are not in it, so read them with read_file or search_files. The image has the "
-    "simulator's own toolchain (SimBlock: JDK 21 and a POSIX shell, no Python; BlockSim: Python 3.11 with pandas) and no network, so "
-    "nothing can be installed. Long output is cut to its last part; the whole of it is in the log the result "
-    "names. Only after approval of a plan with permitted edits. The output is for your own checks; it never "
-    "counts as a result.",
+    "description": "Run a shell command in your playground: a sandbox with every simulator, its toolchain "
+    "(SimBlock: JDK 21; BlockSim: Python 3.11 with pandas 1.5.3), the analysis environment "
+    "(/opt/analysis/bin/python with numpy, pandas, scipy, matplotlib), no network, and nothing to install. "
+    f"{SOURCE}/<simulator>/ is the simulator source, yours to read, search (grep -rn, sed -n), and change (a quoted "
+    f"heredoc, sed -i, or a short Python script); {ORIGINAL}/<simulator>/ is the original, read-only, to diff "
+    f"against or restore from; {ANALYSIS}/metrics.py is your metric script; {SCRATCH} is the working directory, "
+    "for builds and trial output. Papers, task/history.md, plans and run results are not in the playground: read "
+    "and search them on the host with read_file and search_files. Usable before and after approval. After each command the files you changed under "
+    f"{SOURCE} and {ANALYSIS} are saved, and the result lists them; at propose_plan the harness takes the plan's "
+    "simulator folder as the plan's code change, so restore anything you do not mean to propose. Try a "
+    "configuration the way run_plan runs it, without editing parameter files: `abc-try <simulator> "
+    "'<parameters as JSON>' [seed]` copies the source into a run folder under scratch/try/, runs the harness "
+    "entrypoint, and measures the run with your metric script if it exists. Do several steps in one command where "
+    "you can (change, build, try), and read several files in one command (`tail -n +1 a.py b.py` prints each with "
+    f"its name): up to {OUTPUT_CHARS:,} characters of output reach you, about 500 lines of source. Longer output is "
+    "cut to its last part; the whole of it is in the log the result names. Keep each command short; seed sweeps and long runs belong in run_plan. Files in scratch/ last between "
+    "commands only while the playground stays open; it closes while you wait for the researcher.",
     "input_schema": {
         "type": "object",
         "properties": {
@@ -43,7 +53,6 @@ SPEC: dict[str, Any] = {
 
 
 def run(ctx: ToolContext, args: dict[str, Any]) -> str:
-    plan = approved_plan_with_edits(ctx)
     command = str(args.get("command", "")).strip()
     if not command:
         raise ToolError("command must not be empty")
@@ -53,12 +62,22 @@ def run(ctx: ToolContext, args: dict[str, Any]) -> str:
         raise ToolError("timeout_seconds must be a whole number") from e
     ctx.task.budget.check_time()
     try:
-        outcome, log = ctx.task.sandbox(plan, command, timeout)
+        outcome, log, copy_back = ctx.task.playground(command, timeout)
     except RunnerError as e:
-        raise ToolError(f"{e}. If scratch/ is large, delete what you no longer need first.") from e
+        raise ToolError(f"{e}. The next command reopens the playground from your saved source.") from e
     status = "timed out" if outcome.timed_out else f"exit code {outcome.exit_code}"
     output = outcome.output or "(no output)"
     if len(output) > OUTPUT_CHARS:
         # Keep the end, where errors and test summaries usually are.
         output = f"[showing the last {OUTPUT_CHARS} of {len(output)} characters]\n" + output[-OUTPUT_CHARS:]
-    return f"[{status} after {outcome.duration_seconds:.1f}s; full output in task/{log}]\n{output}"
+    notes = []
+    if copy_back.error:
+        notes.append(f"[not saved: {copy_back.error}. Your source and metric script are as they were before this "
+                     "command; the next command reopens the playground from them]")  # fmt: skip
+    elif copy_back.changed:
+        shown = copy_back.changed[:LISTED_FILES]
+        more = f" and {len(copy_back.changed) - len(shown)} more" if len(copy_back.changed) > len(shown) else ""
+        notes.append(f"[saved changes under /work: {', '.join(shown)}{more}]")
+    if copy_back.refused:
+        notes.append(f"[not saved, only regular files are: {', '.join(copy_back.refused[:LISTED_FILES])}]")
+    return "\n".join([f"[{status} after {outcome.duration_seconds:.1f}s; full output in task/{log}]", output, *notes])

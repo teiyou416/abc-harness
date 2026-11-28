@@ -15,6 +15,8 @@ from typing import Any, TextIO
 
 from abc_harness.agent.judge import latest as latest_judgment
 from abc_harness.agent.model import price_for
+from abc_harness.execution.money import jpy, to_jpy, usd_in_jpy
+from abc_harness.execution.results import folder_of
 from abc_harness.execution.trace import MODEL_CALL_EVENTS, read_trace, summarize_trace
 
 Write = Callable[[str], None]
@@ -22,6 +24,8 @@ Write = Callable[[str], None]
 PREVIEW_CHARS = 200
 SPINNER = "₿|"  # a coin turning: its face, then its edge
 SPINNER_COLOR = "\033[38;5;214m"  # bitcoin gold
+# Each search tool's marker frames: a light sweeping across the literature, and files flipped through one by one.
+SEARCH_TOOLS = {"search_papers": ("•··", "·•·", "··•", "·•·"), "search_files": ("■□□", "□■□", "□□■", "□■□")}
 # The ₿ cut out of the coin in the chat's opening screen, before it is scaled.
 COIN_GLYPH = (
     ".....###.###......",
@@ -69,6 +73,7 @@ class Console:
         self._lock = threading.RLock()
         self._drawn = False
         self._frame = 0
+        self._marker = ""  # "prompt" for a command, a search tool's name for a search, "" for the coin
         self._ticker: threading.Thread | None = None
         self._task_started = time.monotonic()
         self._pending_tools: list[dict[str, Any]] = []
@@ -82,6 +87,11 @@ class Console:
                 self.write(self._paint(line))
             if status is not None:
                 self.status = status
+                tool = event.get("name") if event["event"] == "tool_started" else None
+                if event["event"] == "sandbox_started" or tool == "run_command":
+                    self._marker = "prompt"
+                else:
+                    self._marker = tool if tool in SEARCH_TOOLS else ""
             self._draw()
         if self.status and self.live and self.tick_seconds and self._ticker is None:
             self._ticker = threading.Thread(target=self._tick, daemon=True)
@@ -119,10 +129,24 @@ class Console:
             return
         elapsed = int(time.monotonic() - self._task_started)
         clock = f"{elapsed // 60}m{elapsed % 60:02d}s" if elapsed >= 60 else f"{elapsed}s"
-        text = f"{SPINNER[self._frame % len(SPINNER)]} {self.status} · {clock}"
         width = max(20, shutil.get_terminal_size().columns - 1)
-        text = text if len(text) <= width else text[: width - 1] + "…"
-        self.stream.write("\r" + (f"{SPINNER_COLOR}{text[0]}\033[0m{text[1:]}" if self.color else text))
+        if self._marker == "prompt":
+            # A terminal: a blinking prompt, then the command.
+            prompt = "$" if self._frame // 3 % 2 == 0 else " "
+            room = width - len(f"{prompt}  · {clock}")
+            command = self.status if len(self.status) <= room else self.status[: max(0, room - 1)] + "…"
+            if self.color:
+                text = f"\033[32m{prompt}\033[0m {command} · {clock}"
+            else:
+                text = f"{prompt} {command} · {clock}"
+        else:
+            frames = SEARCH_TOOLS.get(self._marker, SPINNER)
+            marker = frames[self._frame % len(frames)]
+            text = f"{marker} {self.status} · {clock}"
+            text = text if len(text) <= width else text[: width - 1] + "…"
+            if self.color:
+                text = f"{SPINNER_COLOR}{marker}\033[0m{text[len(marker):]}"
+        self.stream.write("\r" + text)
         self.stream.flush()
         self._drawn = True
 
@@ -163,13 +187,17 @@ class Console:
             if self._pending_tools and self._pending_tools[0].get("name") == name:
                 target = _target(self._pending_tools.pop(0).get("input"))
             action = name + (f" {target}" if target else "")
+            if name == "run_command":  # the status line shows the command at a prompt
+                return target or "…", [f"● {action}"]
+            if name in SEARCH_TOOLS:
+                return f"Searching {target}" if target else "Searching", [f"● {action}"]
             return f"Using {action}", [f"● {action}"]
         if kind == "tool_call" and e.get("is_error"):
             return None, [f"! {e.get('tool', '')}: {_short(e.get('result', ''))}"]
         if kind == "pdf_parse_started":
             return f"Parsing {Path(str(e.get('pdf', ''))).name}", []
         if kind == "sandbox_started":
-            return f"Sandbox: {_short(e.get('command', ''), 60)}", []
+            return _short(e.get("command", ""), 60) or "…", []
         if kind == "sandbox_finished" and (e.get("timed_out") or e.get("exit_code") != 0):
             reason = "timed out" if e.get("timed_out") else f"exited with code {e.get('exit_code')}"
             return None, [f"! Sandbox command {reason}"]
@@ -192,7 +220,7 @@ class Console:
                 return f"Validation run {n}/{self._validation_runs}", []
             n -= self._validation_runs
             return (f"Running simulation {n}/{self._runs}" if self._runs else f"Running {e.get('run_id', '')}"), []
-        if kind == "run_finished" and e.get("status") != "completed":
+        if kind in ("run_finished", "run_measured") and e.get("status") not in ("completed", "ran"):
             detail = f": {_short(e['error'])}" if e.get("error") else ""
             return None, [f"! Simulation {e.get('run_id', '')} {e.get('status')}{detail}"]
         if kind == "validation_finished":
@@ -300,8 +328,8 @@ def task_summary(task_dir: Path) -> list[str]:
         lines.append(estimated_cost_line(task_dir / "trace.jsonl", str(manifest.get("model") or "")))
     if manifest.get("runner") == "modal" or manifest.get("cloud_usd"):
         limit = (manifest.get("limits") or {}).get("cloud_limit_usd")
-        of = f" of ${limit:.2f}" if limit is not None else ""
-        lines.append(f"Cloud: an estimated ${manifest.get('cloud_usd', 0):.4f}{of} on Modal sandboxes at list prices "
+        of = f" of {usd_in_jpy(limit)}" if limit is not None else ""
+        lines.append(f"Cloud: an estimated {usd_in_jpy(manifest.get('cloud_usd', 0))}{of} on Modal sandboxes at list prices "
                      "(Modal's usage page is the bill)")  # fmt: skip
     if trace.get("tool_calls"):
         calls = ", ".join(f"{name} {n}" for name, n in sorted(trace["tool_calls"].items()))
@@ -309,28 +337,58 @@ def task_summary(task_dir: Path) -> list[str]:
     if records:
         done = sum(r.get("status") == "completed" for r in records)
         lines.append(f"Simulation runs: {done} of {len(records)} completed")
-    lines += _evidence_lines(task_dir)
     record = latest_judgment(task_dir)
     if record:
         lines += judgment_lines(record)
-    lines.append(f"Report: {task_dir / 'report.md'}")
+    folder = folder_of(task_dir)
+    if folder is not None:
+        lines.append(f"Results: {folder}/ (answer, report, figures, code); full record in {task_dir}")
+    else:
+        lines.append(f"Report: {task_dir / 'report.md'}")
     return lines
 
 
-CURRENCY_SIGNS = {"USD": "$", "CNY": "¥"}
 
+class Spend:
+    """What this chat process has spent so far, estimated at list prices: model calls per currency (tasks,
+    context summaries, and judgments) and Modal sandboxes. It lives in memory, so it starts at zero with each
+    `abc-harness chat` and ends when the chat ends."""
 
-def cloud_usd_this_month(runs_root: Path, now: datetime | None = None) -> float:
-    """The estimated cloud spend of every task under `runs_root` created this calendar month, chat replies
-    included, from their manifests."""
-    now = now or datetime.now().astimezone()
-    total = 0.0
-    for manifest_file in [*runs_root.glob("*/manifest.json"), *runs_root.glob("sessions/*/replies/*/manifest.json")]:
-        manifest = _read_json(manifest_file) or {}
-        created = str(manifest.get("created_at", ""))
-        if created[:7] == now.strftime("%Y-%m") and manifest.get("cloud_usd"):
-            total += float(manifest["cloud_usd"])
-    return total
+    def __init__(self) -> None:
+        self.models: dict[str, float] = {}
+        self.priced: set[str] = set()
+        self.unpriced: set[str] = set()
+        self.cloud_usd = 0.0
+        self._last_model = ""  # prices a call whose event names no model, as estimated_cost does with the task's
+        self._lock = threading.Lock()
+
+    def __call__(self, event: dict[str, Any]) -> None:
+        """Count one trace event: a model call or summary, or a Modal charge."""
+        with self._lock:
+            if event.get("event") == "cloud_cost":
+                self.cloud_usd += float(event.get("usd") or 0.0)
+            elif event.get("event") in MODEL_CALL_EVENTS:
+                self._last_model = str(event.get("model") or self._last_model)
+                _add_call(event, self._last_model, self.models, self.priced, self.unpriced)
+
+    def add_judgment(self, record: dict[str, Any]) -> None:
+        with self._lock:
+            if record.get("estimated_cost"):
+                self.priced.add(str(record.get("judge_model") or "judge"))
+            for currency, amount in (record.get("estimated_cost") or {}).items():
+                self.models[currency] = self.models.get(currency, 0.0) + float(amount)
+
+    def short(self) -> str:
+        """For the bottom line of the input box: `model JPY 66.9 · Modal JPY 12.7`."""
+        return f"model {jpy(to_jpy(self.models))}{'+?' if self.unpriced else ''} · Modal {usd_in_jpy(self.cloud_usd)}"
+
+    def lines(self) -> list[str]:
+        """For /status."""
+        line = cost_line(self.models, self.priced, self.unpriced) if self.priced or self.unpriced \
+            else "Estimated cost: no model call yet"
+        return [f"Models this chat (since it started; /quit ends it): {line.removeprefix('Estimated cost: ')}",
+                (f"Modal this chat: an estimated {usd_in_jpy(self.cloud_usd)} on sandboxes at list prices "
+                 "(Modal's usage page is the bill)")]
 
 
 def judgment_lines(record: dict[str, Any]) -> list[str]:
@@ -344,24 +402,6 @@ def judgment_lines(record: dict[str, Any]) -> list[str]:
     return lines
 
 
-def _evidence_lines(task_dir: Path, shown: int = 5) -> list[str]:
-    """The verdict of the automatic `trace check`, with its problems when it did not pass."""
-    check = _read_json(task_dir / "trace_check.json")
-    if not check:
-        return []
-    passes = [line.removeprefix("PASS: ") for line in check["lines"] if line.startswith("PASS: ")]
-    warnings = [line for line in check["lines"] if line.startswith("WARN: ")]
-    if check["verdict"] == "PASS" and not warnings:
-        return [f"Evidence check: PASS ({'; '.join(passes)})"]
-    problems = [line for line in check["lines"] if not line.startswith(("PASS: ", "NOTE: "))]
-    verdict = check["verdict"] + (f" with {len(warnings)} warning(s)" if warnings else "")
-    lines = [f"Evidence check: {verdict}; details in trace_check.json"]
-    lines += [f"  {p}" for p in problems[:shown]]
-    if len(problems) > shown:
-        lines.append(f"  … and {len(problems) - shown} more")
-    return lines
-
-
 def estimated_cost(trace_file: Path, default_model: str = "") -> tuple[dict[str, float], set[str], set[str]]:
     """(total per currency, models priced, models without a known price) over every model call, summary calls
     included. Currencies stay apart: a conversation may mix USD-priced and CNY-priced models.
@@ -370,19 +410,26 @@ def estimated_cost(trace_file: Path, default_model: str = "") -> tuple[dict[str,
     from its own usage: uncached input, output (thinking included), cache reads, and cache writes.
     """
     totals: dict[str, float] = {}
-    priced, unknown = set(), set()
+    priced: set[str] = set()
+    unknown: set[str] = set()
     for e in read_trace(trace_file):
-        if e["event"] not in MODEL_CALL_EVENTS:
-            continue
-        model = str(e.get("model") or default_model)
-        price = price_for(model)
-        if price is None:
-            unknown.add(model or "unknown")
-            continue
-        priced.add(model)
-        when = datetime.fromisoformat(e["ts"]) if e.get("ts") else None  # DeepSeek prices by time of day
-        totals[price.currency] = totals.get(price.currency, 0.0) + price.cost(e.get("usage") or {}, when)
+        if e["event"] in MODEL_CALL_EVENTS:
+            _add_call(e, default_model, totals, priced, unknown)
     return totals, priced, unknown
+
+
+def _add_call(event: dict[str, Any], default_model: str, totals: dict[str, float], priced: set[str],
+              unknown: set[str]) -> None:  # fmt: skip
+    """Price one model call or summary call into `totals`, the one pricing rule for the live chat cost and the
+    task's statistics: the model that answered, else `default_model`; at its list price for that time."""
+    model = str(event.get("model") or default_model)
+    price = price_for(model)
+    if price is None:
+        unknown.add(model or "unknown")
+        return
+    priced.add(model)
+    when = datetime.fromisoformat(event["ts"]) if event.get("ts") else None  # DeepSeek prices by time of day
+    totals[price.currency] = totals.get(price.currency, 0.0) + price.cost(event.get("usage") or {}, when)
 
 
 def estimated_cost_line(trace_file: Path, default_model: str = "") -> str:
@@ -392,15 +439,10 @@ def estimated_cost_line(trace_file: Path, default_model: str = "") -> str:
 def cost_line(totals: dict[str, float], priced: set[str], unknown: set[str]) -> str:
     if not priced:
         return f"Estimated cost: unknown (no list price for {', '.join(sorted(unknown))})"
-    amount = " + ".join(f"{CURRENCY_SIGNS.get(c, c + ' ')}{v:.2f}" for c, v in sorted(totals.items(), key=_usd_first))
-    line = f"Estimated cost: {amount} at list prices for {', '.join(sorted(priced))} (an estimate, not a bill)"
+    line = f"Estimated cost: {jpy(to_jpy(totals))} at list prices for {', '.join(sorted(priced))} (an estimate, not a bill)"
     if unknown:
         line += f"; calls to {', '.join(sorted(unknown))} are not included"
     return line
-
-
-def _usd_first(item: tuple[str, float]) -> tuple[bool, str]:
-    return item[0] != "USD", item[0]
 
 
 def _read_json(path: Path) -> Any:

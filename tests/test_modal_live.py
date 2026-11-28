@@ -244,6 +244,7 @@ abcplot.save(fig)
     task = _task_with_results(runner, tmp_path)
     drawn = draw(task, "stale-rate", script, "Stale rate; mean ± sd over 2 seeds.")
     assert "'base': Stat(mean=0.011" in drawn.output
+    assert "not a writable directory" not in drawn.output  # nobody uses the font cache built into the image
     width, _ = image_size(drawn.png_bytes)
     assert 600 <= width <= 700
     assert _left(sdk, task.task_id) == []

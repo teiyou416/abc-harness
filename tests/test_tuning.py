@@ -110,7 +110,7 @@ def test_only_takes_task_ids_and_mode_takes_whole_kinds_in_file_order():
     assert ids(mode=["easy"]) == ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6"]
     assert ids(mode=["medium"]) == ["P1", "P2", "P3"] and ids(mode=["HARD"]) == ["C1", "C2"]
     assert ids(["C2", "p1"], ["easy"]) == ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "P1", "C2"]
-    assert len(ids()) == 11  # neither: every task
+    assert len(ids()) == 11 and ids(mode=["all"]) == ids() == ids(["C1"], ["all"])  # every task
     with pytest.raises(ValueError, match="no tuning task X9 .*use --mode"):
         select_tasks(tasks, ["X9"])
     with pytest.raises(ValueError, match="no tuning task code"):

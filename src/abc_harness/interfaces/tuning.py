@@ -48,9 +48,9 @@ def load_tasks(path: Path) -> list[dict[str, str]]:
 
 def select_tasks(tasks: list[dict[str, str]], ids: list[str] | None = None,
                  modes: list[str] | None = None) -> list[dict[str, str]]:
-    """The tasks `--only` names by ID and those of each `--mode` (easy: questions, medium: parameter, hard: code),
-    in file order; every task when neither is given. Raises ValueError for an ID or mode that matches nothing."""
-    if not ids and not modes:
+    """The tasks `--only` names by ID and those of each `--mode` (easy: questions, medium: parameter, hard: code,
+    all: every kind), in file order; every task when neither is given. Raises ValueError for an ID or mode that matches nothing."""
+    if not ids and not modes or any(m.lower() == "all" for m in modes or []):
         return tasks
     known = {t["id"].upper(): t["id"] for t in tasks}
     unknown = sorted(i for i in ids or [] if i.upper() not in known)

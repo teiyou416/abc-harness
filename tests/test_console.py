@@ -56,11 +56,13 @@ def test_a_status_line_shows_the_current_action_and_milestones_stay(tmp_path):
 def test_run_command_shows_a_terminal_prompt_until_the_next_action():
     screen = io.StringIO()
     watcher = console.Console(lambda line: None, color=False, live=True, stream=screen, tick_seconds=0)
+    watcher({"event": "model_call", "tool_uses": [{"name": "run_command", "input": {"command": "pwd"}}]})
     watcher({"event": "tool_started", "name": "run_command"})
     watcher({"event": "sandbox_started", "command": "pwd"})
     watcher({"event": "model_call_started"})
-    assert "\r$ █ Using run_command" in screen.getvalue()
-    assert "\r$ █ Sandbox: pwd" in screen.getvalue()
+    # The command sits after the prompt, and stays put when the sandbox starts.
+    assert screen.getvalue().count("\r$ pwd · ") == 2
+    assert "Sandbox:" not in screen.getvalue() and "Using run_command" not in screen.getvalue()
     assert "\r₿ Thinking" in screen.getvalue()
 
 

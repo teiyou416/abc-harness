@@ -51,7 +51,7 @@ _Avoid_: chat task, small talk
 _Avoid_: sandbox, scratch directory
 
 **Execution image**:
-A prebuilt Docker image, one per simulator, holding that simulator at a pinned commit with its dependencies.
+A prebuilt Docker image the agent's work runs in: a run image per simulator, holding that simulator at a pinned commit with its toolchain and the analysis environment, or the playground image, holding every simulator with the same toolchains and analysis environment.
 _Avoid_: container, environment
 
 **Runner**:
@@ -59,7 +59,7 @@ The harness component that executes simulations, playground commands, PDF parses
 _Avoid_: executor, launcher
 
 **Playground**:
-The task's sandbox from the simulator's execution image, where the agent reads, changes, builds and tries the simulator source with `run_command`, before and after approval. Nothing run there counts as a result.
+The task's sandbox from the playground image, where the agent reads, changes, builds and tries the simulator source with `run_command`, before and after approval. Nothing run there counts as a result.
 _Avoid_: sandbox exec, shell, terminal
 
 **Test double**:
@@ -67,7 +67,7 @@ A fake model, runner, simulator, or HTTP response used in tests. Results from a 
 _Avoid_: mock (for these project-level fakes)
 
 **Code change**:
-The source diff in a plan version, taken by the harness from the playground at `propose_plan` against the original source, with the agent's description of its purpose. Approval covers this exact diff.
+The source snapshot in a plan version, which the harness copies from the playground at `propose_plan`, with its diff against the original source and the agent's description of its purpose. Approval covers this exact snapshot, and runs use it.
 _Avoid_: permitted edit, patch, allowed file
 
 **Metric**:
@@ -79,16 +79,16 @@ The plan's test of agent-written code: validation runs of the edited source and 
 _Avoid_: unit test, sanity check, acceptance test
 
 **Edited source**:
-The original source plus a plan version's code change, which that version's runs use. A configuration runs either the edited source or the original source.
+A plan version's source snapshot, which that version's runs use. A configuration runs either the edited source or the original source.
 _Avoid_: modified simulator, fork, patched source
 
 **Result figure**:
 A figure the agent draws from the task's own results with `make_figure`, kept with the script that drew it. Not to be confused with a figure in a paper, which the agent views.
 _Avoid_: plot, chart, graph
 
-**Plot image**:
-The image that runs metric, validation and figure scripts with read-only inputs and no network.
-_Avoid_: plotting container, matplotlib sandbox
+**Analysis environment**:
+The Python environment in every execution image that runs metric, validation and figure scripts, with read-only inputs and no network.
+_Avoid_: plot image, plotting container, matplotlib sandbox
 
 ## Evidence
 

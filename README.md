@@ -68,7 +68,7 @@ returns to the prompt. Plan-free replies are archived under the session's
 
 Start with `runs/<task_id>/report.md`. Match a configuration and seed to its entry
 in `results.json`, its raw files and the archived metric script named in the entry.
-To reproduce the measurement, run that script in the plot image with the raw run
+To reproduce the measurement, run that script in the analysis environment with the raw run
 directory mounted read-only at `/data` and an empty writable directory at `/out`.
 Compare `/out/metrics.json` with that run's recorded values.
 

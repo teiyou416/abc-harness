@@ -187,7 +187,7 @@ def test_a_playground_command_runs_as_nobody_and_the_changed_source_comes_back(t
     (sandbox,) = api.sandboxes
     command = next(c for c in sandbox.commands if c[:2] == ["sh", "-c"])[2]
     assert "chown -R 65534:65534 /work/src /work/analysis /work/scratch" in command
-    assert "setpriv --reuid=65534" in command and command.endswith(" 2>&1")
+    assert "setpriv --reuid=65534" in command and command.endswith(" < /dev/null 2>&1")  # stdin is empty
     assert ["chmod", "-R", "a-w", "/work/original"] in sandbox.commands
     assert sandbox.idle_timeout_seconds == IDLE_SECONDS and not sandbox.terminated  # kept for the next command
 

@@ -17,7 +17,9 @@ from abc_harness.tools.base import ToolContext, ToolError
 
 DEFAULT_TIMEOUT = 120
 MAX_TIMEOUT = 600
-OUTPUT_CHARS = 9000  # the model sees the end of the output; the log keeps all of it
+# The model sees the end of the output, about one tool result's worth (8,192 tokens at 3 characters a token), so
+# one command can read 500 lines of source; the log keeps all of it.
+OUTPUT_CHARS = 24_000
 LISTED_FILES = 20  # changed files named in the result
 
 SPEC: dict[str, Any] = {
@@ -34,8 +36,9 @@ SPEC: dict[str, Any] = {
     "configuration the way run_plan runs it, without editing parameter files: `abc-try <simulator> "
     "'<parameters as JSON>' [seed]` copies the source into a run folder under scratch/try/, runs the harness "
     "entrypoint, and measures the run with your metric script if it exists. Do several steps in one command where "
-    "you can (change, build, try). Long output is cut to its last part; the whole of it is in the log the result "
-    "names. Keep each command short; seed sweeps and long runs belong in run_plan. Files in scratch/ last between "
+    "you can (change, build, try), and read several files in one command (`tail -n +1 a.py b.py` prints each with "
+    f"its name): up to {OUTPUT_CHARS:,} characters of output reach you, about 500 lines of source. Longer output is "
+    "cut to its last part; the whole of it is in the log the result names. Keep each command short; seed sweeps and long runs belong in run_plan. Files in scratch/ last between "
     "commands only while the playground stays open; it closes while you wait for the researcher.",
     "input_schema": {
         "type": "object",

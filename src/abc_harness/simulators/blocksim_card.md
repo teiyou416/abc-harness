@@ -25,6 +25,7 @@ Paths are relative to the source root, `/work/src/blocksim/` in your playground 
 - **BS-S2** `Models/Bitcoin/Node.py` and `Models/Bitcoin/Consensus.py`: a miner's state (hash power, local chain) and the longest-chain fork choice.
 - **BS-S3** `InputsConfig.py` and `Main.py`: the harness writes the plan parameters and the seed into these. A code change of them must keep the lines it patches, and an edit inside the parts it rewrites does not take effect.
 - **BS-S4** Try a configuration with `abc-try blocksim '{"simTime": 86400, "HASH_POWERS": [40, 60]}' 1`: it runs your source the way `run_plan` does (BlockSim writes its results next to its code, so each try gets its own copy under `/work/scratch/try/`), and measures the run with `/work/analysis/metrics.py` if it exists. Do not edit `InputsConfig.py` to try parameters.
+- **BS-S5** Read everything a mining strategy touches (about 380 lines) in one command: `cd /work/src/blocksim && tail -n +1 Models/Bitcoin/BlockCommit.py Models/Bitcoin/Consensus.py Models/Bitcoin/Node.py Models/BlockCommit.py Models/Node.py Models/Block.py Scheduler.py Event.py`.
 
 ## Cost
 

@@ -1,8 +1,9 @@
 """Metric scripts: the agent computes a plan's metrics from each run's raw output.
 
-The agent writes `analysis/metrics.py` in the task workspace after approval. The harness runs it once per
-completed simulation run in the plot image, as `nobody`, with the run's raw output and `params.json`
-read-only at /data and only /out writable; the script writes /out/metrics.json. Each version of the script
+The agent writes `/work/analysis/metrics.py` in its playground, which copies it back to the task workspace. At
+each `run_plan` the harness runs it once per completed simulation run in the analysis environment of the
+simulator's run image, as `nobody`, with the run's raw output and `params.json` read-only at /data and only /out
+writable; the script writes /out/metrics.json. Each version of the script
 that computed a value is kept as `analysis/metrics-<sha256 prefix>.py` in the artifact directory, and every
 run record names the one that computed its metrics, so rerunning that script on the saved raw output
 reproduces the value. Example scripts for SimBlock and BlockSim are in `examples/metrics/`.
@@ -23,13 +24,13 @@ import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from abc_harness.execution.figures import PLOT_IMAGE
+from abc_harness.execution import workspace
 from abc_harness.execution.runner import RunnerError
 
 if TYPE_CHECKING:
     from abc_harness.execution.task import Task
 
-SCRIPT = "analysis/metrics.py"  # the agent's path, under the task workspace
+SCRIPT = "analysis/metrics.py"  # what the agent names the current script; /work/analysis/metrics.py in the playground
 METRIC_TIMEOUT_SECONDS = 120
 CHECK_TIMEOUT_SECONDS = 300
 PARAMS_FILE = "params.json"  # written into each run's raw output folder for the script
@@ -49,10 +50,11 @@ def snapshot(task: Task, path: str = SCRIPT) -> str:
         if re.fullmatch(r"analysis/metrics-[0-9a-f]{12}\.py", path) and (task.artifact_dir / path).is_file():
             return path
         raise NoMetricScript("choose analysis/metrics.py or a saved metric script from this task")
-    source = task.workspace.root / SCRIPT
+    source = task.workspace.root / workspace.SCRIPT
     if not source.is_file():
-        raise NoMetricScript(f"write {SCRIPT} first: it reads one run's raw output from /data and writes "
-                             "/out/metrics.json; see examples/metrics/ for SimBlock and BlockSim")  # fmt: skip
+        raise NoMetricScript("write /work/analysis/metrics.py in the playground first: it reads one run's raw output "
+                             "from /data and writes /out/metrics.json; see examples/metrics/ for SimBlock and "
+                             "BlockSim")  # fmt: skip
     return keep(task, "metrics", source.read_bytes())
 
 
@@ -66,20 +68,21 @@ def keep(task: Task, kind: str, data: bytes) -> str:
     return rel
 
 
-def _plot_image(task: Task) -> str:
+def analysis_image(task: Task, simulator: str) -> str:
+    """The simulator's run image, whose analysis environment runs metric, validation and figure scripts."""
     try:
-        image_id = task.runner.image_info(PLOT_IMAGE)["image_id"]
+        image_id = task.simulator_image(simulator)
     except RunnerError as e:
-        raise MetricError(f"the plot image {PLOT_IMAGE} is missing; run `abc-harness image build`") from e
-    task.record_image("plot", image_id)
+        raise MetricError(str(e)) from e
+    task.record_image(simulator, image_id)
     return image_id
 
 
-def check(task: Task, source: str, runs: dict[str, tuple[Path, dict[str, float]]]) -> tuple[bool, str, str]:
+def check(task: Task, simulator: str, source: str, runs: dict[str, tuple[Path, dict[str, float]]]) -> tuple[bool, str, str]:
     """Run a validation check script on its runs (run id -> raw output folder and metrics). Returns whether it
     passed, the end of its output, and the kept script's path. Raises MetricError, or LimitReached."""
     script = keep(task, "validation", source.encode("utf-8"))
-    image_id = _plot_image(task)
+    image_id = analysis_image(task, simulator)
     timeout = min(CHECK_TIMEOUT_SECONDS, task.budget.remaining_seconds)
     with tempfile.TemporaryDirectory(prefix="abc-check-") as tmp:
         metrics = Path(tmp) / "metrics.json"
@@ -94,10 +97,10 @@ def check(task: Task, source: str, runs: dict[str, tuple[Path, dict[str, float]]
     return outcome.exit_code == 0, outcome.output[-1500:].strip(), script
 
 
-def compute(task: Task, script: str, raw_dir: Path, metrics: list[str], name: str) -> dict[str, float]:
+def compute(task: Task, simulator: str, script: str, raw_dir: Path, metrics: list[str], name: str) -> dict[str, float]:
     """Run the kept script `script` on one run's raw output and return the plan's metrics. Raises MetricError,
     or LimitReached through the task's budget."""
-    image_id = _plot_image(task)
+    image_id = analysis_image(task, simulator)
     timeout = min(METRIC_TIMEOUT_SECONDS, task.budget.remaining_seconds)
     data = sorted(p for p in raw_dir.iterdir() if p.is_file())
     with tempfile.TemporaryDirectory(prefix="abc-metrics-") as out:

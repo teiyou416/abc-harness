@@ -1,8 +1,9 @@
 """FakeModal replaces Modal in tests: `ModalApi` without the network or an account.
 
 Each sandbox is a temporary folder standing in for the sandbox's filesystem. It understands the commands the
-runner sends: `mkdir -p`, `rm -rf --`, `tar -x -C <dir>` with the archive on stdin, `tar -c -C <dir> <names>`
-(with `--no-recursion --` or without), `find <dir> -mindepth 1 -printf <format>`, and `sh -c <command>`. The last one does not run the command: `on_command(command, workdir, image)` decides what
+runner sends: `mkdir -p`, `rm -rf --`, `chmod -R`, `tar -x -C <dir>` with the archive on stdin, `tar -c -C <dir>
+<names>` (with `--`, `--no-recursion --`, or neither), `find <dir> -mindepth 1 -printf <format>`, the playground's
+scan (`python3 -c <script> <base> <folders>`, run here on the folder), and `sh -c <command>`. The last one does not run the command: `on_command(command, workdir, image)` decides what
 happens and returns an exit code, or an exit code and the output. By default it writes the fixture output a FakeRunner run would, so a whole
 task can run through ModalRunner. Every sandbox records how it was created and whether it was terminated.
 """
@@ -10,6 +11,7 @@ task can run through ModalRunner. Every sandbox records how it was created and w
 from __future__ import annotations
 
 import io
+import json
 import shutil
 import subprocess
 import sys
@@ -19,6 +21,8 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from abc_harness.execution import playground
+from abc_harness.execution.runner import ANALYSIS_PYTHON
 from abc_harness.execution.task import VERSIONS_FILE
 from abc_harness.simulators import SIMULATORS
 from doubles.fake_runner import FakeRunner, _fixtures
@@ -52,6 +56,11 @@ class FakeSandbox:
             for path in args[2:]:
                 self._path(path).mkdir(parents=True, exist_ok=True)
             return 0, b""
+        if args[:2] == ["chmod", "-R"]:
+            return 0, b""
+        if args[:2] == ["python3", "-c"] and args[2] == playground.SCAN_SCRIPT:
+            found = playground._namespace["scan"](str(self._path(args[3])), args[4:])
+            return 0, json.dumps(found).encode()
         if args[:3] == ["rm", "-rf", "--"]:
             for path in map(self._path, args[3:]):
                 shutil.rmtree(path) if path.is_dir() and not path.is_symlink() else path.unlink(missing_ok=True)
@@ -71,6 +80,8 @@ class FakeSandbox:
             base, names, recursive = self._path(args[3]), args[4:], True
             if names[:2] == ["--no-recursion", "--"]:
                 names, recursive = names[2:], False
+            elif names[:1] == ["--"]:
+                names = names[1:]
             if not all((base / name).exists() for name in names):
                 return 2, b""
             buffer = io.BytesIO()
@@ -88,8 +99,8 @@ class FakeSandbox:
 
 
 def _simulate(command: str, workdir: Path, image: str) -> int | tuple[int, bytes]:
-    """Write what a completed run of this image writes, as FakeRunner does; in the plot image, run the script."""
-    if image == "plot":
+    """Write what a completed run of this image writes, as FakeRunner does; for a figure or metric script, run it."""
+    if f"{ANALYSIS_PYTHON} /work/figure.py" in command:
         root = workdir.parent
         code = (root / "work" / "figure.py").read_text()
         code = code.replace('"/data"', repr(str(root / "data"))).replace('"/out"', repr(str(root / "out")))
@@ -107,9 +118,9 @@ class FakeModal:
     fail_create: bool = False
     fail_list: bool = False
 
-    def build_image(self, context: Path) -> str:
-        self.builds.append(context.name)
-        return f"im-{context.name}"
+    def build_image(self, dockerfile: Path, context: Path) -> str:
+        self.builds.append(dockerfile.parent.name)
+        return f"im-{dockerfile.parent.name}"
 
     def create_sandbox(self, image_id: str, cpu: float, memory_mb: int, timeout_seconds: int,
                        tags: Mapping[str, str], idle_timeout_seconds: int | None = None) -> FakeSandbox:

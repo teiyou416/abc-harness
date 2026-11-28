@@ -1,9 +1,9 @@
 """Experiment plans: loading, validation, versioning, and display.
 
 A plan version is the SHA-256 of the plan's canonical JSON form. Any change to
-the simulator, parameters, seeds, metrics, permitted edits, or execution image
-changes the version, so an approval recorded for one version never covers
-another. Plans do not pin an execution image: the task uses the simulator's
+the simulator, parameters, seeds, metrics, code change (the hash of its source
+snapshot), or validation check changes the version, so an approval recorded for
+one version never covers another. Plans do not pin an execution image: the task uses the simulator's
 current image and records its ID in the manifest.
 
 Each metric is a name and a definition; the agent's metric script computes it
@@ -11,7 +11,7 @@ from each run's raw output (`execution/metrics.py`). A plan.json from before
 metric scripts lists metric names, with `custom_metrics` for the ones it
 defined, and one from before validation scripts has a numeric validation check
 (metric, expected, tolerance); either loads for reading, and `Plan.legacy` says
-it cannot run again.
+it cannot run again; so does one with permitted edits, from before code changes were source snapshots.
 """
 
 from __future__ import annotations
@@ -38,8 +38,9 @@ REQUIRED_FIELDS = {
     "baseline": dict,
     "configurations": list,
 }
-OPTIONAL_FIELDS = {"permitted_edits": list, "validation": dict, "citations": list}
-EDIT_FIELDS = {"path", "purpose"}
+OPTIONAL_FIELDS = {"code_change": dict, "validation": dict, "citations": list}
+CODE_CHANGE_FIELDS = {"description", "source_snapshot", "files"}  # the harness fills source_snapshot and files
+SHA256 = re.compile(r"[0-9a-f]{64}")
 METRIC_FIELDS = {"name", "definition"}
 METRIC_NAME = re.compile(r"[a-z][a-z0-9_]{0,47}")
 VALIDATION_FIELDS = {"description", "params", "seeds", "script"}
@@ -70,6 +71,10 @@ class Plan:
     data: dict[str, Any]
     # What the harness found when it checked the citations, shown at review; not part of the version.
     citation_notes: tuple[str, ...] = field(default=(), compare=False)
+    # The code change's diff and the harness's notes on it (files left out, files the entrypoint rewrites), shown
+    # at review; the version covers the snapshot's hash instead.
+    code_diff: str = field(default="", compare=False)
+    code_notes: tuple[str, ...] = field(default=(), compare=False)
 
     @property
     def version(self) -> str:
@@ -104,16 +109,21 @@ class Plan:
     def legacy(self) -> bool:
         """A plan.json from before metric scripts (metric names only) or validation scripts (a numeric check). It
         can be read, not run."""
-        return any(isinstance(m, str) for m in self.data.get("metrics", [])) or "expected" in (self.validation or {})
+        return (any(isinstance(m, str) for m in self.data.get("metrics", [])) or "expected" in (self.validation or {})
+                or "permitted_edits" in self.data)
 
     @property
     def run_timeout_seconds(self) -> int:
         return self.data["run_timeout_seconds"]
 
     @property
-    def permitted_paths(self) -> list[str]:
-        """Source files the agent may create or change, relative to the simulator source root."""
-        return [e["path"] for e in self.data.get("permitted_edits", [])]
+    def code_change(self) -> dict[str, Any] | None:
+        """The description, source snapshot hash, and changed files of the plan's code change, if it has one."""
+        return self.data.get("code_change")
+
+    @property
+    def source_snapshot(self) -> str | None:
+        return self.code_change["source_snapshot"] if self.code_change else None
 
     @property
     def validation(self) -> dict[str, Any] | None:
@@ -124,7 +134,7 @@ class Plan:
         specs = []
         for config in self.data["configurations"]:
             params = {**self.data["baseline"], **config.get("params", {})}
-            edited = bool(self.permitted_paths) and config.get("edits", True)
+            edited = bool(self.code_change) and config.get("edits", True)
             for seed in self.data["seeds"]:
                 run_id = f"{config['name']}__seed-{seed}"
                 specs.append(SimulationRunSpec(run_id, config["name"], seed, params, edited))
@@ -159,7 +169,7 @@ class Plan:
             changes = config.get("params", {})
             shown = ", ".join(f"{k} = {v}" for k, v in changes.items()) or "baseline"
             source = ""
-            if self.permitted_paths:
+            if self.code_change:
                 source = " [edited source]" if config.get("edits", True) else " [original source]"
             lines.append(f"  {config['name']}: {shown}{source}")
         lines += [
@@ -169,11 +179,15 @@ class Plan:
             "Metrics (the agent's metric script computes each from every run's raw output):",
             *(f"  {name}: {definition}" for name, definition in self.metric_definitions.items()),
         ]
-        if not self.permitted_paths:
-            lines.append("Permitted edits beyond parameters and seeds: none")
+        change = self.code_change
+        if not change:
+            lines.append("Code change beyond parameters and seeds: none")
         else:
-            lines += ["", "Permitted edits (the agent may create or change only these files):"]
-            lines += [f"  {e['path']}: {e['purpose']}" for e in d["permitted_edits"]]
+            lines += ["", f"Code change (source snapshot {change['source_snapshot'][:12]}; the runs use exactly this):",
+                      f"  {change['description']}", f"  files: {', '.join(change['files'])}"]
+            lines += [f"  ! {note}" for note in self.code_notes]
+            if self.code_diff:
+                lines += ["", "Diff against the original source:", *self.code_diff.rstrip("\n").splitlines()]
             check = d.get("validation")
             if check is None:
                 lines += ["", ("Validation check: none. The edited source is NOT validated: its results rest on the "
@@ -291,28 +305,27 @@ def _verdict_lines(check: dict[str, Any]) -> list[str]:
 
 
 def _validate_edits(data: dict[str, Any]) -> None:
-    """Permitted edits name plain relative files. A validation check is optional; one that is given must be
-    complete, and belongs only to a plan that edits code."""
-    edits = data.get("permitted_edits", [])
-    paths = []
-    for edit in edits:
-        if not isinstance(edit, dict) or set(edit) != EDIT_FIELDS or not all(
-            isinstance(edit[f], str) and edit[f].strip() for f in EDIT_FIELDS
-        ):
-            raise PlanError("each permitted edit needs exactly a path and a purpose")
-        path = PurePosixPath(edit["path"])
-        if path.is_absolute() or ".." in path.parts or str(path) != edit["path"] or not path.parts:
-            raise PlanError(f"permitted edit {edit['path']!r} must be a plain path inside the simulator source")
-        paths.append(edit["path"])
-    if len(set(paths)) != len(paths):
-        raise PlanError("permitted edit paths must be unique")
+    """A code change has a description and the harness's snapshot hash and file list. A validation check is
+    optional; one that is given must be complete, and belongs only to a plan with a code change."""
+    change = data.get("code_change")
+    if change is not None:
+        if set(change) != CODE_CHANGE_FIELDS or not isinstance(change["description"], str) \
+                or not change["description"].strip():
+            raise PlanError("a code change needs a description of what the change does and why")
+        if not isinstance(change["source_snapshot"], str) or not SHA256.fullmatch(change["source_snapshot"]):
+            raise PlanError("the code change's source_snapshot must be the harness's SHA-256")
+        files = change["files"]
+        if not isinstance(files, list) or not files or not all(
+                isinstance(f, str) and f and not PurePosixPath(f).is_absolute() and ".." not in PurePosixPath(f).parts
+                for f in files):  # fmt: skip
+            raise PlanError("the code change's files must be plain paths inside the simulator source")
     for config in data["configurations"]:
-        if "edits" in config and (not isinstance(config["edits"], bool) or not edits):
-            raise PlanError("a configuration may set edits (true or false) only when the plan has permitted edits")
+        if "edits" in config and (not isinstance(config["edits"], bool) or not change):
+            raise PlanError("a configuration may set edits (true or false) only when the plan has a code change")
     check = data.get("validation")
-    if not edits:
+    if not change:
         if check is not None:
-            raise PlanError("a validation check belongs to a plan with permitted edits")
+            raise PlanError("a validation check belongs to a plan with a code change")
         return
     if check is None:
         return  # an unvalidated edit: the review and the report say so

@@ -24,6 +24,7 @@ def run(ctx: ToolContext, args: dict[str, Any]) -> str:
     if not question:
         raise ToolError("question must not be empty")
     ctx.task.trace.event("human_wait_started", reason="clarification", question=question)
+    ctx.task.pause_playground()
     with ctx.task.budget.waiting_for_human():
         answer = ctx.ask(question)
     ctx.clarifications.append((question, answer))

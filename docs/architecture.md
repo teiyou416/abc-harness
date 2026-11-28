@@ -61,23 +61,21 @@ table or stay within a layer. Planning and literature are peers. The
 | Tools | [`tools/view_figure.py`](../src/abc_harness/tools/view_figure.py) | Shows the model one figure (or, for a PDF, a table) as an image and records that it was viewed. |
 | Tools | [`tools/read_file.py`](../src/abc_harness/tools/read_file.py) | Reads lines of a file, or lists a folder, under the roots in `tools/paths.py`, nothing else. |
 | Tools | [`tools/search_files.py`](../src/abc_harness/tools/search_files.py) | Searches the same paths: matching lines as `path:line: text` for a regular expression, or file names for a glob. |
-| Tools | [`tools/paths.py`](../src/abc_harness/tools/paths.py) | The readable roots (`examples/`, `source/<simulator>/`, `task/`, and in a chat session `previous/<task_id>/`) and the path check shared by `read_file` and `search_files`. |
+| Tools | [`tools/paths.py`](../src/abc_harness/tools/paths.py) | The readable roots on the host (`examples/`, `task/`, and in a chat session `previous/<task_id>/`; simulator source is read in the playground) and the path check shared by `read_file` and `search_files`. |
 | Tools | [`tools/ask_researcher.py`](../src/abc_harness/tools/ask_researcher.py) | Asks the researcher a question; the wait is not active time. |
 | Tools | [`tools/propose_plan.py`](../src/abc_harness/tools/propose_plan.py) | Check plan structure, simulator parameters and citations, then request a version-bound decision. |
 | Tools | [`tools/run_plan.py`](../src/abc_harness/tools/run_plan.py) | Run selected missing runs or remeasure selected saved output with a named script. |
 | Tools | [`tools/plan_status.py`](../src/abc_harness/tools/plan_status.py) | Inspect configuration coverage, metrics and validation for an executed plan. |
 | Tools | [`tools/make_figure.py`](../src/abc_harness/tools/make_figure.py) | After `run_plan`, runs the agent's matplotlib script in the analysis environment and shows it the PNG. |
-| Tools | [`tools/write_file.py`](../src/abc_harness/tools/write_file.py) | Write permitted source files or files under analysis/ and scratch/ after approval; also accepts the `task/workspace/...` path `read_file` shows. |
-| Tools | [`tools/edit_file.py`](../src/abc_harness/tools/edit_file.py) | Replaces one exact passage in such a file. |
 | Tools | [`tools/run_command.py`](../src/abc_harness/tools/run_command.py) | Runs a shell command in the task's playground: read, change, build and try the simulator source. |
-| Tools | [`tools/edits.py`](../src/abc_harness/tools/edits.py) | Resolve approved write targets and require permitted source edits for sandbox commands. |
 | Execution | [`execution/task.py`](../src/abc_harness/execution/task.py) | Own plan review, source snapshots, validation, run selection, measurement and finalization. |
-| Execution | [`execution/modal_runner.py`](../src/abc_harness/execution/modal_runner.py) | Modal images, transfers, sandbox reuse, parallelism, spend estimation and cleanup. |
+| Execution | [`execution/modal_runner.py`](../src/abc_harness/execution/modal_runner.py) | Modal images, transfers, the kept playground, parallelism, spend estimation and cleanup. |
 | Execution | [`execution/runner.py`](../src/abc_harness/execution/runner.py) | Runner protocol, Docker builds, isolated containers and cleanup. |
-| Execution | [`execution/workspace.py`](../src/abc_harness/execution/workspace.py) | Manage original and edited source, resolve write paths and generate diffs. |
+| Execution | [`execution/playground.py`](../src/abc_harness/execution/playground.py) | The playground's folders, its content scan, and the all-or-nothing copy-back to the host copy. |
+| Execution | [`execution/workspace.py`](../src/abc_harness/execution/workspace.py) | Original source, the host copy of the playground, source snapshots and their diffs. |
 | Execution | [`execution/figures.py`](../src/abc_harness/execution/figures.py) | Stage results and selected raw runs, execute figure scripts and archive images and logs. |
 | Execution | [`execution/cleanup.py`](../src/abc_harness/execution/cleanup.py) | Preview or remove eligible scratch files and old unexecuted tasks. |
-| Execution | [`execution/export.py`](../src/abc_harness/execution/export.py) | `abc-harness export`: packages the edited source the latest batch ran with the plan, diff, and validation result. |
+| Execution | [`execution/export.py`](../src/abc_harness/execution/export.py) | `abc-harness export`: packages the source snapshot the latest batch ran with the plan, diff, and validation result. |
 | Execution | [`execution/money.py`](../src/abc_harness/execution/money.py) | Convert recorded costs to yen for display. |
 | Execution | [`execution/limits.py`](../src/abc_harness/execution/limits.py) | Track active time, model calls and estimated cloud spend. |
 | Execution | [`execution/trace.py`](../src/abc_harness/execution/trace.py) | Writes `trace.jsonl`, passes each redacted event to an optional listener (the live terminal output), and summarises it. |
@@ -118,7 +116,7 @@ check blocks the batch. A new source snapshot needs new validation runs. A chang
 Each run's metric script reads raw output at `/data` and writes `/out/metrics.json`.
 Remeasurement selects saved outputs by plan, configuration and seed. The trace
 records measurements and script versions. Figures receive results and only the
-raw runs requested. See the [plot helpers](../docker/plot/abcplot.py).
+raw runs requested. See the [plot helpers](../docker/analysis/abcplot.py).
 
 Modal builds from the repository Dockerfiles in the researcher's account.
 Simulation runs can run in parallel. On Modal the playground is one sandbox kept

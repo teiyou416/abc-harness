@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import shutil
+from pathlib import Path
+
 import pytest
 from doubles.fake_runner import FakeRunner
 from doubles.scripted_model import ScriptedModel, text_turn, tool_turn
@@ -10,12 +13,14 @@ from abc_harness.agent.loop import run_agent_task
 from abc_harness.execution.task import Task
 from abc_harness.tools import HANDLERS, ToolContext, ToolError
 
-CONFIG = "source/simblock/main/java/simblock/settings/SimulationConfiguration.java"
+SOURCE = Path(__file__).resolve().parent / "fixtures" / "simblock" / "source"
+CONFIG = "task/sim/main/java/simblock/settings/SimulationConfiguration.java"  # a copy of the fixture source
 
 
 @pytest.fixture
 def ctx(tmp_path):
     task = Task(FakeRunner(), tmp_path / "runs")
+    shutil.copytree(SOURCE, task.artifact_dir / "sim")
     return ToolContext(task, ask=lambda q: "", review=lambda plan: ("approve", ""))
 
 
@@ -24,9 +29,9 @@ def search(ctx, **args):
 
 
 def test_matching_lines_come_back_as_readable_paths_with_line_numbers(ctx):
-    result = search(ctx, path="source/simblock/", pattern=r"NUM_OF_NODES\s*=", glob="*.java")
+    result = search(ctx, path="task/sim/", pattern=r"NUM_OF_NODES\s*=", glob="*.java")
     lines = result.splitlines()
-    assert lines[0].startswith("[2 matching lines in 1 files under source/simblock/")
+    assert lines[0].startswith("[2 matching lines in 1 files under task/sim/")
     assert lines[1] == f"{CONFIG}:6: public static final int NUM_OF_NODES = 300; // 600;//800;//6000;"
     # The path and line work with read_file as they are.
     path, line = lines[1].split(":")[:2]
@@ -35,15 +40,15 @@ def test_matching_lines_come_back_as_readable_paths_with_line_numbers(ctx):
 
 
 def test_without_a_pattern_it_lists_files_by_name(ctx):
-    result = search(ctx, path="source/simblock", glob="*.java")
-    assert result.splitlines()[1:] == [CONFIG, "source/simblock/main/java/simblock/simulator/Main.java"]
-    assert "No file matches." in search(ctx, path="source/simblock", glob="*.py")
+    result = search(ctx, path="task/sim", glob="*.java")
+    assert result.splitlines()[1:] == [CONFIG, "task/sim/main/java/simblock/simulator/Main.java"]
+    assert "No file matches." in search(ctx, path="task/sim", glob="*.py")
 
 
 def test_case_and_result_limits(ctx):
-    assert "No line matches." in search(ctx, path="source/simblock", pattern="num_of_nodes")
-    assert "[2 matching lines" in search(ctx, path="source/simblock", pattern="num_of_nodes", ignore_case=True)
-    capped = search(ctx, path="source/simblock", pattern=".", max_results=3)
+    assert "No line matches." in search(ctx, path="task/sim", pattern="num_of_nodes")
+    assert "[2 matching lines" in search(ctx, path="task/sim", pattern="num_of_nodes", ignore_case=True)
+    capped = search(ctx, path="task/sim", pattern=".", max_results=3)
     assert "showing the first 3" in capped and len(capped.splitlines()) == 4
 
 
@@ -59,10 +64,10 @@ def test_task_directory_and_binary_files(ctx):
 @pytest.mark.parametrize(("args", "message"), [
     ({"path": "/etc", "pattern": "root"}, "path must start with"),
     ({"path": "task/../../..", "pattern": "x"}, "outside task/"),
-    ({"path": "source/other/", "pattern": "x"}, "one folder per simulator"),
-    ({"path": "source/simblock", "pattern": "("}, "invalid regular expression"),
+    ({"path": "source/simblock/", "pattern": "x"}, "read simulator source in the playground"),
+    ({"path": "task/sim", "pattern": "("}, "invalid regular expression"),
     ({"path": "task/missing", "pattern": "x"}, "nothing at task/missing"),
-    ({"path": "source/simblock", "pattern": "x", "max_results": "many"}, "whole number"),
+    ({"path": "task/sim", "pattern": "x", "max_results": "many"}, "whole number"),
 ])  # fmt: skip
 def test_refused_searches(ctx, args, message):
     with pytest.raises(ToolError, match=message):
@@ -78,10 +83,10 @@ def test_symlinks_out_of_a_root_are_not_followed(ctx, tmp_path):
 
 def test_the_agent_can_search_and_the_call_is_traced(tmp_path):
     model = ScriptedModel([
-        tool_turn("search_files", {"path": "source/simblock/", "pattern": "INTERVAL"}),
+        tool_turn("search_files", {"path": "examples/", "pattern": "INTERVAL", "glob": "simblock-*.toml"}),
         text_turn("Found it."),
     ])  # fmt: skip
     run_agent_task("Where is the block interval set?", model, FakeRunner(), lambda q: "", lambda p: ("approve", ""),
                    runs_root=tmp_path / "runs")  # fmt: skip
     result = model.calls[1][-1]["content"][0]["content"]
-    assert f"{CONFIG}:8: public static final long INTERVAL" in result
+    assert "examples/simblock-baseline.toml:19: INTERVAL = 600000" in result

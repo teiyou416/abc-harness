@@ -21,7 +21,7 @@ from doubles.scripted_model import (
     tool_turn,
     write_metrics,
 )
-from test_edits import STRATEGY, coding_steps, edit_plan, run
+from test_edits import STRATEGY, coding_steps, edit_plan, filled, run
 
 from abc_harness.planning.plan import PlanError, load_plan, validate_plan
 from abc_harness.tools.run_plan import run_summary
@@ -61,12 +61,12 @@ def prints_share(run_id, workdir):
 def coding_with(script, plan=None):
     """The coding flow of test_edits with this metric script in place of the BlockSim example."""
     steps = coding_steps(plan or pool_plan())
-    steps[-3] = write_metrics(script=script)
+    steps[2] = write_metrics(script=script)
     return steps
 
 
 def measure(example: str, run_dir: Path, params: dict, tmp_path: Path) -> dict:
-    """Run an example script on fixture output as the plot image would: /data and /out pointed at folders."""
+    """Run an example script on fixture output as the analysis environment would: /data and /out pointed at folders."""
     data, out = tmp_path / "data", tmp_path / "out"
     shutil.copytree(run_dir, data)
     out.mkdir()
@@ -111,11 +111,11 @@ def test_the_blocksim_example_computes_the_stale_rate_and_node_0_share(tmp_path)
 ])  # fmt: skip
 def test_metric_declarations_are_checked(change, message):
     with pytest.raises(PlanError, match=message):
-        validate_plan(pool_plan(**change))
+        validate_plan(filled(pool_plan(**change)))
 
 
 def test_the_review_shows_each_metric_with_its_definition():
-    text = validate_plan(pool_plan()).render()
+    text = validate_plan(filled(pool_plan())).render()
     assert "Metrics (the agent's metric script computes each from every run's raw output):" in text
     assert f"  pool_share: {SHARE['definition']}" in text
 
@@ -133,10 +133,10 @@ def test_a_plan_json_from_before_metric_scripts_loads_for_reading_only(tmp_path)
 
 def test_run_plan_waits_for_the_metric_script_and_runs_nothing_before_it(tmp_path):
     data = edit_plan(configurations=[{"name": "base"}])
-    del data["permitted_edits"], data["validation"]
+    del data["code_change"], data["validation"]
     steps = [tool_turn("propose_plan", data), run_last_proposed, lambda m: text_turn(last_tool_result(m)["content"])]
     result, runner, model = run(steps, tmp_path)
-    assert "write analysis/metrics.py first" in model.calls[2][-1]["content"][0]["content"]
+    assert "write /work/analysis/metrics.py in the playground first" in model.calls[2][-1]["content"][0]["content"]
     assert runner.runs == [] and result.status == "not_executed"
 
 
@@ -171,8 +171,8 @@ def test_a_baseline_without_a_metric_does_not_break_the_summary(tmp_path):
 def test_a_broken_script_fails_runs_and_a_fixed_one_measures_again_without_rerunning(tmp_path):
     broken = POOL_SCRIPT.replace('"pool_share": share', '"pool_shar": share')
     steps = coding_with(broken)
-    steps[-1] = lambda m: tool_turn("edit_file", {"path": "analysis/metrics.py", "old_text": '"pool_shar"',
-                                                  "new_text": '"pool_share"'})  # fmt: skip
+    steps[-1] = tool_turn("run_command", {"command": "sed -i.bak 's/\"pool_shar\"/\"pool_share\"/' "
+                                                     "/work/analysis/metrics.py && rm /work/analysis/metrics.py.bak"})
     steps += [run_last_proposed, text_turn("Done.")]
     result, runner, model = run(steps, tmp_path, runner=FakeRunner(stdout_extra=prints_share))
     first = json.loads(model.calls[-3][-1]["content"][0]["content"])
@@ -190,7 +190,7 @@ def test_edited_code_that_forgets_the_line_fails_validation_with_the_reason(tmp_
     assert result.status == "failed" and "only 0 of 1 validation runs completed" in result.stop_reason
     validation = json.loads((result.artifact_dir / "validation.json").read_text())
     assert validation["runs"][0]["error"].startswith("metric script:")
-    assert STRATEGY in (result.artifact_dir / "changes" / "edits.diff").read_text()
+    assert STRATEGY in next((result.artifact_dir / "changes").glob("code-*.diff")).read_text()
 
 
 def test_run_summary_tolerates_records_without_a_metric():
@@ -198,7 +198,7 @@ def test_run_summary_tolerates_records_without_a_metric():
 
     from abc_harness.execution.task import RunRecord
 
-    plan = validate_plan(pool_plan())
+    plan = validate_plan(filled(pool_plan()))
     done = RunRecord("honest__seed-1", "honest", 1, {}, status="completed", metrics={"stale_rate": 0.1})
     execution = SimpleNamespace(plan=plan, records=[done], validation=None)
     summary = run_summary(SimpleNamespace(executions=[execution], manifest={}), plan, "ok", "")

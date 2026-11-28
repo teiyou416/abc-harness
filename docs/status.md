@@ -25,9 +25,10 @@ history.
   opens PDFs from the local library (`papers/`) on demand, parsed by
   MinerU, and keeps papers there with `save_paper`; the harness checks every
   citation. [M4, M4.1, M4.2]
-- With permitted edits, the agent changes simulator source in the sandbox;
-  a plan's optional validation check must pass before any configuration runs;
-  `abc-harness export` packages the edited source. [M5]
+- The agent changes and tries source in a per-task playground before
+  approval; approval covers the plan's source snapshot, which its runs use;
+  an optional validation check gates the configurations; `abc-harness export`
+  packages the snapshot that ran. [M5; playground since 2026-11-28]
 - M7 (lighter harness): the agent's metric script (`analysis/metrics.py`)
   computes every plan-defined metric from raw output; simulators are data
   (`simulators/<name>.toml` plus the image entrypoint
@@ -78,16 +79,16 @@ history.
   Latest questions run (`tune-20261127-201727`): Q1 to Q6 all 10, JPY 0.5 a
   question.
 - Plans no longer pin an execution image; each task records the image IDs it
-  ran and their versions files (`images/`), the BlockSim and plot images pin
-  every Python package, and `abc-harness image versions` writes
+  ran and their versions files (`images/`), every execution image pins
+  every Python package (Python 3.11 and the same analysis environment in each), and `abc-harness image versions` writes
   [image-versions.md](image-versions.md). [M5.4 step 1]
 - Modal is the default runner (a Modal token in `.env`; `--runner docker` or
-  `ABC_HARNESS_RUNNER=docker` for local Docker): simulations, sandbox commands,
+  `ABC_HARNESS_RUNNER=docker` for local Docker): simulations, playground commands,
   figures, and PDF parses run in Modal Sandboxes built from the same
-  Dockerfiles, with no network, sandbox commands and figure scripts as
-  `nobody`, and up to 8 runs of a plan at once. A task keeps one sandbox for
-  its sandbox commands and moves only changed files (about 1 s per command
-  after the first). Modal and Docker gave the same raw output and metrics
+  Dockerfiles, with no network, playground commands and figure scripts as
+  `nobody`, and up to 8 runs of a plan at once. A task keeps one playground,
+  closed while it waits for the researcher, and only changed source comes
+  back. Modal and Docker gave the same raw output and metrics
   (2026-11-25); each new sandbox costs 7 to 15 s against under 1 s on Docker.
 - On the Modal runner each task has a third limit, estimated cloud spend ($3
   by default, `--cloud-limit-usd`); the report and run statistics show the
@@ -115,6 +116,5 @@ history.
 
 ## Next
 
-No milestone is planned after M7. Open: a test set 1
-run of the code tasks after the short-sandbox-command rules, and the unverified
-checks above.
+No milestone is planned after M7. Open: a tuning run of the code tasks with
+the playground, compared with the write tools it replaced, and the checks above.

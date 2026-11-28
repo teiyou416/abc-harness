@@ -96,12 +96,12 @@ Compare `/out/metrics.json` with that run's recorded values.
 | `results.json`, `report.md` | per-run status and metrics, and the readable report |
 | `answer.md` | the agent's final answer on its own (also in `report.md` under "Agent summary"); the judge reads it |
 | `raw/<run_id>/` | the simulator's own output: `stdout.txt`, `blockList.txt`, `static.json` from SimBlock; `result.xlsx` and one CSV per sheet from BlockSim |
-| `changes/<run_id>.diff`, `changes/edits*.diff` | the parameter and seed edits applied to each run's source, and snapshots of the agent's permitted edits |
+| `changes/<run_id>.diff`, `changes/code-*.diff` | the parameter and seed edits applied to each run's source, and the diff of each source snapshot that ran (older tasks: `edits*.diff`) |
 | `analysis/` | archived metric and validation scripts identified by content hash |
 | `validation.json` | latest recorded validation verdict and runs when a validation check was performed |
 | `judge.jsonl` | on-demand or tuning judgments: score, reason, faulted sentences, judge model, prompt hash, tokens, and estimated cost |
-| `sandbox/` | every sandbox exec command and its output |
-| `workspace/` | `original/` (the simulator source copied from the image, never changed), `edited/` (the agent's copy), `frozen/` (the edited source the latest batch ran, which `export` packages), `scratch/` (its builds and tests), and `runs/` (each simulation run's source copy, removed after its output is saved) |
+| `sandbox/` | every playground command and its output |
+| `workspace/` | `original/` (the simulator source copied from the run image, never changed), `playground/` (the host copy of the playground's `src/` and `analysis/`), `snapshots/` (each plan version's source snapshot, which its runs and `export` use), `scratch/` (the Docker playground's builds and trials), and `runs/` (each simulation run's source copy, removed after its output is saved) |
 
 ## Develop
 

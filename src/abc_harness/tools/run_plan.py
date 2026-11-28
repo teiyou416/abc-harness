@@ -15,13 +15,15 @@ from abc_harness.tools.base import EndTask, ToolContext, ToolError
 SPEC: dict[str, Any] = {
     "name": "run_plan",
     "description": "Run simulation runs of an approved plan version and return its per-configuration results. "
-    "Refused unless the researcher approved exactly this plan_version, and until analysis/metrics.py exists: "
-    "the harness runs that metric script on each completed run's raw output to get the plan's metrics. Without "
+    "Refused unless the researcher approved exactly this plan_version, and until /work/analysis/metrics.py exists "
+    "in your playground: the harness takes it from there and runs that metric script on each completed run's raw output to get the plan's metrics. Without "
     "configurations and seeds it runs the whole plan; with them, their cross product, for example one seed of "
     "each configuration as a pilot. Run only missing selections. To measure existing outputs without a simulation, "
     "supply remeasure_with and select the configurations and seeds to analyze. Prior values are kept in the trace. "
     "For edited source with a validation check, the check runs first and must pass with the metric script used; if it fails, "
-    "no configuration runs and the result says why: fix the code and call again. A task may run up "
+    "no configuration runs and the result says why: fix the code in the playground and propose a new plan version, "
+    "since runs use only the approved source snapshot. To fix only the metric script, change it in the playground "
+    "and call again. A task may run up "
     f"to {MAX_PLANS} plan versions, each approved, with distinct configuration names; they share its limits.",
     "input_schema": {
         "type": "object",
@@ -29,7 +31,7 @@ SPEC: dict[str, Any] = {
             "plan_version": {"type": "string", "description": "The full plan_version string."},
             "configurations": {"type": "array", "items": {"type": "string"},
                                "description": "Only these configurations. Default: all."},
-            "remeasure_with": {"type": "string", "description": "Measurement only. Use analysis/metrics.py or a saved analysis/metrics-<hash>.py path."},
+            "remeasure_with": {"type": "string", "description": "Measurement only. Use analysis/metrics.py (the playground's /work/analysis/metrics.py) or a saved analysis/metrics-<hash>.py path."},
             "seeds": {"type": "array", "items": {"type": "integer"}, "description": "Only these seeds. Default: all."},
         },
         "required": ["plan_version"],

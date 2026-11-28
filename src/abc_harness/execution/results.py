@@ -64,9 +64,10 @@ def publish(task_dir: Path, root: Path, index: bool = True) -> Path | None:
 
 def _copy_code(task_dir: Path, code: Path) -> None:
     """The metric scripts the results name (usually one) and the agent's edits to the simulator: one diff per
-    edited source version that ran, or the single diff of an older task."""
+    source snapshot that ran, or the edit diffs of an older task."""
     scripts = {r.get("metric_script") for r in _read_json(task_dir / "results.json") or [] if r.get("metric_script")}
-    edits = sorted((task_dir / "changes").glob("edits-*.diff")) or [task_dir / "changes" / "edits.diff"]
+    edits = (sorted((task_dir / "changes").glob("code-*.diff")) or sorted((task_dir / "changes").glob("edits-*.diff"))
+             or [task_dir / "changes" / "edits.diff"])  # fmt: skip
     files = [task_dir / s for s in sorted(scripts)] + edits
     for f in (f for f in files if f.is_file()):
         code.mkdir(exist_ok=True)

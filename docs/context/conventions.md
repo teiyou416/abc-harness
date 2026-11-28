@@ -64,8 +64,8 @@ The package `src/abc_harness/` has one folder per layer: `agent/`, `tools/`,
 - **Prove the test can fail.** Break the code it guards, watch it go red, and
   put the code back. Mention what you broke in the commit body.
 - Test the guards of the hard rules directly: a rejected plan starts no
-  container, an unapproved plan version cannot run, a write outside the
-  permitted files is refused, the API key is absent from container environments
+  container, an unapproved plan version cannot run, a run uses exactly the
+  approved source snapshot, the API key is absent from container environments
   and traces, and each limit stops a task under a small test budget.
 - Write a guard as a closed set: allow what is named and refuse the rest.
 - Never assert that a string appears in source code. Import the function and

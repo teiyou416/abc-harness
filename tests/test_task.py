@@ -76,6 +76,18 @@ def test_failed_and_unparsable_runs_make_a_partial_task(write_plan, tmp_path):
     assert "base__seed-1 (failed)" in report
 
 
+def test_a_run_whose_sandbox_is_lost_fails_alone_and_the_rest_run(write_plan, tmp_path):
+    runner = FakeRunner(behaviours={"base__seed-2": "lost"})
+    result = run_task(write_plan(), runner, approve, runs_root=tmp_path / "runs")
+    statuses = {r.run_id: r.status for r in result.runs}
+    assert result.status == "partial", result.stop_reason
+    assert statuses == {"base__seed-1": "completed", "base__seed-2": "failed", "fast__seed-1": "completed",
+                        "fast__seed-2": "completed"}  # fmt: skip
+    lost = next(r for r in result.runs if r.run_id == "base__seed-2")
+    assert lost.error.startswith("the run's sandbox stopped before the run finished") and "SandboxTimeoutError" in lost.error
+    assert not (result.artifact_dir / "workspace" / "runs" / "base__seed-2").exists()
+
+
 def test_time_limit_stops_the_task_and_reports_missing_runs(write_plan, tmp_path):
     clock = FakeClock()
     runner = FakeRunner(clock=clock, seconds_per_run=4)

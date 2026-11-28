@@ -71,7 +71,8 @@ class Runner(Protocol):
     def export(self, image: str, image_path: str, dest: Path) -> None: ...
 
     def run(
-        self, image: str, task_id: str, run_id: str, workdir: Path, command: str, timeout_seconds: float
+        self, image: str, task_id: str, run_id: str, workdir: Path, command: str, timeout_seconds: float,
+        keep: tuple[str, ...] = (),
     ) -> RunOutcome: ...
 
     def playground(
@@ -124,7 +125,8 @@ class DockerRunner:
             _docker("rm", "-f", container_id, check=False)
 
     def run(
-        self, image: str, task_id: str, run_id: str, workdir: Path, command: str, timeout_seconds: float
+        self, image: str, task_id: str, run_id: str, workdir: Path, command: str, timeout_seconds: float,
+        keep: tuple[str, ...] = (),
     ) -> RunOutcome:
         name = f"abc-{task_id}-{run_id}".replace("__", "-")
         args = [

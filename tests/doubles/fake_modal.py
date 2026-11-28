@@ -56,6 +56,10 @@ class FakeSandbox:
             for path in args[2:]:
                 self._path(path).mkdir(parents=True, exist_ok=True)
             return 0, b""
+        if args[:3] == ["ls", "-d", "--"]:
+            base = self._path(workdir or "/")
+            found = [name for name in args[3:] if (base / name).exists()]
+            return (0 if len(found) == len(args) - 3 else 2), "".join(f"{n}\n" for n in found).encode()
         if args[:2] == ["chmod", "-R"]:
             return 0, b""
         if args[:2] == ["python3", "-c"] and args[2] == playground.SCAN_SCRIPT:

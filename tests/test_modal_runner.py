@@ -8,6 +8,7 @@ import types
 
 import pytest
 from doubles.fake_modal import FakeModal
+from doubles.fake_runner import FakeRunner
 
 from abc_harness.execution import modal_runner
 from abc_harness.execution.modal_runner import (
@@ -52,10 +53,41 @@ def test_a_run_uploads_its_directory_runs_offline_and_brings_the_output_back(tmp
     assert (outcome.exit_code, outcome.timed_out) == (0, False)
     assert (workdir / "out" / "stdout.txt").exists() and (workdir / "src" / "Main.java").exists()
     (sandbox,) = api.sandboxes
-    assert (sandbox.cpu, sandbox.memory_mb, sandbox.timeout_seconds) == (2.0, 4096, 60 + MODAL_GRACE_SECONDS)
+    assert (sandbox.cpu, sandbox.memory_mb) == (2.0, 4096)
+    assert sandbox.timeout_seconds >= 60 + MODAL_GRACE_SECONDS + modal_runner.RUN_TRANSFER_SECONDS
     assert sandbox.tags == {TASK_TAG: "task-1"} and sandbox.terminated
     command = next(c for c in sandbox.commands if c[:2] == ["sh", "-c"])[2]
     assert command.startswith("timeout -k 10 60 sh -c ")
+
+
+def test_a_run_brings_back_only_what_it_keeps_and_gets_time_to_move_it(tmp_path):
+    def simulate(command, workdir, image):
+        FakeRunner.entrypoint(workdir, image)
+        (workdir / "src" / "dist").mkdir(parents=True)
+        (workdir / "src" / "dist" / "output.json").write_text("x" * 1000)  # the visualizer's output
+        (workdir / "src" / "Main.java").write_text("seeded")
+        return 0
+
+    api = FakeModal(on_command=simulate)
+    workdir = tmp_path / "run"
+    (workdir / "src").mkdir(parents=True)
+    (workdir / "src" / "Main.java").write_text("class Main {}")
+    outcome = runner(api).run(SIMBLOCK, "t", "base__seed-1", workdir, "run", 60, ("out", "src/Main.java", "src/Gone.java"))
+    assert outcome.exit_code == 0 and (workdir / "out" / "stdout.txt").exists()
+    assert (workdir / "src" / "Main.java").read_text() == "seeded"
+    assert not (workdir / "src" / "dist").exists()  # left in the sandbox
+    (sandbox,) = api.sandboxes
+    assert sandbox.timeout_seconds >= 60 + MODAL_GRACE_SECONDS + modal_runner.RUN_TRANSFER_SECONDS
+
+
+def test_a_run_whose_sandbox_modal_ends_is_a_runner_error(tmp_path):
+    def ended(command, workdir, image):
+        raise TimeoutError("SandboxTimeoutError")
+
+    workdir = tmp_path / "run"
+    workdir.mkdir()
+    with pytest.raises(RunnerError, match="stopped before the run finished: TimeoutError"):
+        runner(FakeModal(on_command=ended)).run(SIMBLOCK, "t", "r", workdir, "run", 60, ("out",))
 
 
 def test_a_run_that_hits_its_timeout_is_reported_as_timed_out(tmp_path):
@@ -72,7 +104,7 @@ def test_the_sandbox_ends_even_when_the_command_fails_inside_the_harness(tmp_pat
 
     api = FakeModal(on_command=boom)
     (tmp_path / "run").mkdir()
-    with pytest.raises(ConnectionError):
+    with pytest.raises(RunnerError, match="ConnectionError: lost the connection"):
         runner(api).run(SIMBLOCK, "t", "r", tmp_path / "run", "x", 5)
     assert api.sandboxes[0].terminated
 

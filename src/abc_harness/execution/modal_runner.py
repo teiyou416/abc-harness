@@ -76,6 +76,8 @@ STDIN_CHUNK = 4 * 1024 * 1024
 # Uploads and downloads count against a sandbox's lifetime, so it gets this many seconds per byte uploaded, once for the
 # upload and once for a download of about the same size. 1.3 GB of scratch went past a 300 s grace in a tuning run.
 TRANSFER_BYTES_PER_SECOND = 5 * 1024 * 1024
+# A simulation run's sandbox also gets this long to bring its raw output back, which its upload cannot predict.
+RUN_TRANSFER_SECONDS = 120
 # The playground a task keeps: Modal ends it after this long without a command, and the harness opens a new one a
 # little earlier, so a command never meets a sandbox Modal is ending.
 IDLE_SECONDS = 600
@@ -156,18 +158,33 @@ class ModalRunner:
             shutil.move(str(Path(tmp) / name), dest)
 
     def run(
-        self, image: str, task_id: str, run_id: str, workdir: Path, command: str, timeout_seconds: float
+        self, image: str, task_id: str, run_id: str, workdir: Path, command: str, timeout_seconds: float,
+        keep: tuple[str, ...] = (),
     ) -> RunOutcome:
-        """One simulation run: upload the run directory, run the command, and bring the directory back."""
+        """One simulation run: upload the run directory, run the command, and bring back the paths in `keep`
+        (the whole directory when it is empty). The sandbox lives for the timeout plus time to move the files.
+        A sandbox that stops before the run is done is a RunnerError."""
         started = time.monotonic()
-        with self._sandbox(image, task_id, self.cpus, self.memory_mb, timeout_seconds) as sandbox:
-            sandbox.exec(["mkdir", "-p", CONTAINER_WORKDIR])
-            code, _ = sandbox.exec(["tar", "-x", "-C", CONTAINER_WORKDIR], stdin=_tar(workdir))
-            if code != 0:
-                raise RunnerError(f"could not upload {workdir.name} to the sandbox")
-            code, _ = sandbox.exec(["sh", "-c", _limited(command, timeout_seconds)], workdir=CONTAINER_WORKDIR)
-            _, data = sandbox.exec(["tar", "-c", "-C", CONTAINER_WORKDIR, "."])
-        _untar(data, workdir)
+        archive = _tar(workdir)
+        lifetime = timeout_seconds + 2 * len(archive) / TRANSFER_BYTES_PER_SECOND + RUN_TRANSFER_SECONDS
+        try:
+            with self._sandbox(image, task_id, self.cpus, self.memory_mb, lifetime) as sandbox:
+                sandbox.exec(["mkdir", "-p", CONTAINER_WORKDIR])
+                code, _ = sandbox.exec(["tar", "-x", "-C", CONTAINER_WORKDIR], stdin=archive)
+                if code != 0:
+                    raise RunnerError(f"could not upload {workdir.name} to the sandbox")
+                code, _ = sandbox.exec(["sh", "-c", _limited(command, timeout_seconds)], workdir=CONTAINER_WORKDIR)
+                names = ["."]
+                if keep:
+                    _, listed = sandbox.exec(["ls", "-d", "--", *keep], workdir=CONTAINER_WORKDIR)
+                    names = listed.decode(errors="replace").split()
+                _, data = sandbox.exec(["tar", "-c", "-C", CONTAINER_WORKDIR, "--", *names]) if names else (0, b"")
+        except RunnerError:
+            raise
+        except Exception as e:  # e.g. Modal ended the sandbox at the end of its lifetime
+            raise RunnerError(f"the Modal sandbox stopped before the run finished: {type(e).__name__}: {e}") from e
+        if data:
+            _untar(data, workdir)
         timed_out = code == TIMEOUT_EXIT
         return RunOutcome(None if timed_out else code, timed_out, time.monotonic() - started)
 

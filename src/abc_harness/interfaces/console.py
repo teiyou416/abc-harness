@@ -24,8 +24,8 @@ Write = Callable[[str], None]
 PREVIEW_CHARS = 200
 SPINNER = "₿|"  # a coin turning: its face, then its edge
 SPINNER_COLOR = "\033[38;5;214m"  # bitcoin gold
-SCAN = ("•··", "·•·", "··•", "·•·")  # a light sweeping back and forth while the agent searches
-SEARCH_TOOLS = ("search_files", "search_papers")
+# Each search tool's marker frames: a light sweeping across the literature, and files flipped through one by one.
+SEARCH_TOOLS = {"search_papers": ("•··", "·•·", "··•", "·•·"), "search_files": ("■□□", "□■□", "□□■", "□■□")}
 # The ₿ cut out of the coin in the chat's opening screen, before it is scaled.
 COIN_GLYPH = (
     ".....###.###......",
@@ -73,7 +73,7 @@ class Console:
         self._lock = threading.RLock()
         self._drawn = False
         self._frame = 0
-        self._marker = ""  # "prompt" for a command, "search" for a search, "" for the coin
+        self._marker = ""  # "prompt" for a command, a search tool's name for a search, "" for the coin
         self._ticker: threading.Thread | None = None
         self._task_started = time.monotonic()
         self._pending_tools: list[dict[str, Any]] = []
@@ -91,7 +91,7 @@ class Console:
                 if event["event"] == "sandbox_started" or tool == "run_command":
                     self._marker = "prompt"
                 else:
-                    self._marker = "search" if tool in SEARCH_TOOLS else ""
+                    self._marker = tool if tool in SEARCH_TOOLS else ""
             self._draw()
         if self.status and self.live and self.tick_seconds and self._ticker is None:
             self._ticker = threading.Thread(target=self._tick, daemon=True)
@@ -140,7 +140,8 @@ class Console:
             else:
                 text = f"{prompt} {command} · {clock}"
         else:
-            marker = SCAN[self._frame % len(SCAN)] if self._marker == "search" else SPINNER[self._frame % len(SPINNER)]
+            frames = SEARCH_TOOLS.get(self._marker, SPINNER)
+            marker = frames[self._frame % len(frames)]
             text = f"{marker} {self.status} · {clock}"
             text = text if len(text) <= width else text[: width - 1] + "…"
             if self.color:

@@ -36,8 +36,6 @@ def run(ctx: ToolContext, args: dict[str, Any]) -> str:
         limit = max(1, int(args.get("limit") or READ_DEFAULT_LINES))
     except (TypeError, ValueError) as e:
         raise ToolError("offset and limit must be whole numbers") from e
-    if path.strip().rstrip("/") in ("task", "examples"):
-        raise ToolError("name a file or folder inside task/ or examples/, e.g. task/history.md")
     _, target, _ = resolve(ctx, path)
     if target.is_dir():
         entries = sorted(target.iterdir())

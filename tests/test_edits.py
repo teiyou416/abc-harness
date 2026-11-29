@@ -209,7 +209,8 @@ def test_runs_use_the_approved_snapshot_not_later_playground_changes(tmp_path):
     assert set(seen.values()) == {"SELFISH = True\n"}
     with tarfile.open(export_task(result.artifact_dir)) as tar:
         assert tar.extractfile(f"src/{STRATEGY}").read().decode() == "SELFISH = True\n"
-    assert (result.artifact_dir / "workspace" / "playground" / "src" / "blocksim" / STRATEGY).read_text() == "SELFISH = False\n"
+    # The later playground change never ran; the playground is working state, removed when the task ends.
+    assert not (result.artifact_dir / "workspace" / "playground").exists()
 
 
 def test_a_snapshot_changed_behind_the_harness_s_back_does_not_run(tmp_path):

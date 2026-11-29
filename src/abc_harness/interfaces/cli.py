@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import sys
 import tempfile
 from collections.abc import Callable
@@ -30,7 +31,7 @@ from abc_harness.execution.limits import (
     Budget,
 )
 from abc_harness.execution.runner import DockerRunner, RunnerError, build_image
-from abc_harness.execution.task import EXAMPLE_METRICS, TaskResult, run_task
+from abc_harness.execution.task import EXAMPLE_METRICS, TaskResult, ran_a_plan, run_task
 from abc_harness.execution.trace import summarize_trace
 from abc_harness.interfaces.chat import ModelControl, SkillControl, clean_runs, judge_task, run_chat, terminal_reader
 from abc_harness.interfaces.console import Console, Spend, task_summary
@@ -164,6 +165,9 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--auto", action="store_true",
                        help="auto mode: approve every plan without asking you; the plan is still shown, and its "
                             "approval record and report say auto mode approved it")  # fmt: skip
+        p.add_argument("--keep-replies", action="store_true",
+                       help="keep the record of a task that runs no plan (normally only kept tasks stay): for "
+                            "finding out why an answer went wrong")  # fmt: skip
     tune = sub.add_parser("tune", help="run the tuning tasks unattended, judge each answer, and sum up the metrics; "
                                        "the script approves every first plan itself")  # fmt: skip
     tune.add_argument("--tasks", type=Path, default=Path("examples/tuning/testset_1.toml"))
@@ -191,11 +195,12 @@ def build_parser() -> argparse.ArgumentParser:
     judge.add_argument("--model", help="the judge model (default: the first one with a key that is not the task's own)")
     judge.add_argument("--env-file", type=Path, default=DEFAULT_ENV_FILE, help="file holding API keys")
     judge.add_argument("--yes", action="store_true", help="judge without asking after the cost estimate")
-    clean = sub.add_parser("clean", help="free disk space in runs/: sandbox files, and optionally old unrun tasks")
+    clean = sub.add_parser("clean", help="free disk space in runs/: working files and tasks that ran no plan, or a "
+                                         "kept task or tuning run you name")  # fmt: skip
     clean.add_argument("--runs-dir", type=Path, default=Path("runs"))
-    clean.add_argument("--older-than", type=float, metavar="DAYS",
-                       help="also remove whole tasks that ran no simulation (rejected, or no plan executed) "
-                            "and started more than DAYS days ago")  # fmt: skip
+    named = clean.add_mutually_exclusive_group()
+    named.add_argument("--task", metavar="TASK_ID", help="delete this kept task and its evidence")
+    named.add_argument("--tuning", metavar="RUN_ID", help="delete the tasks of this tuning run (its summary stays)")
     clean.add_argument("--yes", action="store_true", help="remove without asking; without it, only list")
     export = sub.add_parser("export", help="package a task's modified simulator source")
     export.add_argument("task", help="runs/<task_id>, or a task ID under --runs-dir")
@@ -271,7 +276,7 @@ def _chat(
                           set_effort=lambda level: switch(current["model"].name, level))
     read = terminal_reader(args.runs_dir / ".chat_history", status, models, skills, cost=spend.short)  # draws the opening screen
     print(f"ABC Harness chat with {model.name}.")
-    return run_chat(lambda: ChatSession(args.runs_dir), turn, read, show_answers=args.quiet,
+    return run_chat(lambda: ChatSession(args.runs_dir, keep_replies=args.keep_replies), turn, read, show_answers=args.quiet,
                     models=models, limits=lambda: (args.time_limit_seconds, args.llm_call_limit),
                     judge=judge, skills=skills, spend=spend, auto=auto)  # fmt: skip
 
@@ -284,7 +289,6 @@ def _tune(
 
     from abc_harness.agent.judge import JudgeRefused, default_model, judge, prepare, prepare_answer
     from abc_harness.agent.loop import run_agent_task
-    from abc_harness.execution.results import results_root, write_index
     from abc_harness.interfaces.tuning import (
         NO_RESEARCHER_REPLY,
         QUESTION,
@@ -320,16 +324,20 @@ def _tune(
     print(f"Tuning run {run_id}: {len(tasks)} tasks with {model.name} (effort {model.effort}), judged by "
           f"{judge_name}. Every plan is approved by the script, and every question gets a fixed reply.")
 
+    out_dir = args.runs_dir / "tuning" / run_id
+
     def run_one(request: str) -> Path:
         result = run_agent_task(
             request, model, runner, lambda question: NO_RESEARCHER_REPLY, tuning_approver(),
-            runs_root=args.runs_dir,
+            runs_root=args.runs_dir, publish_results=False,
             budget=Budget(time_limit_seconds=args.time_limit_seconds, llm_call_limit=args.llm_call_limit,
                                  cloud_limit_usd=args.cloud_limit_usd),
             redact=redact, literature=literature, on_start=_announce, library_dir=args.library,
             on_event=None if args.quiet else Console(),
         )  # fmt: skip
-        return result.artifact_dir
+        # A tuning run keeps all its tasks together, out of results/; the shared caches stay under runs/.
+        out_dir.mkdir(parents=True, exist_ok=True)
+        return Path(shutil.move(str(result.artifact_dir), str(out_dir / result.artifact_dir.name)))
 
     def judge_one(task: dict[str, str], task_dir: Path) -> tuple[dict[str, Any] | None, str]:
         try:
@@ -338,11 +346,9 @@ def _tune(
             record = judge(prepared, judge_model)
         except JudgeRefused as e:
             return None, str(e)
-        if (root := results_root(task_dir.parent)).is_dir():
-            write_index(root)  # results/README.md shows the new score
         return record, ""
 
-    run_tuning(tasks, run_one, judge_one, args.runs_dir / "tuning" / run_id, meta)
+    run_tuning(tasks, run_one, judge_one, out_dir, meta)
     return 0
 
 
@@ -471,12 +477,16 @@ def _announce(artifact_dir: Path) -> None:
     print(f"Task directory: {artifact_dir} (paths shown during review are relative to it)")
 
 
-def _print_result(result: TaskResult) -> int:
+def _print_result(result: TaskResult, keep: bool = False) -> int:
+    """Print the run statistics, then remove the task if it ran no plan and `keep` is off: only a task that
+    started an approved run is kept (docs/project-spec.md, "What each task saves")."""
     for line in task_summary(result.artifact_dir):
         print(line)
-    print(f"Artifacts: {result.artifact_dir}")
-    if not (result.artifact_dir / "raw").exists():
-        print("No simulation was run.")
+    if ran_a_plan(result.artifact_dir) or keep:
+        print(f"Artifacts: {result.artifact_dir}")
+    else:
+        shutil.rmtree(result.artifact_dir, ignore_errors=True)
+        print("No plan ran, so the task is not kept (--keep-replies keeps it).")
     return 0 if result.status in ("completed", "rejected", "not_executed") else 1
 
 
@@ -502,8 +512,8 @@ def main(argv: list[str] | None = None) -> int:
                           secrets.redact)  # fmt: skip
 
     if args.command == "clean":
-        return clean_runs(args.runs_dir, args.older_than, confirm=lambda: args.yes,
-                          dry_run_hint="Run again with --yes to remove them.")  # fmt: skip
+        return clean_runs(args.runs_dir, confirm=lambda: args.yes, dry_run_hint="Run again with --yes to remove them.",
+                          task=args.task, tuning=args.tuning)  # fmt: skip
 
     if args.command == "results":
         from abc_harness.execution.results import publish_all, results_root
@@ -575,7 +585,7 @@ def main(argv: list[str] | None = None) -> int:
         summary = (result.artifact_dir / "report.md").read_text(encoding="utf-8")
         if args.quiet and "## Agent summary" in summary:  # otherwise the live output showed it already
             print("\n" + summary.split("## Agent summary", 1)[1].split("\n## ", 1)[0].strip())
-        return _print_result(result)
+        return _print_result(result, keep=args.keep_replies)
 
     try:
         plan = load_plan(args.plan)

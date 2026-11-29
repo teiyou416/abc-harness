@@ -30,8 +30,9 @@ once, unattended:
   models at the fixed rates in `execution/money.py`; earlier runs below show
   dollars, and left out CNY-priced calls.
 
-Each run writes `runs/tuning/<run_id>/` (`meta.json`, `results.jsonl`, and
-`summary.md`). Copy `summary.md` under [Runs](#runs), newest last, and commit
+Each run writes `runs/tuning/<run_id>/` (`meta.json`, `results.jsonl`,
+`summary.md`, and one directory per task, kept out of `results/`;
+`abc-harness clean --tuning <run_id>` deletes the task directories and keeps the rest). Copy `summary.md` under [Runs](#runs), newest last, and commit
 it with the change it measures.
 
 ## Test sets

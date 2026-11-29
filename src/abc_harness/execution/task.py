@@ -114,6 +114,12 @@ def new_task_id() -> str:
     return f"{datetime.now():%Y%m%d-%H%M%S}-{secrets.token_hex(3)}"
 
 
+def ran_a_plan(artifact_dir: Path) -> bool:
+    """Whether a task started an approved plan's runs: only such a task is kept (docs/project-spec.md, "What each
+    task saves"). `plan.json` is written when the first approved batch starts."""
+    return (artifact_dir / "plan.json").is_file()
+
+
 class Task:
     def __init__(
         self,
@@ -123,9 +129,11 @@ class Task:
         redact: Callable[[str], str] | None = None,
         pdf_cache: Path | None = None,
         on_event: Callable[[dict[str, Any]], None] | None = None,
+        publish_results: bool = True,
         **manifest_fields: Any,
     ) -> None:
         self.runner = runner
+        self.publish_results = publish_results  # a tuning run's tasks stay out of results/
         self.images: dict[str, str] = {}  # simulator name -> the image ID this task uses (simulator_image)
         self._lock = threading.RLock()  # parallel runs share the budget
         # A runner shared by the tasks of a chat counts its spend from its start; this task pays from here on.
@@ -690,6 +698,8 @@ class Task:
                          active_seconds=self.budget.active_seconds, llm_calls=self.budget.llm_calls)  # fmt: skip
         self.trace.close()
         if self.executed is not None:
+            self.workspace.remove_working_files()
+        if self.executed is not None and self.publish_results:
             try:
                 publish(self.artifact_dir, results_root(self.artifact_dir.parent))
             except OSError as e:  # a convenience copy; the task and its evidence are complete without it

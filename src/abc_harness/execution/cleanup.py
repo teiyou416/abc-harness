@@ -1,15 +1,18 @@
-"""`abc-harness clean` and `/clean`: free disk space in `runs/` without touching evidence.
+"""`abc-harness clean` and `/clean`: free disk space in `runs/` (docs/project-spec.md, "What each task saves").
 
-What may go, and only for a task that has ended (its `manifest.json` exists; a running task has none yet):
+Only a task that started an approved run is kept, until the researcher deletes it. `plan_cleanup` lists what
+the harness may remove without being told which task, all of it from tasks that have ended:
 
-- `workspace/scratch/`, where the agent's sandbox builds and tests live. It is not evidence: the sandbox logs
-  are in `sandbox/` and the edited source in `workspace/edited/`. Its contents are replaced by `REMOVED.md`,
-  which says when and how much was removed, so the report's link to it still resolves.
-- With an age limit, a whole task that ended `rejected` or `not_executed` (a chat reply included) and started
-  longer ago than the limit. It ran no simulation, so no reported measurement depends on it.
+- working files (`workspace/playground/`, `workspace/scratch/`) of a kept task that ended before the harness
+  removed them itself;
+- a task that ran no plan: one in `runs/` from before such tasks stopped being kept, or a chat reply in a
+  session that has ended (a running chat's replies stay: its later requests read them);
+- a task directory with no end record and no plan run, left by a harness that crashed. One a few hours old
+  may still be running in another window, so these are listed only after a day.
 
-Never: raw output, plans, approvals, traces, or reports of any other task, and the PDF cache.
-`plan_cleanup` only lists; `apply_cleanup` removes, and callers show the list and ask first.
+The researcher deletes kept evidence by name: `plan_task_removal` for one task, `plan_tuning_removal` for the
+tasks of one tuning run (its `summary.md` and `results.jsonl` stay). A deleted task's copy in `results/`
+stays; the index marks its source as deleted. Callers show the list and ask before `apply_cleanup`.
 """
 
 from __future__ import annotations
@@ -17,73 +20,106 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import time
 from dataclasses import dataclass
-from datetime import datetime, timedelta
 from pathlib import Path
 
-from abc_harness.execution.task import NOT_EXECUTED, REJECTED
+from abc_harness.execution.task import ran_a_plan
+from abc_harness.execution.workspace import WORKING_DIRS
 
-REMOVED_NOTE = "REMOVED.md"
-OLD_STATUSES = (REJECTED, NOT_EXECUTED)
-LARGE_RUNS_BYTES = 5 * 1024**3  # above this, chat suggests /clean
+LARGE_RUNS_BYTES = 5 * 1024**3  # above this, chat says where the space goes
+ACTIVE_FILE = "active.pid"  # in a running chat session's directory: the process ID that owns it
+LEFTOVER_SECONDS = 24 * 3600  # a task with no end record is listed once its trace is this old
+SPECIAL = ("sessions", "tuning")  # folders in runs/ that hold no task directly
+
+
+class CleanupError(Exception):
+    """A named task or tuning run that cannot be deleted; the message is for the researcher."""
 
 
 @dataclass(frozen=True)
 class Removal:
     path: Path
     size: int
-    what: str  # "scratch" or "task"
+    what: str  # "working", "unrun", "leftover", "task", or "tuning"
     detail: str
 
 
-def plan_cleanup(runs_root: Path, older_than_days: float | None = None, now: datetime | None = None) -> list[Removal]:
-    """What a cleanup would remove under `runs_root`, removing nothing."""
-    now = now or datetime.now()
+def plan_cleanup(runs_root: Path, now: float | None = None) -> list[Removal]:
+    """What the harness may remove under `runs_root` without being told which task, removing nothing."""
+    now = time.time() if now is None else now
     removals = []
-    for task_dir in _ended_tasks(runs_root):
+    for task_dir in _task_dirs(runs_root):
         status = _status(task_dir)
-        started = _started(task_dir.name)
-        if (older_than_days is not None and status in OLD_STATUSES and started is not None
-                and now - started > timedelta(days=older_than_days)):  # fmt: skip
-            removals.append(Removal(task_dir, dir_size(task_dir), "task", f"{status}, started {started:%Y-%m-%d}"))
-            continue
-        scratch = task_dir / "workspace" / "scratch"
-        if scratch.is_dir() and any(p.name != REMOVED_NOTE for p in scratch.iterdir()):
-            removals.append(Removal(scratch, dir_size(scratch), "scratch", status))
+        if status is None:
+            trace = task_dir / "trace.jsonl"
+            age = now - (trace.stat().st_mtime if trace.exists() else task_dir.stat().st_mtime)
+            if not ran_a_plan(task_dir) and age > LEFTOVER_SECONDS:
+                removals.append(Removal(task_dir, dir_size(task_dir), "leftover", "no end record; no plan ran"))
+        elif not ran_a_plan(task_dir):
+            removals.append(Removal(task_dir, dir_size(task_dir), "unrun", status or "no status"))
+        elif size := sum(dir_size(task_dir / "workspace" / name) for name in WORKING_DIRS):
+            removals.append(Removal(task_dir / "workspace", size, "working", status))
+    for replies in sorted(runs_root.glob("sessions/*/replies")):
+        if replies.is_dir() and not _active(replies.parent):
+            for reply in sorted(p for p in replies.iterdir() if p.is_dir()):
+                removals.append(Removal(reply, dir_size(reply), "unrun", "chat reply of an ended chat"))
     return removals
 
 
-def apply_cleanup(removals: list[Removal], now: datetime | None = None) -> int:
-    """Remove what `plan_cleanup` listed. Returns the bytes freed."""
-    now = now or datetime.now()
+def plan_task_removal(runs_root: Path, task_id: str) -> list[Removal]:
+    """Delete one kept task: `runs/<task_id>/`. Refuses a name that is not an ended task there."""
+    task_dir = runs_root / task_id
+    if "/" in task_id or task_id in SPECIAL or task_id.startswith(".") or not task_dir.is_dir():
+        raise CleanupError(f"no task {task_id!r} in {runs_root}")
+    if _status(task_dir) is None and not _stale(task_dir):
+        raise CleanupError(f"{task_id} has no end record yet; it may still be running")
+    return [Removal(task_dir, dir_size(task_dir), "task", _status(task_dir) or "no end record")]
+
+
+def plan_tuning_removal(runs_root: Path, run_id: str) -> list[Removal]:
+    """Delete the tasks of one tuning run, keeping its summary and rows."""
+    run_dir = runs_root / "tuning" / run_id
+    if "/" in run_id or run_id.startswith(".") or not run_dir.is_dir():
+        raise CleanupError(f"no tuning run {run_id!r} in {runs_root / 'tuning'}")
+    tasks = [p for p in sorted(run_dir.iterdir()) if p.is_dir()]
+    return [Removal(p, dir_size(p), "tuning", f"task of {run_id}") for p in tasks]
+
+
+def apply_cleanup(removals: list[Removal]) -> int:
+    """Remove what a plan listed. Returns the bytes freed."""
     freed = 0
     for r in removals:
         if not r.path.exists():
             continue
-        if r.what == "task":
-            shutil.rmtree(r.path)
+        if r.what == "working":
+            for name in WORKING_DIRS:
+                shutil.rmtree(r.path / name, ignore_errors=True)
         else:
-            for child in r.path.iterdir():
-                if child.name == REMOVED_NOTE:
-                    continue
-                shutil.rmtree(child) if child.is_dir() and not child.is_symlink() else child.unlink()
-            (r.path / REMOVED_NOTE).write_text(
-                f"The sandbox build and test files in this directory ({human_size(r.size)}) were removed by "
-                f"`abc-harness clean` on {now:%Y-%m-%d %H:%M}. They were not results: the sandbox command output "
-                "is in `sandbox/`, and the edited source in `workspace/edited/`.\n", encoding="utf-8")  # fmt: skip
+            shutil.rmtree(r.path)
         freed += r.size
     return freed
 
 
 def describe(removals: list[Removal], runs_root: Path) -> list[str]:
     """One line per removal and a total, for the preview."""
+    kinds = {"working": "working files in", "unrun": "task that ran no plan", "leftover": "unfinished task",
+             "task": "kept task", "tuning": "tuning task"}  # fmt: skip
     lines = []
     for r in removals:
         path = r.path.relative_to(runs_root) if r.path.is_relative_to(runs_root) else r.path
-        kind = "sandbox files in" if r.what == "scratch" else "whole task"
-        lines.append(f"  {human_size(r.size):>9}  {kind} {path} ({r.detail})")
+        lines.append(f"  {human_size(r.size):>9}  {kinds[r.what]} {path} ({r.detail})")
     lines.append(f"  {human_size(sum(r.size for r in removals)):>9}  in total")
     return lines
+
+
+def kept_tasks(runs_root: Path) -> list[Path]:
+    """The kept tasks: those in `runs/` that started an approved run."""
+    return [p for p in _task_dirs(runs_root) if ran_a_plan(p)]
+
+
+def mark_active(session_dir: Path) -> None:
+    (session_dir / ACTIVE_FILE).write_text(str(os.getpid()), encoding="utf-8")
 
 
 def dir_size(path: Path) -> int:
@@ -105,24 +141,31 @@ def human_size(size: float) -> str:
     return f"{size:.1f} GB"
 
 
-def _ended_tasks(runs_root: Path) -> list[Path]:
-    """Ended task directories: `runs/<task_id>/` and chat replies under `runs/sessions/*/replies/`."""
+def _task_dirs(runs_root: Path) -> list[Path]:
     if not runs_root.is_dir():
         return []
-    candidates = [p for p in runs_root.iterdir() if not p.name.startswith(".") and p.name != "sessions"]
-    candidates += list(runs_root.glob("sessions/*/replies/*"))
-    return sorted(p for p in candidates if p.is_dir() and (p / "manifest.json").is_file())
+    return sorted(p for p in runs_root.iterdir() if p.is_dir() and not p.name.startswith(".") and p.name not in SPECIAL)
 
 
-def _status(task_dir: Path) -> str:
+def _status(task_dir: Path) -> str | None:
+    """The task's end status, "" for an end record without one, or None while it has no end record."""
     try:
-        return str(json.loads((task_dir / "manifest.json").read_text(encoding="utf-8")).get("status") or "")
+        manifest = json.loads((task_dir / "manifest.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return ""
-
-
-def _started(task_id: str) -> datetime | None:
-    try:
-        return datetime.strptime(task_id[:15], "%Y%m%d-%H%M%S")
-    except ValueError:
         return None
+    return str(manifest["status"] or "") if "status" in manifest else None
+
+
+def _stale(task_dir: Path) -> bool:
+    trace = task_dir / "trace.jsonl"
+    return time.time() - (trace.stat().st_mtime if trace.exists() else task_dir.stat().st_mtime) > LEFTOVER_SECONDS
+
+
+def _active(session_dir: Path) -> bool:
+    """Whether a running chat owns the session: its process is alive."""
+    try:
+        pid = int((session_dir / ACTIVE_FILE).read_text(encoding="utf-8").strip())
+        os.kill(pid, 0)
+    except (OSError, ValueError):
+        return False
+    return True

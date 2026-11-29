@@ -7,7 +7,7 @@ listed under each.
 ## Tasks and experiments
 
 **Task**:
-One research request, with one task ID, one artifact directory `runs/<task_id>/`, one trace, and one set of limits. A chat reply's artifact directory moves into its chat session's directory when it ends.
+One research request, with one task ID, one artifact directory, one trace, and one set of limits. The artifact directory is `runs/<task_id>/`; a task that never starts an approved run is not kept once it ends.
 _Avoid_: job, session, run (a run is a simulation run)
 
 **Plan version**:
@@ -43,7 +43,7 @@ A conversation started with `abc-harness chat`. Each request in it runs as its o
 _Avoid_: thread, conversation task
 
 **Chat reply**:
-A task in a chat session that ended without proposing a plan. When it ends, the harness moves its artifact directory to `runs/sessions/<session_id>/replies/<task_id>/`, so `runs/` itself holds only tasks with a plan.
+A task in a chat session that ended without starting an approved run. Its directory moves to `runs/sessions/<session_id>/replies/`, stays readable by later tasks of the session, and is removed when the session ends; the session log keeps its question and final answer. `--keep-replies` or `/keep` keeps the directory.
 _Avoid_: chat task, small talk
 
 **Task workspace**:

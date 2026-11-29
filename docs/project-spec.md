@@ -132,6 +132,15 @@ See [execution environment](architecture.md#execution-environment).
 
 Give each task an ID and an artifact directory. Save the approved plan and all decisions, cited sources, simulator revisions and image digest, configuration, code changes, validation results, random seeds where available, raw output, figures with the scripts that drew them, and a short report.
 
+Only a task that started a simulation run after approval is kept. Whatever its status (`completed`, `partial`, `failed`, or `stopped_by_limit`), it stays in `runs/<task_id>/` until the researcher deletes it. Everything else is working state:
+
+- A task works in a temporary artifact directory under `runs/.tmp/`. When its first approved run starts, the harness moves the directory to `runs/<task_id>/`, so the trace is complete from the first step.
+- A task that never starts an approved run (a chat reply, a rejected plan, a plan never approved) is not kept. In a chat session its temporary directory stays readable by later tasks until the session ends, then it is removed; the session log `runs/sessions/<session_id>/session.jsonl` keeps each request's question and final answer. `abc-harness ask` prints the answer and keeps nothing. `--keep-replies` keeps these directories under `runs/sessions/<session_id>/replies/` for debugging.
+- When a kept task ends, the harness removes its working files: the playground's host copy and scratch files. The original source, the source snapshots, and the metric script versions stay.
+- A tuning run keeps every task it ran, executed or not, under `runs/tuning/<run_id>/`, because the judge and the summary need them. Its tasks are not copied to `results/`.
+- On start, the harness removes temporary directories whose process has ended, for example after a crash.
+- `abc-harness clean --task <task_id>` (or `/clean --task`) deletes one kept task and `clean --tuning <run_id>` one tuning run, after listing what goes and asking. The task's copy in `results/` stays, marked in `results/README.md` as having no evidence left.
+
 When a task that executed a plan ends, the harness also copies its answer, report, results, validation, figures, and code (the metric script and the agent's edits as a diff, in `code/`) to the results folder `results/<date>-<plan title>-<id>/` and lists it in `results/README.md` with its source directory, so the researcher finds every result there, and the run statistics name that folder. The copy is for reading; the artifact directory stays the evidence. `abc-harness results` rebuilds the folder from `runs/`.
 
 A chat session (`abc-harness chat`) is a conversation of several tasks: each researcher request runs as its own task with its own approval, report, and limits. The harness gives each new task the earlier tasks' questions, plans, results, figures, and final answers from their records, and lets the agent read their artifact directories; a paper is cited only if found or opened again in the new task.

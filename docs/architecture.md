@@ -143,6 +143,9 @@ The summary keeps the facts the agent established (source locations, formulas, c
 design), so the agent searches `history.md` for a specific passage instead of rereading it.
 
 Each chat request has its own approval and limits. The session supplies earlier
-task context and read-only access to those tasks. The judge reads the saved
+task context and read-only access to those tasks. A task's artifact directory
+starts under `runs/.tmp/` and moves to `runs/<task_id>/` (same file system, one
+rename) when its first approved run starts; a task that never runs one is
+removed when its session ends ([what is kept](project-spec.md#what-each-task-saves)). The judge reads the saved
 answer and evidence. Tuning questions also supply reference points, reading-tool
 results and the number of proposed plans. See the [artifact guide](../README.md#what-a-task-directory-holds).

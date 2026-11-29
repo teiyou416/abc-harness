@@ -64,10 +64,11 @@ as defined there, and add a term there before using a new one.
    the host environment. Pass each key only to the client that needs it, never
    through `os.environ`. Keep keys out of containers, traces, artifacts, and
    version control.
-6. **Report what actually ran.** Keep the approved plan, simulator revision,
-   configuration, code changes, raw output, and `trace.jsonl` for each task.
-   Every reported measurement links to its source. Label missing runs, test
-   doubles, and unverified results explicitly.
+6. **Report what actually ran.** Keep the approved plan, simulator revision, configuration,
+   code changes, raw output, and `trace.jsonl` of each task that started an
+   approved run until the researcher deletes it, and no other task
+   ([kept](docs/project-spec.md#what-each-task-saves)). Every measurement links
+   to its source. Label missing runs, test doubles, and unverified results.
 7. **Run commands only inside the execution image.** Simulations go through the
    runner, and the agent's own commands go through its playground. Do
    not add a general shell tool on the host.

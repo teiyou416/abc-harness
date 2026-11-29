@@ -10,7 +10,6 @@ passes a prompt_toolkit session with history.
 
 from __future__ import annotations
 
-import os
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -37,9 +36,9 @@ from abc_harness.interfaces.console import (
     Spend,
     Write,
     judgment_lines,
-    splash,
     task_summary,
 )
+from abc_harness.interfaces.terminal import ECHO_BAND, RESET, colors_on, splash
 from abc_harness.tools.read_skill import SkillError, skill_name
 
 Read = Callable[[str], str]
@@ -536,7 +535,7 @@ def terminal_reader(
         # Fill one screen: the coin in the middle, then the cursor on the last row, so the box starts at the
         # bottom and the history scrolls up above it.
         size = shutil.get_terminal_size()
-        print(splash(size.columns, size.lines, color="NO_COLOR" not in os.environ), end="", flush=True)
+        print(splash(size.columns, size.lines, color=colors_on()), end="", flush=True)
     class SlashCompleter(Completer):
         def get_completions(self, document, complete_event):  # type: ignore[no-untyped-def]
             for text, about, back in completions(document.text_before_cursor, models, skills):
@@ -603,14 +602,13 @@ def _scroll_back(rows: int, lines: int) -> str:
 
 BOX_ROWS = 4  # the input box: top rule, prompt line, bottom rule, status line
 MENU_ROWS = 16  # the most completions prompt_toolkit's menu shows at once; it scrolls for more
-ECHO_COLOR = "\033[48;5;237m"  # the researcher's lines in the scrollback: a dark grey band
 
 
 def _echo(text: str, width: int) -> str:
     """The sent line as it stays in the scrollback: each line on a grey band padded to the terminal width."""
     from prompt_toolkit.utils import get_cwidth  # counts a CJK character as two columns
 
-    if not sys.stdout.isatty() or "NO_COLOR" in os.environ:
+    if not colors_on():
         return text
-    return "\n".join(f"{ECHO_COLOR}{line}{' ' * max(0, width - get_cwidth(line))}\033[0m"
+    return "\n".join(f"{ECHO_BAND}{line}{' ' * max(0, width - get_cwidth(line))}{RESET}"
                      for line in text.split("\n"))  # fmt: skip

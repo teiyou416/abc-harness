@@ -422,3 +422,16 @@ def test_a_large_upload_is_written_in_drained_chunks():
     data = bytes(range(256)) * (5 * STDIN_CHUNK // 256 + 7)
     assert sandbox.exec(["tar", "-x"], stdin=data) == (0, b"")
     assert stdin.received == data and stdin.eof
+
+
+def test_a_playground_whose_original_cannot_be_made_read_only_is_not_used(tmp_path, clock, monkeypatch):
+    from doubles.fake_modal import FakeSandbox
+
+    real = FakeSandbox.exec
+    monkeypatch.setattr(FakeSandbox, "exec", lambda self, args, stdin=None, workdir=None:
+                        (1, b"") if args[:2] == ["chmod", "-R"] else real(self, args, stdin, workdir))  # fmt: skip
+    api = FakeModal(on_command=lambda command, workdir, image: 0)
+    host, original = _host(tmp_path)
+    with pytest.raises(RunnerError, match="read-only"):
+        _command(runner(api), host, original, "ls")
+    assert api.sandboxes[0].terminated

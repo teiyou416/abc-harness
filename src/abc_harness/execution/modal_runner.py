@@ -239,7 +239,9 @@ class ModalRunner:
             code, _ = sandbox.exec(["tar", "-x", "-C", folder], stdin=archive)
             if code != 0:
                 raise RunnerError(f"could not upload {folder} to the playground")
-        sandbox.exec(["chmod", "-R", "a-w", playground.ORIGINAL])
+        code, _ = sandbox.exec(["chmod", "-R", "a-w", playground.ORIGINAL])
+        if code != 0:
+            raise RunnerError("could not make /work/original read-only in the playground")
         return kept
 
     def _copy_back(self, sandbox: Sandbox, host: Path) -> CopyBack:

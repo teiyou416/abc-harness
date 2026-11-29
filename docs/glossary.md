@@ -43,7 +43,7 @@ A conversation started with `abc-harness chat`. Each request in it runs as its o
 _Avoid_: thread, conversation task
 
 **Chat reply**:
-A task in a chat session that ended without starting an approved run. Its directory moves to `runs/sessions/<session_id>/replies/`, stays readable by later tasks of the session, and is removed when the session ends; the session log keeps its question and final answer. `--keep-replies` or `/keep` keeps the directory.
+A task in a chat session that ended without starting an approved run. It stays readable during the session and is removed when the session ends unless kept with `--keep-replies` or `/keep` ([retention](project-spec.md#what-each-task-saves)).
 _Avoid_: chat task, small talk
 
 **Task workspace**:
@@ -97,7 +97,7 @@ A model's score of whether a finished task's final answer is supported by its re
 _Avoid_: evaluation, grade, review (a review is the researcher's decision on a plan)
 
 **Results folder**:
-`results/` beside `runs/`: a copy of each executed task's answer, report, results, and figures in a folder named by date and plan title, with an index. For reading and sharing; it is not evidence, and a measurement's source is always the task's artifact directory.
+`results/` beside `runs/`: a readable copy of each executed task in a folder named by date and plan title, with an index ([contents](project-spec.md#what-each-task-saves)). For reading and sharing; it is not evidence, and a measurement's source is always the task's artifact directory.
 _Avoid_: output folder, artifacts (the artifact directory is `runs/<task_id>/`)
 
 **Found paper**:

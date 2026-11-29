@@ -104,14 +104,15 @@ entrypoint supplies parameter checks before agent plan review. See the
 [SimBlock](../docker/simblock/abc_run.py) and [BlockSim](../docker/blocksim/abc_run.py) implementations.
 
 The task resolves the playground image and the simulator's run image once and records
-their IDs. The agent works in its [playground](project-spec.md#playground): each
-simulator's source under `/work/src`, writable, the originals under `/work/original`,
-read-only, the metric script at `/work/analysis`, and trial output in `/work/scratch`.
-At `propose_plan` the harness copies the plan's simulator source from the host copy
-into a source snapshot and puts its hash in the plan. Each batch checks that hash and
-copies the snapshot into each run. An approved
-validation script reads raw run folders under `/data/<run_id>/` and `/data/metrics.json` in the analysis environment. Exit zero passes. A failed
-check blocks the batch. A new source snapshot needs new validation runs. A changed metric script can remeasure saved validation output before the check.
+their IDs. The agent reads, edits and trials simulator source in its
+[playground](project-spec.md#playground) (including [`abc-try`](../docker/playground/try.py)),
+and `execution/playground.py` brings changed source and metric files back to the host
+copy atomically. At `propose_plan` the harness saves the simulator's source snapshot
+and puts its hash in the plan; each batch verifies that hash and copies the snapshot
+into each run. An approved validation script reads raw run folders under
+`/data/<run_id>/` and `/data/metrics.json` in the analysis environment; exit zero
+passes and a failed check blocks the batch. A new source snapshot needs new validation
+runs, while a changed metric script can remeasure saved validation output first.
 
 Each run's metric script reads raw output at `/data` and writes `/out/metrics.json`.
 Remeasurement selects saved outputs by plan, configuration and seed. The trace
@@ -119,14 +120,13 @@ records measurements and script versions. Figures receive results and only the
 raw runs requested. See the [plot helpers](../docker/analysis/abcplot.py).
 
 Modal builds from the repository Dockerfiles in the researcher's account.
-Simulation runs can run in parallel; a run's sandbox lives for its timeout plus time to move its files, and
-only `out/` and the rewritten source files come back. On Modal the playground is one sandbox kept
-for the task and closed while the agent waits for the researcher; after each
-command the changed files under `/work/src` and `/work/analysis` come back to the
-host copy by content, all or nothing, so a closed or expired playground reopens
-from it. Docker runs each command in a fresh container over a copy of the host
-copy, with the same copy-back. The working directory for commands is `/work/scratch`. The harness archives command output under `sandbox/`. Both runners isolate the network and track resources by task for cleanup.
-PDF parsing has a separate timeout and a cache keyed by image and PDF digest.
+Simulation runs execute in parallel up to the runner limit, returning only `out/` and
+the rewritten source files. On Modal a task reuses one playground sandbox, closed
+during human waits and reopened from the host copy (losing `/work/scratch`); Docker
+runs each playground command in a fresh container with `/work/scratch` persisted on
+the host. Both runners archive command logs under `sandbox/`, block network access,
+and tag resources by task for cleanup.
+PDF parsing ([Dockerfile](../docker/mineru/Dockerfile)) has a separate timeout and a cache keyed by image and PDF digest.
 Files the harness exports from an image (each simulator's original source, its revision, and the image's
 versions file) go through a cache under `runs/.cache/export/`, keyed by image ID and path and shared by
 every task, so only the first task on an image pays for the export sandboxes. Each entry keeps its tree

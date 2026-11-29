@@ -41,7 +41,7 @@ history.
   the validation runs' raw output and metrics. [M7.1]
 - `make_figure` draws result figures; `search_files` searches source and task
   files; `chat` keeps a conversation of tasks (`/tasks`, `/model`, `/effort`,
-  `/status`, `/clean`, `/new`); `abc-harness clean` frees disk space. [M5.1]
+  `/status`, `/clean`, `/keep`, `/new`); `abc-harness clean` frees disk space. [M5.1]
 - The researcher's skills (`skills/<name>/SKILL.md`) are listed in each
   task's system prompt for the agent to read with `read_skill`, or pinned
   whole for the next request with `/skills <name>` in chat, or with

@@ -60,9 +60,10 @@ provider keys, supported efforts, image support and prices.
 
 Each request gets a task directory, approval history and budget. Later requests
 can read earlier tasks in the same conversation. Use `/tasks`, `/status`,
-`/model`, `/effort`, `/skills`, `/new` or `/help`. Ctrl-C during a task
-returns to the prompt. Plan-free replies are archived under the session's
-`replies/` directory. [Example research prompt](examples/prompts/common-ancestor-reproduction.md)
+`/model`, `/effort`, `/skills`, `/clean`, `/keep`, `/new` or `/help`. Ctrl-C during a task
+returns to the prompt. Only tasks that ran an approved plan are kept: replies
+are removed when the conversation ends, and `session.jsonl` keeps each question
+and answer (`--keep-replies` or `/keep` keeps the replies). [Example research prompt](examples/prompts/common-ancestor-reproduction.md)
 
 ## Check a result
 
@@ -77,8 +78,9 @@ Compare `/out/metrics.json` with that run's recorded values.
 - `uv run abc-harness export runs/<task_id>` packages the simulator source and evidence.
 - `uv run abc-harness judge runs/<task_id>` or `/judge [n]` requests a model's
   assessment of an executed task with a final answer. The verdict goes to `judge.jsonl`.
-- `uv run abc-harness clean` previews removable scratch data. `--older-than DAYS`
-  also selects eligible unexecuted tasks. Add `--yes` to remove the listed files.
+- `uv run abc-harness clean` or `/clean` lists what is not kept (working files,
+  tasks that ran no plan, crash leftovers). `--task <task_id>` deletes a kept task,
+  `--tuning <run_id>` a tuning run's tasks. Add `--yes` to remove the listed files.
 
 ## What a task directory holds
 
@@ -101,7 +103,7 @@ Compare `/out/metrics.json` with that run's recorded values.
 | `validation.json` | latest recorded validation verdict and runs when a validation check was performed |
 | `judge.jsonl` | on-demand or tuning judgments: score, reason, faulted sentences, judge model, prompt hash, tokens, and estimated cost |
 | `sandbox/` | every playground command and its output |
-| `workspace/` | `original/` (the simulator source copied from the run image, never changed), `playground/` (the host copy of the playground's `src/` and `analysis/`), `snapshots/` (each plan version's source snapshot, which its runs and `export` use), `scratch/` (the Docker playground's builds and trials), and `runs/` (each simulation run's source copy, removed after its output is saved) |
+| `workspace/` | `original/` (the simulator source copied from the run image, never changed), `playground/` (the host copy of the playground's `src/` and `analysis/`) and `scratch/` (the Docker playground's builds and trials), both removed when the task ends, `snapshots/` (each plan version's source snapshot, which its runs and `export` use), and `runs/` (each simulation run's source copy, removed after its output is saved) |
 
 ## Develop
 

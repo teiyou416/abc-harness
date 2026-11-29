@@ -241,6 +241,7 @@ def run_agent_task(
     library_dir: Path | None = None,
     skills_dir: Path | None = None,
     pinned_skills: Sequence[str] = (),
+    publish_results: bool = True,
 ) -> TaskResult:
     """Run one agent task.
 
@@ -251,7 +252,8 @@ def run_agent_task(
     """
     previous_tasks = previous_tasks or {}
     limits = limits or ContextLimits()
-    task = Task(runner, runs_root, budget, redact=redact, on_event=on_event, mode="agent", question=question, model=model.name,
+    task = Task(runner, runs_root, budget, redact=redact, on_event=on_event, publish_results=publish_results,
+                mode="agent", question=question, model=model.name,
                 effort=getattr(model, "effort", None),
                 prompts=prompt_hashes(), context_limits=limits.__dict__,
                 literature_services=literature.services if literature else [],

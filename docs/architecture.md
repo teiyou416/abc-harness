@@ -74,7 +74,7 @@ table or stay within a layer. Planning and literature are peers. The
 | Execution | [`execution/playground.py`](../src/abc_harness/execution/playground.py) | The playground's folders, its content scan, and the all-or-nothing copy-back to the host copy. |
 | Execution | [`execution/workspace.py`](../src/abc_harness/execution/workspace.py) | Original source, the host copy of the playground, source snapshots and their diffs, and the cache of files exported from images. |
 | Execution | [`execution/figures.py`](../src/abc_harness/execution/figures.py) | Stage results and selected raw runs, execute figure scripts and archive images and logs. |
-| Execution | [`execution/cleanup.py`](../src/abc_harness/execution/cleanup.py) | Preview or remove eligible scratch files and old unexecuted tasks. |
+| Execution | [`execution/cleanup.py`](../src/abc_harness/execution/cleanup.py) | List and remove what is not kept (working files, tasks that ran no plan, crash leftovers), or a named task or tuning run. |
 | Execution | [`execution/export.py`](../src/abc_harness/execution/export.py) | `abc-harness export`: packages the source snapshot the latest batch ran with the plan, diff, and validation result. |
 | Execution | [`execution/money.py`](../src/abc_harness/execution/money.py) | Convert recorded costs to yen for display. |
 | Execution | [`execution/limits.py`](../src/abc_harness/execution/limits.py) | Track active time, model calls and estimated cloud spend. |
@@ -143,9 +143,9 @@ The summary keeps the facts the agent established (source locations, formulas, c
 design), so the agent searches `history.md` for a specific passage instead of rereading it.
 
 Each chat request has its own approval and limits. The session supplies earlier
-task context and read-only access to those tasks. A task's artifact directory
-starts under `runs/.tmp/` and moves to `runs/<task_id>/` (same file system, one
-rename) when its first approved run starts; a task that never runs one is
-removed when its session ends ([what is kept](project-spec.md#what-each-task-saves)). The judge reads the saved
+task context and read-only access to those tasks. A task that started no
+approved run moves under its session when it ends and is removed when the
+session ends; a kept task loses only its working files
+([what is kept](project-spec.md#what-each-task-saves)). The judge reads the saved
 answer and evidence. Tuning questions also supply reference points, reading-tool
 results and the number of proposed plans. See the [artifact guide](../README.md#what-a-task-directory-holds).

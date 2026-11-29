@@ -41,13 +41,13 @@ def experiment(answer="The 60 s delay raised the stale rate."):
     return [tool_turn("propose_plan", blocksim_plan()), write_metrics("blocksim"), run_last_proposed, text_turn(answer)]
 
 
-def chat(tmp_path, model, inputs, runner=None, show_answers=True):
+def chat(tmp_path, model, inputs, runner=None, show_answers=True, keep_replies=False):
     runner = runner or FakeRunner()
     out = []
     sessions = []
 
     def new_session():
-        sessions.append(ChatSession(tmp_path / "runs"))
+        sessions.append(ChatSession(tmp_path / "runs", keep_replies=keep_replies))
         return sessions[-1]
 
     def review(plan):
@@ -68,15 +68,32 @@ def earlier_task_id(messages):
     return re.search(r"### Task 1: `([^`]+)`", messages[0]["content"]).group(1)
 
 
+def test_replies_are_removed_when_the_chat_ends_unless_kept(tmp_path):
+    seen = []
+
+    def run(*lines, keep_replies=False):
+        model = ScriptedModel([text_turn("A plain answer.")])
+        _, out, (session,) = chat(tmp_path / str(len(seen)), model, Inputs(*lines), keep_replies=keep_replies)
+        reply = session.turns[0]
+        log = [json.loads(line) for line in (session.dir / "session.jsonl").read_text().splitlines()]
+        seen.append((reply.artifact_dir.exists(), log[0]["answer"], out))
+
+    run("What is selfish mining?", "/quit")
+    run("What is selfish mining?", "/keep", "/quit")
+    run("What is selfish mining?", "/quit", keep_replies=True)
+    assert [s[:2] for s in seen] == [(False, "A plain answer."), (True, "A plain answer."), (True, "A plain answer.")]
+    assert any("replies will be kept" in line for line in seen[1][2])
+
+
 def test_each_request_is_a_task_and_the_next_one_remembers_it(tmp_path):
     model = ScriptedModel([*experiment(), tool_turn("read_file", {"path": "x"}), text_turn("Base was lower.")])
     inputs = Inputs("Does delay raise the stale rate?", "approve", "Which configuration was lower?", "/quit")
-    status, out, (session,) = chat(tmp_path, model, inputs)
+    status, out, (session,) = chat(tmp_path, model, inputs, keep_replies=True)
     assert status == 0
     assert [t.status for t in session.turns] == ["completed", "not_executed"]
     first, second = session.turns
     assert first.artifact_dir != second.artifact_dir and (second.artifact_dir / "report.md").exists()
-    # A task with a plan stays in runs/; a chat reply moves under its session, with all its files.
+    # A task that ran a plan stays in runs/; a chat reply moves under its session, with all its files.
     assert first.artifact_dir == tmp_path / "runs" / first.task_id and not first.is_reply
     assert second.artifact_dir == session.dir / "replies" / second.task_id and second.is_reply
     assert not (tmp_path / "runs" / second.task_id).exists() and (second.artifact_dir / "trace.jsonl").exists()
@@ -95,6 +112,7 @@ def test_each_request_is_a_task_and_the_next_one_remembers_it(tmp_path):
     log = [json.loads(line) for line in (session.dir / "session.jsonl").read_text().splitlines()]
     assert [(e["turn"], e["task_id"]) for e in log] == [(1, first.task_id), (2, second.task_id)]
     assert [e["reply"] for e in log] == [False, True] and log[1]["task_dir"] == str(second.artifact_dir)
+    assert log[1]["answer"] == "Base was lower."
     assert "The 60 s delay raised the stale rate." in [line.strip() for line in out]
     assert any("── Run statistics" in line for line in out)
 
@@ -134,7 +152,7 @@ def test_slash_commands(tmp_path):
     joined = "\n".join(out)
     assert HELP in out and "No task yet in this conversation." in out and "/paper" not in HELP
     assert "unknown command /paper" in joined and "unknown command /bogus" in joined  # papers come from the library
-    assert "1. " in joined and "reply (no plan)  scripted-model  hello" in joined
+    assert "1. " in joined and "reply (no run)  scripted-model  hello" in joined
     assert sessions[1].turns == []
 
 
@@ -214,7 +232,7 @@ def test_model_command_shows_and_switches_the_model_for_following_tasks(tmp_path
     assert "Model: claude-opus-5-5\nModels:\n  claude-opus-5-5\n  deepseek-v4-pro\n  deepseek-flash (needs" in joined
     assert "! deepseek-flash needs DEEPSEEK_API_KEY in .env" in joined
     assert "The following tasks use deepseek-v4-pro. It cannot see images" in joined
-    assert used == ["deepseek-v4-pro"] and "reply (no plan)  deepseek-v4-pro  hello" in joined
+    assert used == ["deepseek-v4-pro"] and "reply (no run)  deepseek-v4-pro  hello" in joined
 
 
 def test_effort_command_sets_the_effort_for_following_tasks_and_records_it(tmp_path):
@@ -233,7 +251,7 @@ def test_effort_command_sets_the_effort_for_following_tasks_and_records_it(tmp_p
 
     out = []
     inputs = Inputs("/effort", "/effort extreme", "/effort LOW", "hello", "/tasks", "/quit")
-    run_chat(lambda: ChatSession(tmp_path / "runs"), turn, inputs, out.append, models=models)
+    run_chat(lambda: ChatSession(tmp_path / "runs", keep_replies=True), turn, inputs, out.append, models=models)
     joined = "\n".join(out)
     assert "Effort: high\nLevels: low, medium, high, xhigh, max" in joined
     assert "! unknown effort 'extreme'" in joined
@@ -263,7 +281,7 @@ def test_status_command_shows_settings_tasks_and_cost(tmp_path):
     assert "Model: claude-opus-5-5, effort medium (for the following tasks)" in before
     assert "Limits per task: 7200 s of active runtime, 500 LLM calls" in before
     assert "Tasks: none yet" in before and "Models this chat (since it started; /quit ends it): no model call yet" in before
-    assert "Tasks with a plan: 0; replies without a plan: 1; /tasks lists both" in after
+    assert "Tasks that ran a plan: 0; replies: 1; /tasks lists both" in after
     assert "Models this chat" in after and "no model call yet" not in after
     assert "Modal this chat: an estimated JPY 0.0" in after
 

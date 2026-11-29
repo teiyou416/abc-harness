@@ -8,10 +8,13 @@ agent's final answer. The earlier artifact directories are readable at
 `previous/<task_id>/`. `runs/sessions/<session_id>/session.jsonl` lists the
 session's tasks in order.
 
-A task that ends without proposing a plan is a chat reply: once it ends, its
-artifact directory moves to `runs/sessions/<session_id>/replies/<task_id>/`, so
-`runs/` itself holds only tasks with a plan. A task with a plan never moves,
-so its paths stay valid while it runs.
+A task that ends without starting an approved run is a chat reply: once it
+ends, its artifact directory moves to `runs/sessions/<session_id>/replies/<task_id>/`,
+where the session's later tasks can still read it, and `close()` removes it when
+the conversation ends, unless the researcher keeps the session's replies
+(`--keep-replies` or `/keep`). `session.jsonl` keeps every request's question and
+final answer either way. A task that ran a plan never moves, so its paths stay
+valid while it runs, and it is kept (docs/project-spec.md, "What each task saves").
 """
 
 from __future__ import annotations
@@ -26,11 +29,12 @@ from typing import Any
 
 from abc_harness.agent.loop import run_agent_task
 from abc_harness.agent.model import ModelClient
+from abc_harness.execution.cleanup import ACTIVE_FILE, mark_active
 from abc_harness.execution.figures import load_index
 from abc_harness.execution.limits import Budget
 from abc_harness.execution.report import metric_rows
 from abc_harness.execution.runner import Runner
-from abc_harness.execution.task import DecideFn, RunRecord, new_task_id
+from abc_harness.execution.task import DecideFn, RunRecord, new_task_id, ran_a_plan
 from abc_harness.literature.library import Literature
 from abc_harness.planning.plan import Plan
 from abc_harness.tools.base import AskFn
@@ -52,17 +56,25 @@ class Turn:
 
     @property
     def is_reply(self) -> bool:
-        """A chat reply: the task proposed no plan."""
-        return not _has_plan(self.artifact_dir)
+        """A chat reply: the task started no approved run, so it is not kept."""
+        return not ran_a_plan(self.artifact_dir)
 
 
 class ChatSession:
-    def __init__(self, runs_root: Path) -> None:
+    def __init__(self, runs_root: Path, keep_replies: bool = False) -> None:
         self.runs_root = runs_root
         self.session_id = new_task_id()
         self.dir = runs_root / "sessions" / self.session_id
         self.dir.mkdir(parents=True)
+        mark_active(self.dir)  # /clean in another window leaves this session's replies alone
         self.turns: list[Turn] = []
+        self.keep_replies = keep_replies
+
+    def close(self) -> None:
+        """End the conversation: remove its chat replies unless the researcher keeps them. Safe to call twice."""
+        if not self.keep_replies:
+            shutil.rmtree(self.dir / "replies", ignore_errors=True)
+        (self.dir / ACTIVE_FILE).unlink(missing_ok=True)
 
     def run_turn(
         self,
@@ -109,9 +121,9 @@ class ChatSession:
         return turn
 
     def _file(self, artifact_dir: Path) -> Path:
-        """Where an ended task's artifact directory belongs: unchanged for a task with a plan, under the session's
-        `replies/` for a chat reply."""
-        if _has_plan(artifact_dir) or not artifact_dir.exists():
+        """Where an ended task's artifact directory belongs: unchanged for a task that ran a plan, under the
+        session's `replies/` for a chat reply."""
+        if ran_a_plan(artifact_dir) or not artifact_dir.exists():
             return artifact_dir
         replies = self.dir / "replies"
         replies.mkdir(exist_ok=True)
@@ -122,7 +134,7 @@ class ChatSession:
         line = {"ts": datetime.now().astimezone().isoformat(timespec="seconds"), "turn": len(self.turns),
                 "question": turn.question, "task_id": turn.task_id, "task_dir": str(turn.artifact_dir),
                 "status": turn.status, "stop_reason": turn.stop_reason, "model": turn.model, "effort": turn.effort,
-                "reply": turn.is_reply}  # fmt: skip
+                "reply": turn.is_reply, "answer": turn.summary}  # fmt: skip
         with (self.dir / "session.jsonl").open("a", encoding="utf-8") as f:
             f.write(json.dumps(line, ensure_ascii=False) + "\n")
 
@@ -178,11 +190,6 @@ def _describe(number: int, turn: Turn) -> list[str]:
             answer = answer[:MAX_ANSWER_CHARS] + f" [cut; the full answer is in previous/{turn.task_id}/report.md]"
         lines.append(f"Your final answer then: {answer}")
     return lines
-
-
-def _has_plan(artifact_dir: Path) -> bool:
-    plans = artifact_dir / "plans"
-    return plans.is_dir() and any(plans.iterdir())
 
 
 def _one_line(text: str, limit: int = 160) -> str:

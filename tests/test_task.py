@@ -169,8 +169,9 @@ def test_cli_rejection_starts_no_container(write_plan, tmp_path, monkeypatch, ca
     code = cli.main(["run", str(write_plan()), "--runs-dir", str(tmp_path / "runs"), "--runner", "docker"])
     out = capsys.readouterr().out
     assert code == 0
-    assert "No simulation was run." in out
-    assert "Artifacts: " in out
+    # A rejected plan ran nothing, so the task is not kept.
+    assert "No plan ran, so the task is not kept" in out and "Artifacts: " not in out
+    assert not any(p.is_dir() and not p.name.startswith(".") for p in (tmp_path / "runs").iterdir())
 
 
 def test_the_task_keeps_the_versions_file_of_each_image_it_ran(write_plan, tmp_path):

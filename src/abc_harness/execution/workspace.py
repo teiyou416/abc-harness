@@ -7,6 +7,8 @@
     workspace/snapshots/<sha256>/        a plan version's source snapshot: what its runs copy
     workspace/runs/<run_id>/             one copy per simulation run, removed after its output is saved
 
+The playground's host copy and scratch/ are working state: they are removed when the task ends.
+
 The agent changes source only in its playground (docs/project-spec.md, "Playground"). At `propose_plan` the
 harness takes a source snapshot of the plan's simulator from the host copy; approval covers its hash, and every
 run, the validation check, and export use that snapshot (AGENTS.md hard rules 3 and 4).
@@ -25,6 +27,8 @@ from abc_harness.execution.runner import Runner
 from abc_harness.simulators import REPO_ROOT, get_simulator
 
 PLAYGROUND = "playground"
+SCRATCH = "scratch"
+WORKING_DIRS = (PLAYGROUND, SCRATCH)  # working state, removed when a kept task ends; never evidence
 SCRIPT = f"{PLAYGROUND}/analysis/metrics.py"  # the metric script's host copy, under the workspace
 EXAMPLE_METRICS = REPO_ROOT / "examples" / "metrics"  # copied to /work/analysis/examples/ for the agent to start from
 
@@ -58,7 +62,7 @@ class Workspace:
 
     @property
     def scratch_dir(self) -> Path:
-        return self.root / "scratch"
+        return self.root / SCRATCH
 
     @property
     def originals_dir(self) -> Path:
@@ -75,6 +79,12 @@ class Workspace:
         cached_export(self.runner, self.export_cache, image, get_simulator(simulator_name).source_path_in_image, path)
         self.images[simulator_name] = image
         return path
+
+    def remove_working_files(self) -> None:
+        """Remove the playground's host copy and the scratch files once the task has ended: the evidence is the
+        original source, the snapshots that ran, the kept metric scripts, and the sandbox logs."""
+        for name in WORKING_DIRS:
+            shutil.rmtree(self.root / name, ignore_errors=True)
 
     def prepare_playground(self, images: dict[str, str]) -> None:
         """The host copy the playground opens from: every simulator's original source, on first use."""

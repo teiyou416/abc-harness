@@ -19,7 +19,18 @@ from typing import Any
 
 from abc_harness.agent.model import EFFORTS, MODELS, efforts_of
 from abc_harness.agent.session import ChatSession, Turn
-from abc_harness.execution.cleanup import LARGE_RUNS_BYTES, apply_cleanup, describe, dir_size, human_size, plan_cleanup
+from abc_harness.execution.cleanup import (
+    LARGE_RUNS_BYTES,
+    CleanupError,
+    apply_cleanup,
+    describe,
+    dir_size,
+    human_size,
+    kept_tasks,
+    plan_cleanup,
+    plan_task_removal,
+    plan_tuning_removal,
+)
 from abc_harness.execution.money import jpy, to_jpy
 from abc_harness.execution.results import results_root, write_index
 from abc_harness.interfaces.console import (
@@ -41,7 +52,8 @@ HELP = """Type a research request and press Enter (Alt+Enter for a new line). Ea
   /auto [on|off]  approve every plan without asking (auto mode), or ask again; shows the mode without an argument
   /status         show the model, effort, limits, tasks, estimated cost, and disk use
   /judge [n]      ask a model whether task n's answer (default: the latest with a plan) follows from its results
-  /clean [days]   free disk space: list sandbox files (and with days, unrun tasks older than that), then ask
+  /clean          free disk space: list what can go, then ask; /clean --task <id> or --tuning <id> deletes one
+  /keep           keep this conversation's replies (tasks that ran no plan) when it ends
   /new            start a new conversation; the agent forgets the earlier tasks
   /help           show this help
   /quit           leave (or Ctrl-D)
@@ -90,6 +102,7 @@ def run_chat(
     """Run the conversation until the researcher leaves. Returns the exit status.
 
     `auto["on"]` is auto mode: the turn approves every plan without asking. /auto switches it.
+    Each session is closed when it ends (/quit, /new, or an error), which removes its replies unless kept.
 
     `show_answers` prints each final answer after its task; leave it off when the live output already shows it.
     `limits` returns the active runtime limit in seconds and the LLM call limit that each following task gets.
@@ -98,7 +111,22 @@ def run_chat(
     write(f"Conversation {session.session_id} (log: {session.dir / 'session.jsonl'}). /help lists the commands.")
     size = dir_size(session.runs_root)
     if size > LARGE_RUNS_BYTES:
-        write(f"{session.runs_root} uses {human_size(size)}; /clean lists what can be removed.")
+        write(_disk_note(session.runs_root, size))
+    current = [session]  # the session to close when the chat ends, however it ends
+    try:
+        return _converse(current, new_session, run_turn, read, write, show_answers, models, limits, judge, skills,
+                         spend, auto)  # fmt: skip
+    finally:
+        current[0].close()
+
+
+def _converse(
+    current: list[ChatSession], new_session: Callable[[], ChatSession], run_turn: Callable[[ChatSession, str], Turn],
+    read: Read, write: Write, show_answers: bool, models: ModelControl | None,
+    limits: Callable[[], tuple[float, int]] | None, judge: Callable[[Path], None] | None, skills: SkillControl | None,
+    spend: Spend | None, auto: dict[str, bool] | None,
+) -> int:
+    session = current[0]
     while True:
         try:
             line = read(PROMPT).strip()
@@ -122,8 +150,12 @@ def run_chat(
                 _judge_command(session, argument.strip(), judge, write)
             elif command == "/clean":
                 _clean_command(session.runs_root, argument.strip(), read, write)
+            elif command == "/keep":
+                session.keep_replies = True
+                write(f"This conversation's replies will be kept in {session.dir / 'replies'}/ when it ends.")
             elif command == "/new":
-                session = new_session()
+                session.close()
+                session = current[0] = new_session()
                 write(f"New conversation {session.session_id}; earlier tasks are forgotten.")
             elif command == "/model":
                 write(_model_command(models, argument.strip()))
@@ -169,7 +201,7 @@ def _auto_command(auto: dict[str, bool] | None, argument: str) -> str:
 def _task_list(session: ChatSession) -> str:
     if not session.turns:
         return "No task yet in this conversation."
-    rows = [f"{i}. {t.task_id}  {'reply (no plan)' if t.is_reply else t.status}  {t.model}{f' ({t.effort})' if t.effort else ''}  "
+    rows = [f"{i}. {t.task_id}  {'reply (no run)' if t.is_reply else t.status}  {t.model}{f' ({t.effort})' if t.effort else ''}  "
             f"{' '.join(t.question.split())[:60]}"
             for i, t in enumerate(session.turns, 1)]  # fmt: skip
     return "\n".join(rows)
@@ -190,6 +222,8 @@ def _status(
         seconds, calls = limits()
         lines.append(f"Limits per task: {seconds:g} s of active runtime, {calls} LLM calls")
     lines.append(f"Disk: {session.runs_root} uses {human_size(dir_size(session.runs_root))}; /clean frees space")
+    if session.keep_replies:
+        lines.append("Replies: kept when this conversation ends")
     if spend is not None:
         lines += spend.lines()
     if not session.turns:
@@ -201,7 +235,7 @@ def _status(
             counts[t.status] = counts.get(t.status, 0) + 1
     tasks = sum(counts.values())
     by_status = f" ({', '.join(f'{n} {s}' for s, n in counts.items())})" if tasks else ""
-    lines.append(f"Tasks with a plan: {tasks}{by_status}; replies without a plan: {len(session.turns) - tasks}; "
+    lines.append(f"Tasks that ran a plan: {tasks}{by_status}; replies: {len(session.turns) - tasks}; "
                  "/tasks lists both")  # fmt: skip
     return "\n".join(lines)
 
@@ -220,7 +254,7 @@ def _judge_command(
     else:
         planned = [t for t in session.turns if not t.is_reply]
         if not planned:
-            write("! no task in this conversation has a plan to judge")
+            write("! no task in this conversation ran a plan to judge")
             return
         turn = planned[-1]
     judge(turn.artifact_dir)
@@ -276,10 +310,12 @@ def judge_task(
 
 
 def _clean_command(runs_root: Path, argument: str, read: Read, write: Write) -> None:
-    try:
-        days = float(argument) if argument else None
-    except ValueError:
-        write(f"! /clean takes a number of days, not {argument!r}")
+    words = argument.split()
+    task = tuning = None
+    if len(words) == 2 and words[0] in ("--task", "--tuning"):
+        task, tuning = (words[1], None) if words[0] == "--task" else (None, words[1])
+    elif words:
+        write(f"! /clean takes nothing, --task <task_id>, or --tuning <run_id>, not {argument!r}")
         return
 
     def confirm() -> bool:
@@ -288,27 +324,60 @@ def _clean_command(runs_root: Path, argument: str, read: Read, write: Write) -> 
         except (EOFError, KeyboardInterrupt):
             return False
 
-    clean_runs(runs_root, days, confirm, write)
+    clean_runs(runs_root, confirm, write, task=task, tuning=tuning)
 
 
 def clean_runs(
-    runs_root: Path, older_than_days: float | None, confirm: Callable[[], bool], write: Write = print,
-    dry_run_hint: str = "Nothing was removed.",
+    runs_root: Path, confirm: Callable[[], bool], write: Write = print, dry_run_hint: str = "Nothing was removed.",
+    task: str | None = None, tuning: str | None = None,
 ) -> int:
-    """List what a cleanup would remove, and remove it only if `confirm()` says yes. Returns the exit status."""
-    removals = plan_cleanup(runs_root, older_than_days)
+    """List what a cleanup would remove (or, named, one kept task or one tuning run's tasks), and remove it only
+    if `confirm()` says yes. Returns the exit status."""
+    try:
+        if task is not None:
+            removals = plan_task_removal(runs_root, task)
+        elif tuning is not None:
+            removals = plan_tuning_removal(runs_root, tuning)
+        else:
+            removals = plan_cleanup(runs_root)
+    except CleanupError as e:
+        write(f"! {e}")
+        return 2
     if not removals:
-        write(f"Nothing to remove in {runs_root}.")
+        write(_nothing_to_remove(runs_root, tuning))
         return 0
-    write(f"These can be removed from {runs_root} (raw output, plans, approvals, traces, and reports of other "
-          "tasks are kept):")  # fmt: skip
+    if task is not None or tuning is not None:
+        write(f"This deletes evidence from {runs_root}; it cannot be undone (a copy in results/ stays):")
+    else:
+        write(f"These can be removed from {runs_root} (the kept tasks' evidence stays):")
     for line in describe(removals, runs_root):
         write(line)
     if not confirm():
         write(dry_run_hint)
         return 0
-    write(f"Removed {human_size(apply_cleanup(removals))}.")
+    freed = apply_cleanup(removals)
+    if task is not None and (root := results_root(runs_root)).is_dir():
+        write_index(root)  # the index marks the task's source as deleted
+    write(f"Removed {human_size(freed)}.")
     return 0
+
+
+def _nothing_to_remove(runs_root: Path, tuning: str | None) -> str:
+    if tuning is not None:
+        return f"Tuning run {tuning} holds no task directories."
+    kept = kept_tasks(runs_root)
+    return (f"Nothing to remove in {runs_root}: it holds {len(kept)} kept tasks "
+            f"({human_size(sum(dir_size(t) for t in kept))}), the evidence of plans that ran. "
+            "/clean --task <task_id> deletes one; /clean --tuning <run_id> deletes a tuning run's tasks.")
+
+
+def _disk_note(runs_root: Path, size: int) -> str:
+    """At the start of a chat with a large runs/: where the space goes."""
+    removable = sum(r.size for r in plan_cleanup(runs_root))
+    if removable:
+        return f"{runs_root} uses {human_size(size)}; {human_size(removable)} can be removed: /clean lists it."
+    return (f"{runs_root} uses {human_size(size)}, almost all of it the evidence of {len(kept_tasks(runs_root))} kept "
+            "tasks; /clean --task <task_id> deletes one.")
 
 
 def _model_command(models: ModelControl | None, name: str) -> str:

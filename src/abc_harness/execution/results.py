@@ -99,12 +99,13 @@ def write_index(root: Path) -> None:
         figures = len(list((folder / "figures").glob("*.png"))) if (folder / "figures").is_dir() else 0
         rows.append(f"| [{folder.name}]({folder.name}/answer.md) | {_cell(info.get('question', ''))} | "
                     f"{info.get('status', '')} | {_score(Path(info.get('source', '')))} | {figures} | "
-                    f"`{info.get('source', '')}` |")  # fmt: skip
+                    f"`{info.get('source', '')}`{_deleted(info.get('source', ''))} |")  # fmt: skip
     lines = [
         "# Results",
         "",
         "Copies of each executed task's answer, report, results, and figures. The evidence (raw output, plans,",
         "approvals, trace) stays in the source directory; links in a copied report.md to raw output point there.",
+        "A source marked deleted was removed with `abc-harness clean --task`; its copy here has no evidence left.",
         "Rebuild this folder with `abc-harness results`.",
         "",
         "| Folder | Question | Status | Judge | Figures | Source |",
@@ -112,6 +113,11 @@ def write_index(root: Path) -> None:
         *rows,
     ]
     (root / "README.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _deleted(source: str) -> str:
+    """A note for a task the researcher deleted: its evidence is gone, and only this copy is left."""
+    return "" if not source or Path(source).exists() else " (deleted: no evidence left)"
 
 
 def _score(task_dir: Path) -> str:

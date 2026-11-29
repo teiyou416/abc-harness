@@ -89,3 +89,17 @@ def test_the_edits_go_to_code_and_a_rebuild_writes_the_index_once(write_plan, tm
     code = next(f for f in folders if f.name.endswith(first.name.rsplit("-", 1)[-1])) / "code"
     assert (code / "edits-abc123.diff").read_text() == "+ withhold blocks\n"
     assert not list(code.glob("validation*"))
+
+
+def test_a_tuning_task_is_not_copied(tmp_path):
+    from doubles.scripted_model import ScriptedModel, run_last_proposed, text_turn, tool_turn, write_metrics
+    from test_literature import blocksim_plan
+
+    from abc_harness.agent.loop import run_agent_task
+
+    runs = tmp_path / "runs"
+    steps = [tool_turn("propose_plan", blocksim_plan()), write_metrics("blocksim"), run_last_proposed, text_turn("Done.")]
+    result = run_agent_task("q", ScriptedModel(steps), FakeRunner(), lambda q: "", approve, runs_root=runs,
+                            publish_results=False)  # fmt: skip
+    assert result.status == "completed" and (result.artifact_dir / "plan.json").exists()
+    assert not results_root(runs).exists()

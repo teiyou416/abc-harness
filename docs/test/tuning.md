@@ -52,8 +52,9 @@ its first run starts a new baseline.
 | Tasks | test set 1: Q1 to Q6 (questions), P1 to P3 (parameters only), C1 and C2 (code edits); test set 0, without the questions, through `tune-20261127-134228` |
 | Repetitions | one per task |
 
-The CLI default for `tune` is still `claude-sonnet-5-5` at high effort. Pass
-`--model deepseek-flash` to reproduce the later series. The judge may share the
+`tune` uses `deepseek-flash` at high effort unless `--model` or `--effort` says
+otherwise; `.env` does not change it, so runs stay comparable. The earlier
+series ran with `--model claude-sonnet-5-5`. The judge may share the
 agent’s provider. Changing a fixed setting starts a new baseline: write a run under a new
 heading and say why.
 

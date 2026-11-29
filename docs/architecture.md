@@ -121,10 +121,12 @@ raw runs requested. See the [plot helpers](../docker/analysis/abcplot.py).
 
 Modal builds from the repository Dockerfiles in the researcher's account.
 Simulation runs execute in parallel up to the runner limit, returning only `out/` and
-the rewritten source files. On Modal a task reuses one playground sandbox, closed
+the rewritten source files; a run's sandbox lives for its timeout plus time to move
+its files. On Modal a task reuses one playground sandbox, closed
 during human waits and reopened from the host copy (losing `/work/scratch`); Docker
 runs each playground command in a fresh container with `/work/scratch` persisted on
-the host. Both runners archive command logs under `sandbox/`, block network access,
+the host. Playground commands start in `/work/scratch`. Both runners archive command
+logs under `sandbox/`, block network access,
 and tag resources by task for cleanup.
 PDF parsing ([Dockerfile](../docker/mineru/Dockerfile)) has a separate timeout and a cache keyed by image and PDF digest.
 Files the harness exports from an image (each simulator's original source, its revision, and the image's

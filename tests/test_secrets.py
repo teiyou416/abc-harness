@@ -75,7 +75,7 @@ def test_the_default_model_and_effort_come_from_env_unless_given(tmp_path):
     assert _defaults(tmp_path, env, ("chat",)) == ("claude-sonnet-5-5", "max")
     assert _defaults(tmp_path, env, ("ask", "q", "--model", "claude-opus-5-5", "--effort", "low")) == (
         "claude-opus-5-5", "low")  # fmt: skip
-    assert _defaults(tmp_path, env, ("tune",)) == ("claude-sonnet-5-5", "high")  # tuning keeps its fixed model
+    assert _defaults(tmp_path, env, ("tune",)) == ("deepseek-flash", "high")  # tuning keeps its fixed model
 
 
 def test_a_wrong_default_in_env_names_the_line_to_fix(tmp_path):

@@ -45,6 +45,14 @@ def test_without_a_pattern_it_lists_files_by_name(ctx):
     assert "No file matches." in search(ctx, path="task/sim", glob="*.py")
 
 
+@pytest.mark.parametrize("path", ["task", "task/", "examples", "examples/"])
+def test_read_file_lists_the_top_of_task_and_examples(ctx, path):
+    result = HANDLERS["read_file"](ctx, {"path": path})
+    assert result.startswith(f"[{path}: directory, ")
+    if path.startswith("task"):
+        assert "sim/" in result.splitlines()
+
+
 def test_case_and_result_limits(ctx):
     assert "No line matches." in search(ctx, path="task/sim", pattern="num_of_nodes")
     assert "[2 matching lines" in search(ctx, path="task/sim", pattern="num_of_nodes", ignore_case=True)

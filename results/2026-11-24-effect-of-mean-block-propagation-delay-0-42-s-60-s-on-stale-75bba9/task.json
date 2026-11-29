@@ -1,7 +1,0 @@
-{
-  "task_id": "20261124-142225-75bba9",
-  "source": "/Users/teiyou/dev/abc-harness/runs/20261124-142225-75bba9",
-  "title": "Effect of mean block propagation delay (0.42 s → 60 s) on stale rate and largest miner's share",
-  "question": "Three miners hold 50%, 20% and 30% of the hash power. How do the stale rate and the largest miner's share of main-chain blocks change when the mean block propagation delay grows from 0.42 s to 60 s?",
-  "status": "completed"
-}

@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Try one configuration in the playground the way run_plan runs it (installed as /usr/local/bin/abc-try).
 
-Usage: abc-try <simulator> '<parameters as a JSON object>' [seed]
+Usage: abc-try [--original] <simulator> '<parameters as a JSON object>' [seed]
 
-It copies /work/src/<simulator> into a fresh run folder /work/scratch/try/<simulator>-<n>/, writes params.json,
-and runs the simulator's harness entrypoint there, which writes the parameters and seed into that copy, runs the
-simulator, and leaves the raw output in out/. When /work/analysis/metrics.py exists, it then measures the run as
-run_plan does: the raw output and params.json at /data, the script run with the analysis environment's Python,
-and /out/metrics.json printed. Nothing here counts as a result.
+It copies /work/src/<simulator> (with --original, the unchanged /work/original/<simulator>, for a baseline) into
+a fresh run folder /work/scratch/try/<simulator>-<n>/, writes params.json, and runs the simulator's harness
+entrypoint there, which writes the parameters and seed into that copy, runs the simulator, and leaves the raw
+output in out/. Then it removes the copy, keeping out/ and params.json, as run_plan keeps only the raw output.
+When /work/analysis/metrics.py exists, it measures the run as run_plan does: the raw output and params.json at
+/data, the script run with the analysis environment's Python, and /out/metrics.json printed. /data and /out are
+emptied before each measurement, so look at an earlier run's output in its own out/. Nothing here counts as a
+result.
 """
 
 from __future__ import annotations
@@ -18,7 +21,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-SOURCE, SCRATCH, ANALYSIS = Path("/work/src"), Path("/work/scratch"), Path("/work/analysis")
+SOURCE, ORIGINAL = Path("/work/src"), Path("/work/original")
+SCRATCH, ANALYSIS = Path("/work/scratch"), Path("/work/analysis")
 DATA, OUT = Path("/data"), Path("/out")
 ANALYSIS_PYTHON = "/opt/analysis/bin/python"
 TAIL_LINES = 15
@@ -34,7 +38,17 @@ def empty(folder: Path) -> None:
         shutil.rmtree(child) if child.is_dir() and not child.is_symlink() else child.unlink()
 
 
+def writable(folder: Path) -> None:
+    """Let the owner write every file and folder of a copy: /work/original is read-only, and a copy keeps its modes,
+    so the entrypoint could not write the parameters into it."""
+    for path in [folder, *folder.rglob("*")]:
+        if not path.is_symlink():
+            path.chmod(path.stat().st_mode | 0o200)
+
+
 def main(argv: list[str]) -> int:
+    original = "--original" in argv
+    argv = [a for a in argv if a != "--original"]
     if len(argv) not in (2, 3):
         print(__doc__.split("\n\n")[1], file=sys.stderr)
         return 2
@@ -58,12 +72,15 @@ def main(argv: list[str]) -> int:
     n = 1 + max((int(p.name.rsplit("-", 1)[1]) for p in tries.glob(f"{simulator}-*") if p.name.rsplit("-", 1)[1].isdigit()),
                 default=0)  # fmt: skip
     run = tries / f"{simulator}-{n}"
-    shutil.copytree(SOURCE / simulator, run / "src")
+    shutil.copytree((ORIGINAL if original else SOURCE) / simulator, run / "src")
+    writable(run / "src")
     record = {"params": params, "seed": seed}
     (run / "params.json").write_text(json.dumps(record) + "\n", encoding="utf-8")
     code = subprocess.run([str(entrypoint)], cwd=run, check=False).returncode
+    shutil.rmtree(run / "src", ignore_errors=True)  # the copy (and SimBlock's large output.json): out/ is the result
     out = run / "out"
-    print(f"run folder: {run}\nentrypoint exit code: {code}")
+    source = "the original source" if original else "your source"
+    print(f"run folder: {run} (ran {source}; out/ and params.json kept)\nentrypoint exit code: {code}")
     print(f"--- end of out/stdout.txt ---\n{tail(out / 'stdout.txt')}")
     print(f"--- end of out/stderr.txt ---\n{tail(out / 'stderr.txt')}")
     files = sorted(p for p in out.iterdir() if p.is_file()) if out.is_dir() else []

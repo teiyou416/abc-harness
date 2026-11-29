@@ -191,6 +191,24 @@ def test_abc_try_runs_a_configuration_and_measures_it_like_run_plan(playground_r
     metrics = json.loads(outcome.output.split("exit code 0) ---\n", 1)[1])
     assert "stale_rate" in metrics
     assert back.changed == []  # the try ran on its own copy under scratch/
+    run = tmp_path / "scratch" / "try" / "blocksim-1"
+    assert sorted(p.name for p in run.iterdir()) == ["out", "params.json"]  # the copy is gone, the raw output kept
+
+
+def test_abc_try_runs_the_original_source_on_a_read_only_original(playground_runner, tmp_path):
+    host, original = _playground_host(playground_runner, tmp_path)
+    for path in [original, *original.rglob("*")]:
+        path.chmod(path.stat().st_mode & ~0o222)  # as Modal leaves /work/original
+    (host / "src" / "blocksim" / "Main.py").write_text("raise SystemExit('the edited source ran')\n")
+    command = """abc-try --original blocksim '{"simTime": 3600, "HASH_POWERS": [40, 60]}' 3"""
+    try:
+        outcome, _ = playground_runner.playground(PLAYGROUND_IMAGE, new_task_id(), "sandbox-1", host, original,
+                                                  tmp_path / "scratch", command, 300)  # fmt: skip
+    finally:
+        for path in [original, *original.rglob("*")]:
+            path.chmod(path.stat().st_mode | 0o200)
+    assert outcome.exit_code == 0, outcome.output
+    assert "ran the original source" in outcome.output and "entrypoint exit code: 0" in outcome.output
 
 
 def test_playground_timeout_removes_the_container(playground_runner, tmp_path):

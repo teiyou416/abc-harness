@@ -60,8 +60,8 @@ history.
   all agreed by `deepseek-v4-pro` on 2026-11-27). [M5.2]
 - `abc-harness tune` (`make tune`) runs [test set 1](test/testset_1.md)
   unattended, approving every proposed plan and recording metrics for
-  [tuning.md](test/tuning.md); its CLI default is `claude-sonnet-5-5`, while
-  test set 1 runs pass `--model deepseek-flash`.
+  [tuning.md](test/tuning.md), with `deepseek-flash` at high effort unless
+  `--model` says otherwise (`.env` does not change it).
 - `make check` runs `ruff`, rulebook checks, and the offline suite; integration
   and live checks run under `make test-docker`, `make test-modal`, and
   `make test-live`.

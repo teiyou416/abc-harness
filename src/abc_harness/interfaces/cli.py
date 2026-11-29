@@ -63,6 +63,7 @@ def all_images() -> dict[str, tuple[str, Path, Path]]:
 DEFAULT_LIBRARY_DIR = Path("papers")
 DEFAULT_SKILLS_DIR = Path("skills")
 IMAGE_VERSIONS_DOC = Path("docs/image-versions.md")
+TUNE_AGENT = ("deepseek-flash", "high")  # the agent of the current tuning series (docs/test/tuning.md)
 # The researcher's defaults in .env, read but never written by the harness; --model and --effort override them.
 MODEL_SETTING, EFFORT_SETTING = "ABC_HARNESS_MODEL", "ABC_HARNESS_EFFORT"
 RUNNER_SETTING, RUNNERS, DEFAULT_RUNNER = "ABC_HARNESS_RUNNER", ("docker", "modal"), "modal"
@@ -144,9 +145,16 @@ def build_parser() -> argparse.ArgumentParser:
                      "(default: examples/metrics/<simulator>.py)")  # fmt: skip
     task_options(run)
 
-    def agent_options(p: argparse.ArgumentParser) -> None:
-        p.add_argument("--model", help=f"default: {MODEL_SETTING} in .env, else {DEFAULT_MODEL}")
-        p.add_argument("--effort", choices=EFFORTS, help=f"default: {EFFORT_SETTING} in .env, else {DEFAULT_EFFORT}")
+    def agent_options(p: argparse.ArgumentParser, fixed: tuple[str, str] | None = None) -> None:
+        """`fixed` is a (model, effort) pair that ignores .env, for runs that must compare with earlier ones."""
+        model_help = f"default: {fixed[0]}, whatever .env says" if fixed else \
+            f"default: {MODEL_SETTING} in .env, else {DEFAULT_MODEL}"  # fmt: skip
+        effort_help = f"default: {fixed[1]}, whatever .env says" if fixed else \
+            f"default: {EFFORT_SETTING} in .env, else {DEFAULT_EFFORT}"  # fmt: skip
+        p.add_argument("--model", help=model_help)
+        p.add_argument("--effort", choices=EFFORTS, help=effort_help)
+        if fixed:
+            p.set_defaults(model=fixed[0], effort=fixed[1])
         p.add_argument("--llm-call-limit", type=int, default=DEFAULT_LLM_CALL_LIMIT, help="per task")
         p.add_argument("--skills-dir", type=Path, default=DEFAULT_SKILLS_DIR, metavar="DIR",
                        help="your skills, one skills/<name>/SKILL.md each (default: skills)")  # fmt: skip
@@ -180,8 +188,8 @@ def build_parser() -> argparse.ArgumentParser:
     tune.add_argument("--judge-model", default="deepseek-v4-pro",
                       help="the judge; keep it the same across runs (default: deepseek-v4-pro)")  # fmt: skip
     tune.add_argument("--note", default="", help="the change under test, for the record")
-    agent_options(tune)
-    tune.set_defaults(model="claude-sonnet-5-5", effort="high", quiet=False)
+    agent_options(tune, fixed=TUNE_AGENT)  # tuning runs compare with each other, so .env does not move them
+    tune.set_defaults(quiet=False)
 
     results = sub.add_parser("results", help="rebuild results/: a readable copy of each executed task's answer, "
                                              "report, results, and figures")  # fmt: skip

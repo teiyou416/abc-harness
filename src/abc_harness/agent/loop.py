@@ -41,7 +41,10 @@ from abc_harness.tools.read_skill import SkillError, load_skills, record_skill, 
 PROMPT_FILES = ("SOUL.md", "rules.md", "compact.md")
 # The trace keeps the first TRACE_RESULT_CHARS of a tool result, but the whole of what the model saw from these
 # reading tools, so the judge can check an answer against what the agent read (agent/judge.py).
-READING_TOOLS = ("describe_simulator", "read_paper", "read_file", "search_papers", "search_files", "view_figure")
+# Tools whose results the trace keeps whole and the judge sees as what the agent read; run_command is how the agent
+# reads simulator source in its playground.
+READING_TOOLS = ("describe_simulator", "read_paper", "read_file", "search_papers", "search_files", "view_figure",
+                 "run_command")
 TRACE_RESULT_CHARS = 2000
 
 

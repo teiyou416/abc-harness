@@ -32,7 +32,7 @@ id = "Q4"
 kind = "question"
 title = "Cards: orphan and stale blocks in SimBlock and BlockSim"
 request = "Do SimBlock and BlockSim define orphan or stale blocks the same way?"
-reference = "SimBlock records blocks that lose a fork as orphans (SB-M4); BlockSim counts blocks off the longest chain at the end of a run as stale (BS-M3). Both metrics divide by all blocks. No plan."
+reference = "SimBlock records blocks that lose a fork as orphans (SB-M4); BlockSim counts blocks off the longest chain at the end of a run as stale (BS-M3). The rates differ in their denominators too: SimBlock's orphan_rate divides by the blocks listed in blockList.txt (the main chain and the orphans it recorded), BlockSim's stale_rate by every block mined. No plan."
 
 [[tasks]]
 id = "Q5"

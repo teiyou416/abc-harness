@@ -41,7 +41,10 @@ Runs through `tune-20261127-134228` used test set 0
 ([examples/tuning/tasks.toml](../../examples/tuning/tasks.toml): P1 to P3,
 C1, C2), kept for reference only. Later runs use
 [test set 1](testset_1.md), which adds six questions that need no simulation;
-its first run starts a new baseline.
+its first run starts a new baseline. On 2026-11-29 Q4's reference was corrected
+(the two rates have different denominators, as the cards and the source say), and
+the judge began to see what the agent read in its playground; Q4 scores from
+before that do not compare with later ones.
 
 ## Fixed settings
 

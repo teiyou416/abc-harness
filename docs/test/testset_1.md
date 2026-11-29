@@ -1,14 +1,13 @@
 # Test set 1
 
-The tasks every tuning run uses from now on (agreed 2026-11-27). It keeps the
-five simulation tasks of test set 0 and adds six questions that need no
+The tasks tuning runs use by default from now on (agreed 2026-11-27). It keeps
+the five simulation tasks of test set 0 and adds six questions that need no
 simulation: paper and term explanations, a question that only looks like an
 experiment, and one outside the simulators' scope.
 
 Test set 0 ([examples/tuning/tasks.toml](../../examples/tuning/tasks.toml):
 P1 to P3, C1, C2) stays for reference: every run in
-[tuning.md](tuning.md) up to `tune-20261127-004948` used it. It is no longer
-run.
+[tuning.md](tuning.md) through `tune-20261127-134228` used it.
 
 ## Status
 

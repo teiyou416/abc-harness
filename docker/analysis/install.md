@@ -17,5 +17,5 @@ RUN python -m venv /opt/analysis \
 The font cache is built at image build time in `/opt/mplconfig`, which every user may write (with the sticky bit), so
 scripts that run as `nobody` use it instead of rebuilding it with a warning.
 
-`abc-harness image build` checks after building that the playground image holds every version each run image
-holds (`versions.txt`), and fails on any difference.
+On a full build (`--only all`), `abc-harness image build` checks that the playground image holds every version
+recorded in each run image (`versions.txt`), and fails when any entry from a run image is missing.

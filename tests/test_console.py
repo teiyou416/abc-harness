@@ -66,6 +66,14 @@ def test_run_command_shows_a_terminal_prompt_until_the_next_action():
     assert "\r₿ Thinking" in screen.getvalue()
 
 
+def test_a_failing_sandbox_command_is_quiet_and_a_timeout_is_marked():
+    lines: list[str] = []
+    watcher = console.Console(lines.append, color=True, live=False)
+    watcher({"event": "sandbox_finished", "exit_code": 1, "timed_out": False})
+    watcher({"event": "sandbox_finished", "exit_code": None, "timed_out": True})
+    assert lines == ["\033[2m⎿ Exited with code 1\033[0m", "\033[31m! Sandbox command timed out\033[0m"]
+
+
 def test_a_search_shows_a_sweeping_light_until_the_next_action():
     lines: list[str] = []
     screen = io.StringIO()

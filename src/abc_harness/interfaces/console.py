@@ -158,6 +158,8 @@ class Console:
             return f"\033[32m{word}\033[0m" + line[len(word):]
         if line.startswith("!"):
             return f"\033[31m{line}\033[0m"
+        if line.startswith("⎿"):  # an outcome the agent sees and handles, not a harness error
+            return f"\033[2m{line}\033[0m"
         if line.startswith("●"):
             return f"\033[36m●\033[0m{line[1:]}"
         return line
@@ -198,9 +200,12 @@ class Console:
             return f"Parsing {Path(str(e.get('pdf', ''))).name}", []
         if kind == "sandbox_started":
             return _short(e.get("command", ""), 60) or "…", []
-        if kind == "sandbox_finished" and (e.get("timed_out") or e.get("exit_code") != 0):
-            reason = "timed out" if e.get("timed_out") else f"exited with code {e.get('exit_code')}"
-            return None, [f"! Sandbox command {reason}"]
+        if kind == "sandbox_finished" and e.get("timed_out"):
+            return None, ["! Sandbox command timed out"]
+        if kind == "sandbox_finished" and e.get("exit_code") != 0:
+            # A failing command in the playground is routine (grep finding nothing, a failing test); the agent
+            # reads the exit code itself, so the line stays quiet.
+            return None, [f"⎿ Exited with code {e.get('exit_code')}"]
         if kind == "figure_started":
             return f"Drawing figure {e.get('name', '')}", []
         if kind == "figure_finished":

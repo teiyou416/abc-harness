@@ -152,4 +152,33 @@ approved run moves under its session when it ends and is removed when the
 session ends; a kept task loses only its working files
 ([what is kept](project-spec.md#what-each-task-saves)). The judge reads the saved
 answer and evidence. Tuning questions also supply reference points, reading-tool
-results and the number of proposed plans. See the [artifact guide](../README.md#what-a-task-directory-holds).
+results and the number of proposed plans. See [what a task directory holds](#what-a-task-directory-holds).
+
+## What a task directory holds
+
+Start with `runs/<task_id>/report.md`. Match a configuration and seed to its entry
+in `results.json`, its raw files and the archived metric script named in the entry.
+To reproduce the measurement, run that script in the analysis environment with the raw run
+directory mounted read-only at `/data` and an empty writable directory at `/out`.
+Compare `/out/metrics.json` with that run's recorded values.
+
+| Path | Contents |
+|---|---|
+| `plan.toml`, `plan.json` | the plan file as written (run mode), and the most recently executed plan's canonical form, whose SHA-256 is the plan version |
+| `plans/` | every plan version proposed in the task |
+| `approvals.jsonl` | every decision, bound to a plan version |
+| `trace.jsonl` | every event, with active and waiting time and the stop reason |
+| `history.md` | (agent tasks) every message of every context window, with full tool results |
+| `figures/` | (agent tasks) each figure the agent drew: PNG, optional SVG, the script that drew it, its output, and `index.json` with the captions; the report shows them |
+| `literature.json`, `papers/` | (agent tasks) searches, found and opened library papers, full texts, PDFs and their parser output, viewed figures |
+| `manifest.json` | simulator commit, image ID, command, limits, PDF parses, and task status; `images` names each image the task ran and its versions file |
+| `images/<name>.txt` | what each image the task ran holds: Python and system packages, simulator commit |
+| `results.json`, `report.md` | per-run status and metrics, and the readable report |
+| `answer.md` | the agent's final answer on its own (also in `report.md` under "Agent summary"); the judge reads it |
+| `raw/<run_id>/` | the simulator's own output: `stdout.txt`, `blockList.txt`, `static.json` from SimBlock; `result.xlsx` and one CSV per sheet from BlockSim |
+| `changes/<run_id>.diff`, `changes/code-*.diff` | the parameter and seed edits applied to each run's source, and the diff of each source snapshot that ran (older tasks: `edits*.diff`) |
+| `analysis/` | archived metric and validation scripts identified by content hash |
+| `validation.json` | latest recorded validation verdict and runs when a validation check was performed |
+| `judge.jsonl` | on-demand or tuning judgments: score, reason, faulted sentences, judge model, prompt hash, tokens, and estimated cost |
+| `sandbox/` | every playground command and its output |
+| `workspace/` | `original/` (the simulator source copied from the run image, never changed), `playground/` (the host copy of the playground's `src/` and `analysis/`) and `scratch/` (the Docker playground's builds and trials), both removed when the task ends, `snapshots/` (each plan version's source snapshot, which its runs and `export` use), and `runs/` (each simulation run's source copy, removed after its output is saved) |

@@ -77,8 +77,9 @@ The package `src/abc_harness/` has one folder per layer: `agent/`, `tools/`,
 
 ## 5. Git, branches and commits
 
-This is a personal project with no remote CI and no pull requests. Two
-long-lived branches exist, and nobody commits to either directly.
+Pull requests into either long-lived branch run the GitHub Actions `check` job
+on Ubuntu 24.04. It installs the Python version in `.python-version`, runs
+`uv sync --locked`, and runs `make check`.
 
 | Branch | Holds | Receives changes from |
 |---|---|---|
@@ -91,13 +92,11 @@ The workflow for every change:
 1. `git switch dev && git switch -c feature/<name>`.
 2. Commit on the work branch. Before each commit, run `make check` and confirm
    with `git branch --show-current` that you are not on `main` or `dev`.
-3. When the work is done and tested, `git switch dev && git merge --no-ff feature/<name>`,
-   then delete the work branch. `--no-ff` keeps each piece of work visible as
-   one merge in the history.
-4. Merge `dev` into `main` only after `dev` passes `make check`, the Docker, Modal and
-   live tests that the merged work touches, and the demonstration of the
-   current milestone in `docs/development-plan.md`:
-   `git switch main && git merge --no-ff dev`.
+3. Open a pull request from the work branch into `dev`. After `check` passes,
+   merge with a merge commit to keep the change visible in history.
+4. Open a pull request from `dev` into `main` after the relevant Docker, Modal
+   and live tests and the current milestone demonstration pass. Merge with a
+   merge commit after `check` passes.
 
 Commit messages and content:
 

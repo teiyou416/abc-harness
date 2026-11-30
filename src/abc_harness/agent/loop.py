@@ -77,8 +77,12 @@ class Agent:
     @property
     def tool_specs(self) -> list[dict[str, Any]]:
         """The tools sent to the model. read_skill only when the researcher has skills: offered with none, a
-        model called it with the example name from its description."""
-        return [t for t in TOOLS if t["name"] != "read_skill" or self.tools.skills]
+        model called it with the example name from its description. view_figure only to a model that sees
+        images: offered to one that does not, it was called and refused (the tool still refuses if called)."""
+        hidden = {"read_skill"} if not self.tools.skills else set()
+        if not self.tools.sees_images:
+            hidden.add("view_figure")
+        return [t for t in TOOLS if t["name"] not in hidden]
 
     # ----- the loop -----
 

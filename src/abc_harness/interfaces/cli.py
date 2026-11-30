@@ -469,6 +469,35 @@ def default_model(args: argparse.Namespace, secrets: Secrets) -> tuple[str, str]
     return name, effort
 
 
+def missing_keys(args: argparse.Namespace) -> list[str]:
+    """The keys this command will need that neither .env nor the environment has: the selected model's provider
+    key (ask, chat) and the Modal token when the runner is Modal. An invalid choice is left to the usual error."""
+    secrets = Secrets.load(args.env_file, names=(*API_KEY_NAMES, *MODAL_TOKEN_NAMES, RUNNER_SETTING, MODEL_SETTING,
+                                                 EFFORT_SETTING))  # fmt: skip
+    needed: list[str] = []
+    if args.command in ("ask", "chat"):
+        try:
+            needed.append(MODELS[default_model(args, secrets)[0]].provider.key_name)
+        except ValueError:
+            pass
+    runner = args.runner or (secrets.get(RUNNER_SETTING).lower() if secrets.has(RUNNER_SETTING) else DEFAULT_RUNNER)
+    if runner == "modal":
+        needed += MODAL_TOKEN_NAMES
+    return [name for name in needed if not secrets.has(name)]
+
+
+def offer_key_setup(args: argparse.Namespace, interactive: bool | None = None) -> None:
+    """In a terminal, ask for the keys this command lacks and save them to .env. Elsewhere (a pipe, a script),
+    do nothing: the command then stops with the usual error naming the missing key."""
+    if not (sys.stdin.isatty() and sys.stdout.isatty() if interactive is None else interactive):
+        return
+    missing = missing_keys(args)
+    if missing:
+        from abc_harness.interfaces.key_setup import ask_for_keys
+
+        ask_for_keys(missing, args.env_file)
+
+
 def _key_lookup(secrets: Secrets) -> Callable[[str], str | None]:
     return lambda name: secrets.get(name) if secrets.has(name) else None
 
@@ -548,6 +577,9 @@ def main(argv: list[str] | None = None) -> int:
         from abc_harness.agent.loop import run_agent_task
         from abc_harness.literature import HttpFetcher, Literature
 
+        if args.command != "tune":  # tuning runs unattended with a fixed model
+            offer_key_setup(args)
+
         secrets = Secrets.load(args.env_file, names=(*API_KEY_NAMES, S2_KEY, MODEL_SETTING, EFFORT_SETTING))
 
         key = _key_lookup(secrets)
@@ -595,6 +627,7 @@ def main(argv: list[str] | None = None) -> int:
             print("\n" + summary.split("## Agent summary", 1)[1].split("\n## ", 1)[0].strip())
         return _print_result(result, keep=args.keep_replies)
 
+    offer_key_setup(args)
     try:
         plan = load_plan(args.plan)
         if plan.legacy:

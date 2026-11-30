@@ -39,4 +39,4 @@ Reply with ONLY one JSON object, no prose before or after it:
 {"answer_quality": <integer 0-10>, "reason": "<one or two sentences>", "faulted": ["<a sentence of the final answer you fault, quoted exactly>", ...]}
 
 Use an empty list for "faulted" when you fault nothing. Write "reason" in the language of the final
-answer.
+answer: in English when the final answer is in English, never in a third language.

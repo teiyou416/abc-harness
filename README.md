@@ -1,6 +1,20 @@
 # ABC Harness
 
-<p align="center"><img src="assets/logo.png" alt="ABC Harness logo: a pixel-art coin, from Shudo Lab@KyotoU" width="240"></p>
+```text
+      ▄▄▄██████▄▄▄
+    ▄██████████████▄
+  ▄██████▀▀█▀▀▀██████▄
+ ███▀▀▀▀▀  ▀   ▀███████
+▄██████   █████▄  ▀████▄
+███████   ▀███▀   ▄█████
+███████   ▄█████▄ ▀▀████
+▀██████   ███████▀  ███▀
+ ███▄▄▄▄▄  ▄   ▄███████
+  ▀██████▄▄█▄▄▄██████▀
+    ▀██████████████▀
+      ▀▀▀██████▀▀▀
+ From Shudo Lab@KyotoU
+```
 
 A command-line assistant for blockchain simulation research. Describe an
 experiment in plain words; the agent reads papers and simulators, proposes a

@@ -56,7 +56,7 @@ give nothing relevant."
 
 ## What a skill cannot do
 
-- It cannot change approval, the limits, the files a plan may edit, or the validation check. The
+- It cannot change approval, the limits, the approved source snapshot, or the validation check. The
   harness enforces those in code. A skill that asks otherwise is reported to you, not followed.
 - It does not enforce itself. Check the plan against your skill when you review it.
 

@@ -66,6 +66,14 @@ def test_run_command_shows_a_terminal_prompt_until_the_next_action():
     assert "\r₿ Thinking" in screen.getvalue()
 
 
+def test_a_failing_sandbox_command_is_quiet_and_a_timeout_is_marked():
+    lines: list[str] = []
+    watcher = console.Console(lines.append, color=True, live=False)
+    watcher({"event": "sandbox_finished", "exit_code": 1, "timed_out": False})
+    watcher({"event": "sandbox_finished", "exit_code": None, "timed_out": True})
+    assert lines == ["\033[2m⎿ Exited with code 1\033[0m", "\033[31m! Sandbox command timed out\033[0m"]
+
+
 def test_a_search_shows_a_sweeping_light_until_the_next_action():
     lines: list[str] = []
     screen = io.StringIO()
@@ -212,26 +220,3 @@ def test_token_totals_include_the_calls_that_summarized_the_context(tmp_path):
     summary = summarize_trace(tmp_path / "trace.jsonl")
     assert summary["model_calls"] == 2 and summary["compactions"] == 1
     assert summary["tokens"] == {"input_tokens": 1_100, "output_tokens": 60}
-
-
-def test_splash_fills_one_screen_and_centres_the_coin():
-    from abc_harness.interfaces.console import COIN_DIAMETER, coin, splash
-
-    art = coin()
-    assert len(art) == COIN_DIAMETER // 2 and max(len(row) for row in art) <= COIN_DIAMETER
-    assert " " in art[len(art) // 2].strip()  # the ₿ is cut out of the middle of the coin
-    screen = splash(80, 30, color=False)
-    assert screen.count("\n") == 29  # the cursor ends on the last row, where the input box starts
-    assert "\033" not in screen
-    middle = screen.split("\n")[screen.split("\n").index(next(r for r in screen.split("\n") if r.strip()))]
-    assert middle.startswith(" " * ((80 - COIN_DIAMETER) // 2))
-
-
-def test_splash_shrinks_the_coin_to_fit_and_keeps_the_credit_when_none_fits():
-    from abc_harness.interfaces.console import SPLASH_CREDIT, splash
-
-    for columns, lines in ((80, 24), (80, 15), (30, 40), (20, 10)):
-        assert splash(columns, lines, color=False).count("\n") == lines - 1
-    assert "█" in splash(80, 24, color=False)  # a default terminal shows the coin
-    assert "█" not in splash(80, 15) and SPLASH_CREDIT in splash(80, 15)
-    assert splash(20, 10) == "\n" * 9  # too narrow even for the credit

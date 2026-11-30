@@ -45,7 +45,7 @@ as defined there, and add a term there before using a new one.
    the snapshot, parameters, metrics, or validation check needs a new plan version and
    fresh approval. The execution image is
    not part of the approval; the manifest records the ones each task used.
-   Only `abc-harness tune` and auto mode (`--auto` or `/auto`, which the
+   Only `abc-harness tune` and auto mode (`--auto` or `/auto on`, which the
    researcher turns on) approve without a review, and their records and
    reports say so ([tuning](docs/test/tuning.md)).
 4. **Enforce limits in code.** The agent's commands run only in its playground;
@@ -59,15 +59,16 @@ as defined there, and add a term there before using a new one.
    own timeout); LLM calls; and, on the Modal runner, estimated cloud spend.
    At any limit, stop active work, remove the task's containers or sandboxes,
    and preserve partial results.
-5. **Keep credentials private.** Every API key lives in `.env` (gitignored;
-   `.env.example` lists the names); a key missing from `.env` may be read from
-   the host environment. Pass each key only to the client that needs it, never
+5. **Keep credentials private.** Every API key lives in `.env` here, else in
+   `~/.abc/.env` (gitignored; `.env.example` lists the names); a key missing
+   there may be read from the host environment. Pass each key only to the client that needs it, never
    through `os.environ`. Keep keys out of containers, traces, artifacts, and
    version control.
-6. **Report what actually ran.** Keep the approved plan, simulator revision,
-   configuration, code changes, raw output, and `trace.jsonl` for each task.
-   Every reported measurement links to its source. Label missing runs, test
-   doubles, and unverified results explicitly.
+6. **Report what actually ran.** Keep the approved plan, simulator revision, configuration,
+   code changes, raw output, and `trace.jsonl` of each task that started an
+   approved run until the researcher deletes it, and no other task
+   ([kept](docs/project-spec.md#what-each-task-saves)). Every measurement links
+   to its source. Label missing runs, test doubles, and unverified results.
 7. **Run commands only inside the execution image.** Simulations go through the
    runner, and the agent's own commands go through its playground. Do
    not add a general shell tool on the host.
@@ -96,4 +97,4 @@ touches the runner or the model client.
 
 `make check` (lint + offline tests) · `make test` · `make test-docker` · `make test-modal` · `make test-live` · `make eval-judge` · `make lint` · `make fmt`
 `make image` (build every image) · `uv run abc-harness image versions` (refresh docs/image-versions.md) · `make example` / `make example-blocksim` (review and run an example plan)
-`uv run abc-harness ask "<question>"` (agent drafts a plan; `--skill <name>` pins a skill) · `uv run abc-harness chat` (conversation, one task per request) · `uv run abc-harness trace summary runs/<task_id>` · `uv run abc-harness export runs/<task_id>` · `uv run abc-harness tune --note "<change>"` (unattended tuning run) · `uv run abc-harness results` (rebuild `results/`) · `uv run abc-harness clean` (list removable sandbox files; `--yes` removes) · `uv run abc-harness judge runs/<task_id>`
+`uv run abc-harness ask "<question>"` (agent drafts a plan; `--skill <name>` pins a skill) · `uv run abc-harness chat` (conversation, one task per request) · `uv run abc-harness trace summary runs/<task_id>` · `uv run abc-harness export runs/<task_id>` · `uv run abc-harness tune --note "<change>"` (unattended tuning run) · `uv run abc-harness results` (rebuild `results/`) · `uv run abc-harness clean` (list what is not kept; `--task <id>` deletes a task; `--yes` removes) · `uv run abc-harness judge runs/<task_id>`

@@ -195,6 +195,11 @@ def test_playground_commands_reuse_one_sandbox_and_abc_try_measures_a_run(runner
     assert "stale_rate" in json.loads(second.output.split("exit code 0) ---\n", 1)[1])
     assert back.changed == [] and len(_left(sdk, task_id)) == 1
     assert second_seconds < first_seconds + 60, (first_seconds, second_seconds)
+    third, _ = runner.playground(PLAYGROUND_IMAGE, task_id, "sandbox-3", host, original, tmp_path / "scratch",
+                                 """abc-try --original blocksim '{"simTime": 3600, "HASH_POWERS": [40, 60]}' 3; """
+                                 "ls /work/scratch/try/blocksim-2", 300)  # the original is read-only on Modal  # fmt: skip
+    assert third.exit_code == 0 and "ran the original source" in third.output, third.output
+    assert third.output.split()[-2:] == ["out", "params.json"]  # the copy is gone, the raw output kept
     runner.cleanup(task_id)
     assert _left(sdk, task_id) == []
 

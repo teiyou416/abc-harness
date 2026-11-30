@@ -16,6 +16,8 @@ wheels/
 runs/
 results/
 .env
+.env.*
+!.env.example
 
 /papers/
 

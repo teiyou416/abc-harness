@@ -36,3 +36,9 @@ def write_plan(tmp_path: Path):
         return path
 
     return _write
+
+
+@pytest.fixture(autouse=True)
+def isolated_abc_home(tmp_path_factory, monkeypatch):
+    """No test reads or writes the researcher's real ~/.abc (its .env holds real keys)."""
+    monkeypatch.setenv("ABC_HOME", str(tmp_path_factory.mktemp("abc_home")))

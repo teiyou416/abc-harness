@@ -205,6 +205,15 @@ def test_run_summary_tolerates_records_without_a_metric():
     assert summary["configurations"]["honest"]["metrics"]["pool_share"]["n"] == 0
 
 
+def test_run_summary_says_in_words_that_a_plan_has_no_validation_check():
+    from types import SimpleNamespace
+
+    plan = validate_plan({k: v for k, v in filled(pool_plan()).items() if k != "validation"})
+    execution = SimpleNamespace(plan=plan, records=[], validation=None)
+    summary = run_summary(SimpleNamespace(executions=[execution], manifest={}), plan, "ok", "")
+    assert "no validation check" in summary["validation"] and "not validated" in summary["validation"]
+
+
 def test_one_statistics_rule_for_the_report_table_and_the_agents_run_summary():
     import statistics
 

@@ -39,9 +39,11 @@ The package `src/abc_harness/` has one folder per layer: `agent/`, `tools/`,
   shares one job that no folder has. A new entry point, such as a web page,
   goes in `interfaces/` next to `cli.py` and `chat.py`.
 
-- A new simulator is a Docker context with an entrypoint (`docker/<name>/abc_run.py`
-  installed as `/opt/abc-harness/run`), a capability card, and
-  `simulators/<name>.toml`; no harness code changes.
+- A new simulator is a run image Dockerfile with an entrypoint (`docker/<name>/abc_run.py`
+  installed as `/opt/abc-harness/run`), the matching source, toolchain and
+  `/opt/abc-harness/<name>/run` lines in `docker/playground/Dockerfile`, a
+  capability card, and `src/abc_harness/simulators/<name>.toml`; no Python
+  harness code changes.
 - A new agent tool is one module in `tools/` that exports `SPEC` (the
   definition sent to the model) and `run(ctx, args)`, added to the explicit
   list in `tools/__init__.py`. It reads and changes task state only through

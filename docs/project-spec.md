@@ -20,7 +20,7 @@ The researcher chooses the model and runner. The [model registry](../src/abc_har
 defines providers, credentials, capabilities and supported effort levels. Apple silicon macOS
 is the verified host. Runs use Modal by default or local Docker.
 
-The harness enforces version-bound approval, runs of exactly the approved source diff and per-task limits.
+The harness enforces version-bound approval, runs of exactly the approved source snapshot and per-task limits.
 Waiting for a researcher and PDF parsing are timed separately. Model calls, including
 compaction and retries' elapsed time, must fit within the remaining active time.
 Preserve partial results on a stop. The MVP excludes a web interface, sub-agents,
@@ -53,7 +53,7 @@ Defaults are relative to the package root in [the module map](architecture.md#mo
 | Docker Desktop memory | 12 GB, to parse a PDF beside a simulation run | the researcher's Docker settings |
 | Cloud spend per task, Modal runner only: each sandbox's lifetime times its CPU and memory at list prices, accounted by the runner and checked by the task; concurrent work can overshoot | $3, about an hour of 8 parallel sandboxes; `--cloud-limit-usd` changes it | `execution/limits.py`, prices in `execution/modal_runner.py` |
 | Simulation runs at once per task (Modal runner only) | 8 | `execution/modal_runner.py` |
-| Playground copy-back after one command | regular files only; at most 10,000 files and 100 MB in total | `execution/modal_runner.py`, `execution/runner.py` |
+| Playground copy-back after one command | regular files only; at most 10,000 files and 100 MB in total | `execution/playground.py` |
 | A sandbox's lifetime on Modal's side, the backstop if the harness dies | one-shot commands have a 5-minute grace period and transfers for plots and PDFs have extra time; the playground has a 2-hour lifetime and a 10-minute idle timeout and is closed while the agent waits for the researcher; the next command opens a new one from the host copy | `execution/modal_runner.py` |
 
 ## Simulator selection
@@ -66,7 +66,7 @@ Each supported simulator has a capability card in the repository. A card lists w
 - The researcher can approve, request changes with comments, or reject. A change request produces a new plan version that needs its own approval. A rejection ends the task without executing the rejected plan. Playground commands before a decision have already used the simulator image.
 - The harness writes each decision to the artifact directory with the plan hash and version. The runner refuses to start a simulation run unless an approval for the current plan version exists; the playground needs none.
 - A change to the simulator, parameters, metrics, code change, or validation check requires a new plan version and fresh approval. The execution image is not part of the plan or the approval: a task uses the current playground image and its simulator's current run image throughout, and the manifest records both IDs. Rebuilding an image therefore changes no plan version. Legacy plans predating metric scripts, script-based validation, or code changes as snapshots (plans with permitted edits) remain readable but cannot run again. A plan file run with `abc-harness run`, such as the examples, has no code change.
-- Each decision names who made it. The researcher makes every decision, with two exceptions that approve every plan without a review: a tuning run (`abc-harness tune`, [tuning](test/tuning.md)), where the tuning script also answers the agent's questions with a fixed reply so the harness can be measured unattended; and auto mode ([glossary](glossary.md)), which the researcher turns on with `ask --auto`, `chat --auto`, or `/auto` in chat, still shown each plan and still asked the agent's questions. The approval record and the report name the tuning script or auto mode.
+- Each decision names who made it. The researcher makes every decision, with two exceptions that approve every plan without a review: a tuning run (`abc-harness tune`, [tuning](test/tuning.md)), where the tuning script also answers the agent's questions with a fixed reply so the harness can be measured unattended; and auto mode ([glossary](glossary.md)), which the researcher turns on with `ask --auto`, `chat --auto`, or `/auto on` in chat, still shown each plan and still asked the agent's questions. The approval record and the report name the tuning script or auto mode.
 - A task may run up to 4 approved plan versions, one after another, each with its own approval and configuration names new to the task; they share the task's limits. The agent runs a plan in parts (configurations and seeds it selects) and never runs a simulation run twice.
 - Retrying one simulation run once after a transient failure, with an unchanged configuration, would not require new approval, and the trace would record the retry. The harness does not retry yet: a failed run is reported as failed.
 
@@ -101,9 +101,9 @@ pinned source, its toolchain, and the analysis environment; and the playground
 image, with every simulator, the same toolchains, and the same analysis
 environment. All use Python 3.11, which BlockSim's pandas 1.5.3 requires; the
 analysis environment is a separate virtual environment with pandas 3, numpy,
-scipy and matplotlib. `abc-harness image build` builds all three, and a check
-compares the versions installed in the playground image with each run image and
-fails on any difference. The PDF parser keeps its own image.
+scipy and matplotlib. `abc-harness image build` builds every image and, on a
+full build, checks that the playground image holds every version recorded in
+each run image. The PDF parser keeps its own image.
 The harness runs on the host, resolves the images per task and records their IDs and
 versions. Each run applies parameters and seed to its own source copy inside the
 isolated image; only its raw output (`out/`) and the source files the entrypoint
@@ -132,6 +132,15 @@ See [execution environment](architecture.md#execution-environment).
 
 Give each task an ID and an artifact directory. Save the approved plan and all decisions, cited sources, simulator revisions and image digest, configuration, code changes, validation results, random seeds where available, raw output, figures with the scripts that drew them, and a short report.
 
+Only a task that started a simulation run after approval is kept. Whatever its status (`completed`, `partial`, `failed`, or `stopped_by_limit`), it stays in `runs/<task_id>/` until the researcher deletes it. Everything else is working state:
+
+- Every task works in `runs/<task_id>/`; whether it is kept is decided when it ends, so no path moves while it runs.
+- A task that never starts an approved run (a chat reply, a rejected plan, a plan never approved) is not kept. In a chat session it moves to `runs/sessions/<session_id>/replies/<task_id>/`, where the session's later tasks can still read it, and is removed when the session ends (`/quit`, `/new`). The session log `runs/sessions/<session_id>/session.jsonl` keeps each request's question and final answer either way. `abc-harness ask` and `run` remove such a task once they have printed its result. `--keep-replies`, or `/keep` during a chat, keeps these directories for finding out why an answer went wrong.
+- When a kept task ends, the harness removes its working files: the playground's host copy and scratch files. The original source, the source snapshots, and the metric script versions stay.
+- A tuning run moves every task it ran, executed or not, to `runs/tuning/<run_id>/`, because the judge and the summary need them. Its tasks are not copied to `results/`.
+- `abc-harness clean` (or `/clean`) lists what may go without naming a task: working files of an older kept task, tasks that ran no plan from before this rule, replies of chats that have ended, and a task directory left without an end record and a run by a crash, a day after its last trace event. It removes them after asking (`--yes` on the command line).
+- `abc-harness clean --task <task_id>` (or `/clean --task`) deletes one kept task, and `--tuning <run_id>` the tasks of one tuning run (its summary stays), after listing what goes and asking. The task's copy in `results/` stays, marked in `results/README.md` as having no evidence left.
+
 When a task that executed a plan ends, the harness also copies its answer, report, results, validation, figures, and code (the metric script and the agent's edits as a diff, in `code/`) to the results folder `results/<date>-<plan title>-<id>/` and lists it in `results/README.md` with its source directory, so the researcher finds every result there, and the run statistics name that folder. The copy is for reading; the artifact directory stays the evidence. `abc-harness results` rebuilds the folder from `runs/`.
 
 A chat session (`abc-harness chat`) is a conversation of several tasks: each researcher request runs as its own task with its own approval, report, and limits. The harness gives each new task the earlier tasks' questions, plans, results, figures, and final answers from their records, and lets the agent read their artifact directories; a paper is cited only if found or opened again in the new task.
@@ -142,10 +151,9 @@ Append events to `trace.jsonl` as work happens. Show brief progress, retries, an
 
 ## Skills
 
-- A skill is the researcher's own instruction file, `skills/<name>/SKILL.md`, with a `name` (the folder's name) and a `description` saying when it applies. Use one for a preferred way of running an experiment, a tone for answers, or the settings and method of an experiment that must stay fixed. `skills/` is the researcher's, like `papers/`; only its guide `skills/README.md` and the template `skills/example/`, which the harness never loads, are in the repository.
-- Every task lists the skills in its system prompt by name and description, and the agent reads one with `read_skill` when the request matches. Without skills, the agent is not offered `read_skill` at all. The researcher can pin a skill so the agent gets it whole in the system prompt, where it survives context compaction: `/skills <name>` in chat pins it to the next request only, after which it is cleared (pin it again to use it again; `/skills off` unpins before sending), and `ask --skill <name>` pins it to that task.
-- A skill instructs the agent only. Approval, limits, the approved source snapshot, and the validation check are enforced in code, and a skill cannot change them. A pinned skill is not enforced either: the researcher checks the plan against it at review.
-- The manifest records each skill a task used, pinned or read, with its SHA-256, and the report lists them. Tuning runs load no skills, so their results stay comparable.
+- A skill (`skills/<name>/SKILL.md`, [guide](../skills/README.md)) holds the researcher's own instructions, listed in the system prompt by name and description for `read_skill` (hidden when no skills exist) or pinned whole to a single request (`/skills <name>` in chat, cleared after that request, or `ask --skill <name>`), where it survives context compaction. `skills/example/` is a template and is never loaded.
+- A skill instructs the agent only: approval, limits, the approved source snapshot, and the validation check remain enforced in code, and the researcher checks compliance at plan review.
+- The manifest records each skill a task used, pinned or read, with its SHA-256, and the report lists them. Tuning runs load no skills.
 
 ## Judge
 
@@ -154,7 +162,7 @@ After a task that executed a plan, the researcher may ask a model to judge wheth
 - **When.** Only on request, and only for a task that executed a plan. The harness shows the judge model and an estimated cost first and asks before calling it.
 - **What the judge sees.** Only saved artifacts: the researcher's question, the executed plan, the harness-computed Results table, the validation verdict, and the agent's final answer. Each part has a length cap; keys are redacted before the request.
 - **What it scores.** One dimension in the first version, `conclusion_supported` from 0 to 10: does every claim of the final answer follow from the results, without overstating a difference within the spread or generalising past the tested parameters? The judge must check each number before scoring, and quote the sentences it faults.
-- **Tuning questions.** In a tuning run, a task of kind `question` (no simulation needed, [test set 1](test/testset_1.md)) is scored on a second dimension, `answer_quality` from 0 to 10, by a second rubric: is the answer correct against the task's reference points, are its sources ones the agent read in the task, and did it avoid a plan it did not need? The judge sees the question, the reference points, the results of the agent's reading tools (cards, papers, files) from the trace, the number of plans proposed, and the answer. This dimension exists only in tuning runs, since only they have reference points.
+- **Tuning questions.** In a tuning run, a task of kind `question` (no simulation needed, [test set 1](test/testset_1.md)) is scored on a second dimension, `answer_quality` from 0 to 10, by a second rubric: is the answer correct against the task's reference points, are its sources ones the agent read in the task, and did it avoid a plan it did not need? The judge sees the question, the reference points, the results of the agent's reading tools (cards, papers, files, and its playground commands) from the trace, the number of plans proposed, and the answer. This dimension exists only in tuning runs, since only they have reference points.
 - **Which model.** `--model` chooses it; by default the first model in the judge preference list with a key in `.env` that is not the task's own model, because a model favours its own answers. A judgment by the task's own model is allowed but recorded as such.
 - **Limits.** A judgment runs after the task ended, so it does not use the task's limits; it has its own (see [Limits](#limits)).
 - **Record.** Each judgment appends one line to `judge.jsonl` in the task directory: the score, the reason and quoted sentences, the judge model and effort, the prompt's hash, token usage, estimated cost, and the time. An unreadable verdict is recorded as `no_verdict`, never guessed. The run statistics show the latest judgment.

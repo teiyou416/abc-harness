@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import sys
 import tempfile
 from collections.abc import Callable
@@ -21,7 +22,7 @@ from abc_harness.agent.model import (
     closest_effort,
     make_model,
 )
-from abc_harness.agent.secrets import DEFAULT_ENV_FILE, Secrets
+from abc_harness.agent.secrets import Secrets, default_env_file
 from abc_harness.execution.export import ExportError, export_task
 from abc_harness.execution.limits import (
     DEFAULT_CLOUD_LIMIT_USD,
@@ -30,7 +31,7 @@ from abc_harness.execution.limits import (
     Budget,
 )
 from abc_harness.execution.runner import DockerRunner, RunnerError, build_image
-from abc_harness.execution.task import EXAMPLE_METRICS, TaskResult, run_task
+from abc_harness.execution.task import EXAMPLE_METRICS, TaskResult, ran_a_plan, run_task
 from abc_harness.execution.trace import summarize_trace
 from abc_harness.interfaces.chat import ModelControl, SkillControl, clean_runs, judge_task, run_chat, terminal_reader
 from abc_harness.interfaces.console import Console, Spend, task_summary
@@ -62,8 +63,10 @@ def all_images() -> dict[str, tuple[str, Path, Path]]:
 DEFAULT_LIBRARY_DIR = Path("papers")
 DEFAULT_SKILLS_DIR = Path("skills")
 IMAGE_VERSIONS_DOC = Path("docs/image-versions.md")
+TUNE_AGENT = ("deepseek-flash", "high")  # the agent of the current tuning series (docs/test/tuning.md)
 # The researcher's defaults in .env, read but never written by the harness; --model and --effort override them.
 MODEL_SETTING, EFFORT_SETTING = "ABC_HARNESS_MODEL", "ABC_HARNESS_EFFORT"
+ENV_FILE_HELP = "file holding API keys (default: .env here if it exists, else ~/.abc/.env)"
 RUNNER_SETTING, RUNNERS, DEFAULT_RUNNER = "ABC_HARNESS_RUNNER", ("docker", "modal"), "modal"
 MODAL_TOKEN_NAMES = ("MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET")
 AUTO_MODE = "auto mode"  # who approves when the researcher turned on --auto or /auto  # the researcher's skills, one <name>/SKILL.md each  # the researcher's local papers, read on demand
@@ -135,7 +138,7 @@ def build_parser() -> argparse.ArgumentParser:
                        help=f"estimated cloud spend per task on the Modal runner (default: {DEFAULT_CLOUD_LIMIT_USD})")  # fmt: skip
         p.add_argument("--runner", choices=RUNNERS,
                        help=f"where images run (default: {RUNNER_SETTING} in .env, else {DEFAULT_RUNNER})")  # fmt: skip
-        p.add_argument("--env-file", type=Path, default=DEFAULT_ENV_FILE, help="file holding API keys")
+        p.add_argument("--env-file", type=Path, help=ENV_FILE_HELP)
 
     run = sub.add_parser("run", help="review a plan file (TOML or plan.json) and run it after approval")
     run.add_argument("plan", type=Path)
@@ -143,9 +146,16 @@ def build_parser() -> argparse.ArgumentParser:
                      "(default: examples/metrics/<simulator>.py)")  # fmt: skip
     task_options(run)
 
-    def agent_options(p: argparse.ArgumentParser) -> None:
-        p.add_argument("--model", help=f"default: {MODEL_SETTING} in .env, else {DEFAULT_MODEL}")
-        p.add_argument("--effort", choices=EFFORTS, help=f"default: {EFFORT_SETTING} in .env, else {DEFAULT_EFFORT}")
+    def agent_options(p: argparse.ArgumentParser, fixed: tuple[str, str] | None = None) -> None:
+        """`fixed` is a (model, effort) pair that ignores .env, for runs that must compare with earlier ones."""
+        model_help = f"default: {fixed[0]}, whatever .env says" if fixed else \
+            f"default: {MODEL_SETTING} in .env, else {DEFAULT_MODEL}"  # fmt: skip
+        effort_help = f"default: {fixed[1]}, whatever .env says" if fixed else \
+            f"default: {EFFORT_SETTING} in .env, else {DEFAULT_EFFORT}"  # fmt: skip
+        p.add_argument("--model", help=model_help)
+        p.add_argument("--effort", choices=EFFORTS, help=effort_help)
+        if fixed:
+            p.set_defaults(model=fixed[0], effort=fixed[1])
         p.add_argument("--llm-call-limit", type=int, default=DEFAULT_LLM_CALL_LIMIT, help="per task")
         p.add_argument("--skills-dir", type=Path, default=DEFAULT_SKILLS_DIR, metavar="DIR",
                        help="your skills, one skills/<name>/SKILL.md each (default: skills)")  # fmt: skip
@@ -164,17 +174,23 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--auto", action="store_true",
                        help="auto mode: approve every plan without asking you; the plan is still shown, and its "
                             "approval record and report say auto mode approved it")  # fmt: skip
+        p.add_argument("--keep-replies", action="store_true",
+                       help="keep the record of a task that runs no plan (normally only kept tasks stay): for "
+                            "finding out why an answer went wrong")  # fmt: skip
     tune = sub.add_parser("tune", help="run the tuning tasks unattended, judge each answer, and sum up the metrics; "
                                        "the script approves every first plan itself")  # fmt: skip
     tune.add_argument("--tasks", type=Path, default=Path("examples/tuning/testset_1.toml"))
-    tune.add_argument("--only", nargs="+", metavar="ID|KIND",
-                      help="run only these tasks (a partial run): task IDs such as Q1 or C2, or whole kinds: "
-                      "qa (the questions), parameter, code")  # fmt: skip
+    tune.add_argument("--only", nargs="+", metavar="ID",
+                      help="run only these tasks (a partial run), by ID, such as Q1 or C2")
+    tune.add_argument("--mode", nargs="+", choices=["easy", "medium", "hard", "all"],
+                      help="run every task of these kinds: easy (questions that need no simulation), medium "
+                      "(experiments on the simulator's parameters), hard (experiments that change its code), all "
+                      "(every task, as without --mode and --only); with --only, both")  # fmt: skip
     tune.add_argument("--judge-model", default="deepseek-v4-pro",
                       help="the judge; keep it the same across runs (default: deepseek-v4-pro)")  # fmt: skip
     tune.add_argument("--note", default="", help="the change under test, for the record")
-    agent_options(tune)
-    tune.set_defaults(model="claude-sonnet-5-5", effort="high", quiet=False)
+    agent_options(tune, fixed=TUNE_AGENT)  # tuning runs compare with each other, so .env does not move them
+    tune.set_defaults(quiet=False)
 
     results = sub.add_parser("results", help="rebuild results/: a readable copy of each executed task's answer, "
                                              "report, results, and figures")  # fmt: skip
@@ -186,13 +202,14 @@ def build_parser() -> argparse.ArgumentParser:
     judge.add_argument("task", help="runs/<task_id>, or a task ID under --runs-dir")
     judge.add_argument("--runs-dir", type=Path, default=Path("runs"))
     judge.add_argument("--model", help="the judge model (default: the first one with a key that is not the task's own)")
-    judge.add_argument("--env-file", type=Path, default=DEFAULT_ENV_FILE, help="file holding API keys")
+    judge.add_argument("--env-file", type=Path, help=ENV_FILE_HELP)
     judge.add_argument("--yes", action="store_true", help="judge without asking after the cost estimate")
-    clean = sub.add_parser("clean", help="free disk space in runs/: sandbox files, and optionally old unrun tasks")
+    clean = sub.add_parser("clean", help="free disk space in runs/: working files and tasks that ran no plan, or a "
+                                         "kept task or tuning run you name")  # fmt: skip
     clean.add_argument("--runs-dir", type=Path, default=Path("runs"))
-    clean.add_argument("--older-than", type=float, metavar="DAYS",
-                       help="also remove whole tasks that ran no simulation (rejected, or no plan executed) "
-                            "and started more than DAYS days ago")  # fmt: skip
+    named = clean.add_mutually_exclusive_group()
+    named.add_argument("--task", metavar="TASK_ID", help="delete this kept task and its evidence")
+    named.add_argument("--tuning", metavar="RUN_ID", help="delete the tasks of this tuning run (its summary stays)")
     clean.add_argument("--yes", action="store_true", help="remove without asking; without it, only list")
     export = sub.add_parser("export", help="package a task's modified simulator source")
     export.add_argument("task", help="runs/<task_id>, or a task ID under --runs-dir")
@@ -268,7 +285,7 @@ def _chat(
                           set_effort=lambda level: switch(current["model"].name, level))
     read = terminal_reader(args.runs_dir / ".chat_history", status, models, skills, cost=spend.short)  # draws the opening screen
     print(f"ABC Harness chat with {model.name}.")
-    return run_chat(lambda: ChatSession(args.runs_dir), turn, read, show_answers=args.quiet,
+    return run_chat(lambda: ChatSession(args.runs_dir, keep_replies=args.keep_replies), turn, read, show_answers=args.quiet,
                     models=models, limits=lambda: (args.time_limit_seconds, args.llm_call_limit),
                     judge=judge, skills=skills, spend=spend, auto=auto)  # fmt: skip
 
@@ -281,7 +298,6 @@ def _tune(
 
     from abc_harness.agent.judge import JudgeRefused, default_model, judge, prepare, prepare_answer
     from abc_harness.agent.loop import run_agent_task
-    from abc_harness.execution.results import results_root, write_index
     from abc_harness.interfaces.tuning import (
         NO_RESEARCHER_REPLY,
         QUESTION,
@@ -293,9 +309,9 @@ def _tune(
     )
 
     tasks = load_tasks(args.tasks)
-    if args.only:
+    if args.only or args.mode:
         try:
-            tasks = select_tasks(tasks, args.only)
+            tasks = select_tasks(tasks, args.only, args.mode)
         except ValueError as e:
             print(f"error: {e} in {args.tasks}", file=sys.stderr)
             return 2
@@ -317,16 +333,20 @@ def _tune(
     print(f"Tuning run {run_id}: {len(tasks)} tasks with {model.name} (effort {model.effort}), judged by "
           f"{judge_name}. Every plan is approved by the script, and every question gets a fixed reply.")
 
+    out_dir = args.runs_dir / "tuning" / run_id
+
     def run_one(request: str) -> Path:
         result = run_agent_task(
             request, model, runner, lambda question: NO_RESEARCHER_REPLY, tuning_approver(),
-            runs_root=args.runs_dir,
+            runs_root=args.runs_dir, publish_results=False,
             budget=Budget(time_limit_seconds=args.time_limit_seconds, llm_call_limit=args.llm_call_limit,
                                  cloud_limit_usd=args.cloud_limit_usd),
             redact=redact, literature=literature, on_start=_announce, library_dir=args.library,
             on_event=None if args.quiet else Console(),
         )  # fmt: skip
-        return result.artifact_dir
+        # A tuning run keeps all its tasks together, out of results/; the shared caches stay under runs/.
+        out_dir.mkdir(parents=True, exist_ok=True)
+        return Path(shutil.move(str(result.artifact_dir), str(out_dir / result.artifact_dir.name)))
 
     def judge_one(task: dict[str, str], task_dir: Path) -> tuple[dict[str, Any] | None, str]:
         try:
@@ -335,11 +355,9 @@ def _tune(
             record = judge(prepared, judge_model)
         except JudgeRefused as e:
             return None, str(e)
-        if (root := results_root(task_dir.parent)).is_dir():
-            write_index(root)  # results/README.md shows the new score
         return record, ""
 
-    run_tuning(tasks, run_one, judge_one, args.runs_dir / "tuning" / run_id, meta)
+    run_tuning(tasks, run_one, judge_one, out_dir, meta)
     return 0
 
 
@@ -452,6 +470,35 @@ def default_model(args: argparse.Namespace, secrets: Secrets) -> tuple[str, str]
     return name, effort
 
 
+def missing_keys(args: argparse.Namespace) -> list[str]:
+    """The keys this command will need that neither .env nor the environment has: the selected model's provider
+    key (ask, chat) and the Modal token when the runner is Modal. An invalid choice is left to the usual error."""
+    secrets = Secrets.load(args.env_file, names=(*API_KEY_NAMES, *MODAL_TOKEN_NAMES, RUNNER_SETTING, MODEL_SETTING,
+                                                 EFFORT_SETTING))  # fmt: skip
+    needed: list[str] = []
+    if args.command in ("ask", "chat"):
+        try:
+            needed.append(MODELS[default_model(args, secrets)[0]].provider.key_name)
+        except ValueError:
+            pass
+    runner = args.runner or (secrets.get(RUNNER_SETTING).lower() if secrets.has(RUNNER_SETTING) else DEFAULT_RUNNER)
+    if runner == "modal":
+        needed += MODAL_TOKEN_NAMES
+    return [name for name in needed if not secrets.has(name)]
+
+
+def offer_key_setup(args: argparse.Namespace, interactive: bool | None = None) -> None:
+    """In a terminal, ask for the keys this command lacks and save them to .env. Elsewhere (a pipe, a script),
+    do nothing: the command then stops with the usual error naming the missing key."""
+    if not (sys.stdin.isatty() and sys.stdout.isatty() if interactive is None else interactive):
+        return
+    missing = missing_keys(args)
+    if missing:
+        from abc_harness.interfaces.key_setup import ask_for_keys
+
+        ask_for_keys(missing, args.env_file)
+
+
 def _key_lookup(secrets: Secrets) -> Callable[[str], str | None]:
     return lambda name: secrets.get(name) if secrets.has(name) else None
 
@@ -468,17 +515,23 @@ def _announce(artifact_dir: Path) -> None:
     print(f"Task directory: {artifact_dir} (paths shown during review are relative to it)")
 
 
-def _print_result(result: TaskResult) -> int:
+def _print_result(result: TaskResult, keep: bool = False) -> int:
+    """Print the run statistics, then remove the task if it ran no plan and `keep` is off: only a task that
+    started an approved run is kept (docs/project-spec.md, "What each task saves")."""
     for line in task_summary(result.artifact_dir):
         print(line)
-    print(f"Artifacts: {result.artifact_dir}")
-    if not (result.artifact_dir / "raw").exists():
-        print("No simulation was run.")
+    if ran_a_plan(result.artifact_dir) or keep:
+        print(f"Artifacts: {result.artifact_dir}")
+    else:
+        shutil.rmtree(result.artifact_dir, ignore_errors=True)
+        print("No plan ran, so the task is not kept (--keep-replies keeps it).")
     return 0 if result.status in ("completed", "rejected", "not_executed") else 1
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if hasattr(args, "env_file") and args.env_file is None:
+        args.env_file = default_env_file()
 
     if args.command == "image" and args.image_command == "versions":
         return write_image_versions(args.out)
@@ -499,8 +552,8 @@ def main(argv: list[str] | None = None) -> int:
                           secrets.redact)  # fmt: skip
 
     if args.command == "clean":
-        return clean_runs(args.runs_dir, args.older_than, confirm=lambda: args.yes,
-                          dry_run_hint="Run again with --yes to remove them.")  # fmt: skip
+        return clean_runs(args.runs_dir, confirm=lambda: args.yes, dry_run_hint="Run again with --yes to remove them.",
+                          task=args.task, tuning=args.tuning)  # fmt: skip
 
     if args.command == "results":
         from abc_harness.execution.results import publish_all, results_root
@@ -526,6 +579,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command in ("ask", "chat", "tune"):
         from abc_harness.agent.loop import run_agent_task
         from abc_harness.literature import HttpFetcher, Literature
+
+        if args.command != "tune":  # tuning runs unattended with a fixed model
+            offer_key_setup(args)
 
         secrets = Secrets.load(args.env_file, names=(*API_KEY_NAMES, S2_KEY, MODEL_SETTING, EFFORT_SETTING))
 
@@ -572,8 +628,9 @@ def main(argv: list[str] | None = None) -> int:
         summary = (result.artifact_dir / "report.md").read_text(encoding="utf-8")
         if args.quiet and "## Agent summary" in summary:  # otherwise the live output showed it already
             print("\n" + summary.split("## Agent summary", 1)[1].split("\n## ", 1)[0].strip())
-        return _print_result(result)
+        return _print_result(result, keep=args.keep_replies)
 
+    offer_key_setup(args)
     try:
         plan = load_plan(args.plan)
         if plan.legacy:

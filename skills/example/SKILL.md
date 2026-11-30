@@ -14,5 +14,5 @@ Write the instructions as you would brief a colleague. For example:
 - A method: "Validate every new strategy against the closed form before the sweep."
 - A tone: "Answer in formal academic English and state every limitation before the conclusion."
 
-Pin a skill to make the agent follow it in every following task: `/skills <name>` in chat, or
-`abc-harness ask --skill <name> "..."`. A skill cannot change approval, limits, or permitted edits.
+Pin a skill to give it whole to the next request (`/skills <name>` in chat, or
+`abc-harness ask --skill <name> "..."`). A skill cannot change approval, limits, the approved source snapshot, or the validation check.

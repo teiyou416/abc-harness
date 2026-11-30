@@ -1,7 +1,0 @@
-{
-  "task_id": "20261119-125059-1335f5",
-  "source": "/Users/teiyou/dev/abc-harness/runs/20261119-125059-1335f5",
-  "title": "BlockSim: propagation delay versus stale blocks and the largest miner's share",
-  "question": "With three miners holding 50%, 20% and 30% of the hash power, how do the stale rate and the largest miner's share of main-chain blocks change when the mean block propagation delay grows from 0.42 s to 60 s?",
-  "status": "completed"
-}

@@ -1,7 +1,0 @@
-{
-  "task_id": "20261119-170344-67ca29",
-  "source": "/Users/teiyou/dev/abc-harness/runs/20261119-170344-67ca29",
-  "title": "BlockSim: Bdelay 0.42s vs 60s 对 stale rate 的影响",
-  "question": "在 BlockSim 中，区块传播延迟从 0.42 秒增加到 60 秒，stale block 比例会怎么变化？",
-  "status": "completed"
-}

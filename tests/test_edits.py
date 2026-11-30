@@ -209,7 +209,8 @@ def test_runs_use_the_approved_snapshot_not_later_playground_changes(tmp_path):
     assert set(seen.values()) == {"SELFISH = True\n"}
     with tarfile.open(export_task(result.artifact_dir)) as tar:
         assert tar.extractfile(f"src/{STRATEGY}").read().decode() == "SELFISH = True\n"
-    assert (result.artifact_dir / "workspace" / "playground" / "src" / "blocksim" / STRATEGY).read_text() == "SELFISH = False\n"
+    # The later playground change never ran; the playground is working state, removed when the task ends.
+    assert not (result.artifact_dir / "workspace" / "playground").exists()
 
 
 def test_a_snapshot_changed_behind_the_harness_s_back_does_not_run(tmp_path):
@@ -346,3 +347,11 @@ def test_export_refuses_a_task_that_ran_no_plan(tmp_path):
     result, _, _ = run(steps, tmp_path)
     with pytest.raises(ExportError, match="no plan ran"):
         export_task(result.artifact_dir)
+
+
+def test_what_the_agent_reads_in_the_playground_is_kept_whole_for_the_judge(tmp_path):
+    steps = [tool_turn("run_command", {"command": "printf '%03000d' 7"}), text_turn("ok")]
+    result, _, _ = run(steps, tmp_path)
+    call = next(e for e in read_trace(result.artifact_dir / "trace.jsonl")
+                if e["event"] == "tool_call" and e["tool"] == "run_command")  # fmt: skip
+    assert call["result"].count("0") >= 2999 and call["result"].rstrip().endswith("7")  # not cut at 2,000 characters

@@ -30,8 +30,9 @@ once, unattended:
   models at the fixed rates in `execution/money.py`; earlier runs below show
   dollars, and left out CNY-priced calls.
 
-Each run writes `runs/tuning/<run_id>/` (`meta.json`, `results.jsonl`, and
-`summary.md`). Copy `summary.md` under [Runs](#runs), newest last, and commit
+Each run writes `runs/tuning/<run_id>/` (`meta.json`, `results.jsonl`,
+`summary.md`, and one directory per task, kept out of `results/`;
+`abc-harness clean --tuning <run_id>` deletes the task directories and keeps the rest). Copy `summary.md` under [Runs](#runs), newest last, and commit
 it with the change it measures.
 
 ## Test sets
@@ -40,7 +41,10 @@ Runs through `tune-20261127-134228` used test set 0
 ([examples/tuning/tasks.toml](../../examples/tuning/tasks.toml): P1 to P3,
 C1, C2), kept for reference only. Later runs use
 [test set 1](testset_1.md), which adds six questions that need no simulation;
-its first run starts a new baseline.
+its first run starts a new baseline. On 2026-11-29 Q4's reference was corrected
+(the two rates have different denominators, as the cards and the source say), and
+the judge began to see what the agent read in its playground; Q4 scores from
+before that do not compare with later ones.
 
 ## Fixed settings
 
@@ -51,8 +55,9 @@ its first run starts a new baseline.
 | Tasks | test set 1: Q1 to Q6 (questions), P1 to P3 (parameters only), C1 and C2 (code edits); test set 0, without the questions, through `tune-20261127-134228` |
 | Repetitions | one per task |
 
-The CLI default for `tune` is still `claude-sonnet-5-5` at high effort. Pass
-`--model deepseek-flash` to reproduce the later series. The judge may share the
+`tune` uses `deepseek-flash` at high effort unless `--model` or `--effort` says
+otherwise; `.env` does not change it, so runs stay comparable. The earlier
+series ran with `--model claude-sonnet-5-5`. The judge may share the
 agent’s provider. Changing a fixed setting starts a new baseline: write a run under a new
 heading and say why.
 
@@ -60,7 +65,9 @@ heading and say why.
 
 One run per task is noisy. A difference in the mean score of about 0.5, or
 one task moving a couple of points, may be chance; trust a change that moves
-several tasks the same way, or rerun the tasks it touched with `--only`, which takes task IDs (`--only Q2 C1`) or whole kinds (`--only qa`, `parameter`, `code`).
+several tasks the same way, or rerun the tasks it touched: `--only` takes task IDs (`--only Q2 C1`), and `--mode` whole kinds (`easy` the
+questions, `medium` the parameter experiments, `hard` the code experiments, `all` every task; `--mode easy hard`
+for two). Given both, both run; given neither, every task runs.
 
 ## Runs
 

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 import pytest
 
@@ -75,7 +76,7 @@ def test_the_default_model_and_effort_come_from_env_unless_given(tmp_path):
     assert _defaults(tmp_path, env, ("chat",)) == ("claude-sonnet-5-5", "max")
     assert _defaults(tmp_path, env, ("ask", "q", "--model", "claude-opus-5-5", "--effort", "low")) == (
         "claude-opus-5-5", "low")  # fmt: skip
-    assert _defaults(tmp_path, env, ("tune",)) == ("claude-sonnet-5-5", "high")  # tuning keeps its fixed model
+    assert _defaults(tmp_path, env, ("tune",)) == ("deepseek-flash", "high")  # tuning keeps its fixed model
 
 
 def test_a_wrong_default_in_env_names_the_line_to_fix(tmp_path):
@@ -89,3 +90,98 @@ def test_the_default_model_is_not_redacted(tmp_path):
     (tmp_path / ".env").write_text("ABC_HARNESS_MODEL=deepseek-v4-pro\n")
     secrets = Secrets.load(tmp_path / ".env", names=("ABC_HARNESS_MODEL",))
     assert secrets.redact("ran with deepseek-v4-pro") == "ran with deepseek-v4-pro"
+
+
+def test_save_env_values_fills_empty_entries_and_keeps_the_rest(tmp_path):
+    from abc_harness.agent.secrets import save_env_values
+
+    env = tmp_path / ".env"
+    env.write_text("# DEEPSEEK_API_KEY= in a comment stays\nDEEPSEEK_API_KEY=\nABC_HARNESS_MODEL=deepseek-flash\n")
+    env.chmod(0o644)
+    save_env_values(env, {"DEEPSEEK_API_KEY": "sk-new-value", "MODAL_TOKEN_ID": "ak-new-id"})
+    assert env.read_text() == ("# DEEPSEEK_API_KEY= in a comment stays\nDEEPSEEK_API_KEY=sk-new-value\n"
+                               "ABC_HARNESS_MODEL=deepseek-flash\nMODAL_TOKEN_ID=ak-new-id\n")  # fmt: skip
+    assert env.stat().st_mode & 0o777 == 0o600
+
+
+def test_save_env_values_creates_a_private_file(tmp_path):
+    from abc_harness.agent.secrets import save_env_values
+
+    env = tmp_path / ".env"
+    save_env_values(env, {"DEEPSEEK_API_KEY": "sk-new-value"})
+    assert parse_env_file(env) == {"DEEPSEEK_API_KEY": "sk-new-value"}
+    assert env.stat().st_mode & 0o777 == 0o600
+
+
+def _args(tmp_path, *argv):
+    return cli.build_parser().parse_args([*argv, "--env-file", str(tmp_path / ".env")])
+
+
+@pytest.fixture
+def no_host_keys(monkeypatch):
+    for name in (*cli.API_KEY_NAMES, *cli.MODAL_TOKEN_NAMES, cli.RUNNER_SETTING, cli.MODEL_SETTING):
+        monkeypatch.delenv(name, raising=False)
+
+
+def test_missing_keys_names_only_what_the_command_uses(tmp_path, no_host_keys):
+    assert cli.missing_keys(_args(tmp_path, "ask", "q")) == ["DEEPSEEK_API_KEY", "MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET"]
+    assert cli.missing_keys(_args(tmp_path, "ask", "q", "--runner", "docker", "--model", "kimi-k3")) == [
+        "MOONSHOT_API_KEY"]
+    assert cli.missing_keys(_args(tmp_path, "run", "plan.toml")) == ["MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET"]
+    (tmp_path / ".env").write_text("DEEPSEEK_API_KEY=sk-present-value\nABC_HARNESS_RUNNER=docker\n")
+    assert cli.missing_keys(_args(tmp_path, "chat")) == []
+
+
+def test_key_setup_saves_what_the_researcher_pastes(tmp_path, no_host_keys):
+    from abc_harness.interfaces.key_setup import ask_for_keys
+
+    answers, shown = iter(["sk-pasted-key", " ak-token-id ", "as-token-secret"]), []
+    assert ask_for_keys(["DEEPSEEK_API_KEY", "MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET"], tmp_path / ".env",
+                        read_secret=lambda prompt: next(answers), show=shown.append)  # fmt: skip
+    assert parse_env_file(tmp_path / ".env") == {"DEEPSEEK_API_KEY": "sk-pasted-key", "MODAL_TOKEN_ID": "ak-token-id",
+                                                 "MODAL_TOKEN_SECRET": "as-token-secret"}  # fmt: skip
+    assert not any("sk-pasted" in line for line in shown)
+    assert cli.missing_keys(_args(tmp_path, "ask", "q")) == []
+
+
+def test_key_setup_saves_nothing_when_cancelled(tmp_path):
+    from abc_harness.interfaces.key_setup import ask_for_keys
+
+    answers = iter(["sk-pasted-key", ""])
+    assert not ask_for_keys(["DEEPSEEK_API_KEY", "MODAL_TOKEN_ID"], tmp_path / ".env",
+                            read_secret=lambda prompt: next(answers), show=lambda line: None)  # fmt: skip
+    assert not (tmp_path / ".env").exists()
+
+
+def test_no_key_setup_outside_a_terminal(tmp_path, no_host_keys):
+    cli.offer_key_setup(_args(tmp_path, "ask", "q"), interactive=False)
+    assert not (tmp_path / ".env").exists()
+
+
+def test_env_file_is_the_local_one_else_the_one_under_abc_home(tmp_path, monkeypatch):
+    from abc_harness.agent.secrets import abc_home, default_env_file
+
+    monkeypatch.chdir(tmp_path)
+    assert default_env_file() == abc_home() / ".env"
+    (tmp_path / ".env").write_text("")
+    assert default_env_file() == Path(".env")
+
+
+def test_key_setup_creates_abc_home_when_saving(tmp_path, monkeypatch):
+    from abc_harness.agent.secrets import save_env_values
+
+    monkeypatch.setenv("ABC_HOME", str(tmp_path / "fresh"))
+    monkeypatch.chdir(tmp_path)
+    args = cli.build_parser().parse_args(["chat"])
+    assert args.env_file is None
+    from abc_harness.agent.secrets import default_env_file
+
+    save_env_values(default_env_file(), {"DEEPSEEK_API_KEY": "sk-new-value"})
+    assert parse_env_file(tmp_path / "fresh" / ".env") == {"DEEPSEEK_API_KEY": "sk-new-value"}
+
+
+def test_install_script_is_valid_sh():
+    import subprocess
+
+    script = Path(__file__).resolve().parents[1] / "install.sh"
+    subprocess.run(["sh", "-n", str(script)], check=True)

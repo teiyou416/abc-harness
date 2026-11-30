@@ -1,7 +1,0 @@
-{
-  "task_id": "20261119-014353-ebeb55",
-  "source": "/Users/teiyou/dev/abc-harness/runs/20261119-014353-ebeb55",
-  "title": "SimBlock: block interval versus propagation and orphans",
-  "question": "With 300 nodes, how do the time for a block to reach 90% of nodes and the orphan rate change when the block interval shrinks from 600 s to 30 s?",
-  "status": "completed"
-}

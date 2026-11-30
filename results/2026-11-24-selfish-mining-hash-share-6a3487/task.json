@@ -1,7 +1,0 @@
-{
-  "task_id": "20261124-145254-6a3487",
-  "source": "/Users/teiyou/dev/abc-harness/runs/20261124-145254-6a3487",
-  "title": "Selfish mining: 攻撃者のブロック占有率和とネットワークのステイル率 (hash share を変えて)",
-  "question": "selfish miningの実験をやってください",
-  "status": "completed"
-}

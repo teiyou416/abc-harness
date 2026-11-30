@@ -1,111 +1,66 @@
 # ABC Harness
 
-A local CLI for reproducible blockchain experiments with SimBlock and BlockSim's
-Bitcoin model. Review a versioned plan, run it in an isolated image, and inspect
-the saved raw output, metric scripts and report. The agent can also answer a
-question directly from a paper or simulator card.
+A command-line assistant for blockchain simulation research. Describe an
+experiment in plain words; the agent reads papers and simulators, proposes a
+plan, and runs it with SimBlock or BlockSim only after you approve it. Every
+result is saved so you can check and reproduce it.
 
-## Requirements
+## Install
 
-Install uv and Python 3.13 or later. Development and real runs have been verified
-on Apple silicon macOS. Run `uv sync` from the repository root.
+You need macOS or Linux (on Windows, use WSL) with `git`, and two keys:
 
-- **Modal (default)**. Copy `.env.example` to `.env` and set `MODAL_TOKEN_ID` and
-  `MODAL_TOKEN_SECRET`. Modal builds the images in your account. Simulation inputs
-  and outputs pass through Modal.
-- **Local Docker**. Start a Docker-compatible runtime and run
-  `uv run abc-harness image build`. Use `--runner docker` or set
-  `ABC_HARNESS_RUNNER=docker` in `.env`. See [resource limits](docs/project-spec.md#limits).
+- a model API key: [DeepSeek](https://platform.deepseek.com) for the default model
+- a [Modal](https://modal.com) token (Settings, API Tokens): simulations run in
+  your Modal account, so you need no Docker
 
-## Run the SimBlock example
+Then run:
 
 ```bash
-uv run abc-harness run examples/simblock-baseline.toml                 # Modal
-uv run abc-harness run examples/simblock-baseline.toml --runner docker # local alternative
+curl -fsSL https://raw.githubusercontent.com/teiyou416/abc-harness/main/install.sh | sh
 ```
 
-Choose one command. Enter approves the displayed plan and runs two configurations
-with five seeds each. Rejecting it records the decision. The BlockSim example is
-[blocksim-baseline.toml](examples/blocksim-baseline.toml). File-based runs use the
-[example metric script](examples/metrics/) for the selected simulator unless you
-supply `--metrics PATH`.
+This installs the harness into `~/.abc` and adds the `abc` command. If the
+installer says `~/.local/bin` is not on your PATH, add the line it prints to
+`~/.zshrc` or `~/.bashrc` and open a new terminal.
 
-## Ask the agent
+Update with `abc update`.
 
-Set the model provider's key in `.env`. The default model uses `DEEPSEEK_API_KEY`.
+## Use
+
+Make a folder for your research and start a conversation there:
 
 ```bash
-uv run abc-harness ask "With 300 nodes, does a 30 s block interval produce more orphans than 600 s?"
-uv run abc-harness chat
+mkdir my-research && cd my-research
+abc chat
 ```
 
-The agent can clarify the question, read papers and cards, and propose a plan.
-Approve, revise with a comment, or reject it. Each new version needs its own
-approval. `ask --auto`, `chat --auto`, and `/auto on` approve every proposed
-version automatically and record who approved. An experiment can run in batches.
+The first time, it asks for your two keys and saves them to `~/.abc/.env`.
 
-Place PDFs in `papers/` or choose `--library DIR`. Name a PDF in the question to
-have the agent read it. Ask to save a paper to keep its PDF in the local library.
-Use `ask --skill NAME` or `/skills NAME` in chat to pin researcher instructions
-for one request. See the [skills guide](skills/README.md).
+Then type your question, for example:
 
-### Models
+```text
+With 300 nodes, does a 30 s block interval produce more orphans than 600 s?
+```
 
-`--model` and `--effort` override `ABC_HARNESS_MODEL` and `ABC_HARNESS_EFFORT`
-in `.env`. Built-in defaults are `deepseek-flash` and `high`. Requests go to the
-selected provider. The [model registry](src/abc_harness/agent/model.py) lists
-provider keys, supported efforts, image support and prices.
+The agent may ask you to clarify, then shows a plan. Press Enter to approve it,
+type `revise` to say what should change, or `reject` to stop. After the runs,
+it answers in the chat. Type `/help` for the chat commands, and `/exit` or
+Ctrl-D to leave.
 
-### Chat
+Each task that ran is saved under `runs/` in your folder. Open
+`runs/<task_id>/report.md` to read its results.
 
-Each request gets a task directory, approval history and budget. Later requests
-can read earlier tasks in the same conversation. Use `/tasks`, `/status`,
-`/model`, `/effort`, `/skills`, `/new` or `/help`. Ctrl-C during a task
-returns to the prompt. Plan-free replies are archived under the session's
-`replies/` directory. [Example research prompt](examples/prompts/common-ancestor-reproduction.md)
-
-## Check a result
-
-Start with `runs/<task_id>/report.md`. Match a configuration and seed to its entry
-in `results.json`, its raw files and the archived metric script named in the entry.
-To reproduce the measurement, run that script in the analysis environment with the raw run
-directory mounted read-only at `/data` and an empty writable directory at `/out`.
-Compare `/out/metrics.json` with that run's recorded values.
-
-- `uv run abc-harness results` rebuilds the readable copies in `results/`.
-- `uv run abc-harness trace summary runs/<task_id>` summarizes calls, tokens and errors.
-- `uv run abc-harness export runs/<task_id>` packages the simulator source and evidence.
-- `uv run abc-harness judge runs/<task_id>` or `/judge [n]` requests a model's
-  assessment of an executed task with a final answer. The verdict goes to `judge.jsonl`.
-- `uv run abc-harness clean` previews removable scratch data. `--older-than DAYS`
-  also selects eligible unexecuted tasks. Add `--yes` to remove the listed files.
-
-## What a task directory holds
-
-| Path | Contents |
+| Command | What it does |
 |---|---|
-| `plan.toml`, `plan.json` | the plan file as written (run mode), and the most recently executed plan's canonical form, whose SHA-256 is the plan version |
-| `plans/` | every plan version proposed in the task |
-| `approvals.jsonl` | every decision, bound to a plan version |
-| `trace.jsonl` | every event, with active and waiting time and the stop reason |
-| `history.md` | (agent tasks) every message of every context window, with full tool results |
-| `figures/` | (agent tasks) each figure the agent drew: PNG, optional SVG, the script that drew it, its output, and `index.json` with the captions; the report shows them |
-| `literature.json`, `papers/` | (agent tasks) searches, found and opened library papers, full texts, PDFs and their parser output, viewed figures |
-| `manifest.json` | simulator commit, image ID, command, limits, PDF parses, and task status; `images` names each image the task ran and its versions file |
-| `images/<name>.txt` | what each image the task ran holds: Python and system packages, simulator commit |
-| `results.json`, `report.md` | per-run status and metrics, and the readable report |
-| `answer.md` | the agent's final answer on its own (also in `report.md` under "Agent summary"); the judge reads it |
-| `raw/<run_id>/` | the simulator's own output: `stdout.txt`, `blockList.txt`, `static.json` from SimBlock; `result.xlsx` and one CSV per sheet from BlockSim |
-| `changes/<run_id>.diff`, `changes/code-*.diff` | the parameter and seed edits applied to each run's source, and the diff of each source snapshot that ran (older tasks: `edits*.diff`) |
-| `analysis/` | archived metric and validation scripts identified by content hash |
-| `validation.json` | latest recorded validation verdict and runs when a validation check was performed |
-| `judge.jsonl` | on-demand or tuning judgments: score, reason, faulted sentences, judge model, prompt hash, tokens, and estimated cost |
-| `sandbox/` | every playground command and its output |
-| `workspace/` | `original/` (the simulator source copied from the run image, never changed), `playground/` (the host copy of the playground's `src/` and `analysis/`), `snapshots/` (each plan version's source snapshot, which its runs and `export` use), `scratch/` (the Docker playground's builds and trials), and `runs/` (each simulation run's source copy, removed after its output is saved) |
+| `abc chat` | a conversation; one task per request |
+| `abc ask "<question>"` | one question, then exit |
+| `abc results` | copy the results of every task to `results/`, with an index |
+| `abc export runs/<task_id>` | package a task to send to someone |
+| `abc clean` | list files you can delete; add `--yes` to delete them |
+| `abc update` | update the harness |
+
+To change a key or the default model, edit `~/.abc/.env`.
 
 ## Develop
 
-Run `make check` for lint and offline tests. Integration targets are
-`make test-docker`, `make test-modal` and `make test-live`. Use `make eval-judge`
-for the judge evaluation. See the [collaboration rules](AGENTS.md),
-[documentation index](docs/README.md) and [source module map](docs/architecture.md#module-map).
+To change the harness itself, clone the repository and read [AGENTS.md](AGENTS.md).

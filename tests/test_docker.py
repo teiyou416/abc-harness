@@ -191,6 +191,24 @@ def test_abc_try_runs_a_configuration_and_measures_it_like_run_plan(playground_r
     metrics = json.loads(outcome.output.split("exit code 0) ---\n", 1)[1])
     assert "stale_rate" in metrics
     assert back.changed == []  # the try ran on its own copy under scratch/
+    run = tmp_path / "scratch" / "try" / "blocksim-1"
+    assert sorted(p.name for p in run.iterdir()) == ["out", "params.json"]  # the copy is gone, the raw output kept
+
+
+def test_abc_try_runs_the_original_source_on_a_read_only_original(playground_runner, tmp_path):
+    host, original = _playground_host(playground_runner, tmp_path)
+    for path in [original, *original.rglob("*")]:
+        path.chmod(path.stat().st_mode & ~0o222)  # as Modal leaves /work/original
+    (host / "src" / "blocksim" / "Main.py").write_text("raise SystemExit('the edited source ran')\n")
+    command = """abc-try --original blocksim '{"simTime": 3600, "HASH_POWERS": [40, 60]}' 3"""
+    try:
+        outcome, _ = playground_runner.playground(PLAYGROUND_IMAGE, new_task_id(), "sandbox-1", host, original,
+                                                  tmp_path / "scratch", command, 300)  # fmt: skip
+    finally:
+        for path in [original, *original.rglob("*")]:
+            path.chmod(path.stat().st_mode | 0o200)
+    assert outcome.exit_code == 0, outcome.output
+    assert "ran the original source" in outcome.output and "entrypoint exit code: 0" in outcome.output
 
 
 def test_playground_timeout_removes_the_container(playground_runner, tmp_path):
@@ -280,6 +298,8 @@ stats = abcplot.summary("stale_rate")
 print(stats)
 mean, sd, n = stats["base"]
 print("same", stats["base"]["mean"] == stats["base"].mean == mean, stats["base"]["stdev"] == sd)
+wide, axes = abcplot.figure(ncols=2, figsize=(6.5, 3.0))  # figsize as plt.subplots takes it
+print("wide", [float(x) for x in wide.get_size_inches()], len(axes))
 fig, ax = abcplot.figure()
 names = list(stats)
 ax.errorbar(range(len(names)), [stats[n][0] for n in names], yerr=[stats[n][1] for n in names], fmt="o")
@@ -290,7 +310,7 @@ abcplot.save(fig)
     task = _task_with_results(plot_runner, tmp_path)
     drawn = draw(task, "stale-rate", script, "Stale rate; mean ± sd over 2 seeds.")
     assert "'base': Stat(mean=0.011" in drawn.output and "'slow': Stat(mean=0.054" in drawn.output
-    assert "n=2)" in drawn.output and "same True True" in drawn.output
+    assert "n=2)" in drawn.output and "same True True" in drawn.output and "wide [6.5, 3.0] 2" in drawn.output
     width, _ = image_size(drawn.png_bytes)
     assert 600 <= width <= 700  # 3.25 in at 200 dpi, tight bounding box
     assert (task.artifact_dir / "figures" / "stale-rate.svg").read_text().startswith("<?xml")

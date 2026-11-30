@@ -22,7 +22,7 @@ from abc_harness.agent.model import (
     closest_effort,
     make_model,
 )
-from abc_harness.agent.secrets import DEFAULT_ENV_FILE, Secrets
+from abc_harness.agent.secrets import Secrets, default_env_file
 from abc_harness.execution.export import ExportError, export_task
 from abc_harness.execution.limits import (
     DEFAULT_CLOUD_LIMIT_USD,
@@ -66,6 +66,7 @@ IMAGE_VERSIONS_DOC = Path("docs/image-versions.md")
 TUNE_AGENT = ("deepseek-flash", "high")  # the agent of the current tuning series (docs/test/tuning.md)
 # The researcher's defaults in .env, read but never written by the harness; --model and --effort override them.
 MODEL_SETTING, EFFORT_SETTING = "ABC_HARNESS_MODEL", "ABC_HARNESS_EFFORT"
+ENV_FILE_HELP = "file holding API keys (default: .env here if it exists, else ~/.abc/.env)"
 RUNNER_SETTING, RUNNERS, DEFAULT_RUNNER = "ABC_HARNESS_RUNNER", ("docker", "modal"), "modal"
 MODAL_TOKEN_NAMES = ("MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET")
 AUTO_MODE = "auto mode"  # who approves when the researcher turned on --auto or /auto  # the researcher's skills, one <name>/SKILL.md each  # the researcher's local papers, read on demand
@@ -137,7 +138,7 @@ def build_parser() -> argparse.ArgumentParser:
                        help=f"estimated cloud spend per task on the Modal runner (default: {DEFAULT_CLOUD_LIMIT_USD})")  # fmt: skip
         p.add_argument("--runner", choices=RUNNERS,
                        help=f"where images run (default: {RUNNER_SETTING} in .env, else {DEFAULT_RUNNER})")  # fmt: skip
-        p.add_argument("--env-file", type=Path, default=DEFAULT_ENV_FILE, help="file holding API keys")
+        p.add_argument("--env-file", type=Path, help=ENV_FILE_HELP)
 
     run = sub.add_parser("run", help="review a plan file (TOML or plan.json) and run it after approval")
     run.add_argument("plan", type=Path)
@@ -201,7 +202,7 @@ def build_parser() -> argparse.ArgumentParser:
     judge.add_argument("task", help="runs/<task_id>, or a task ID under --runs-dir")
     judge.add_argument("--runs-dir", type=Path, default=Path("runs"))
     judge.add_argument("--model", help="the judge model (default: the first one with a key that is not the task's own)")
-    judge.add_argument("--env-file", type=Path, default=DEFAULT_ENV_FILE, help="file holding API keys")
+    judge.add_argument("--env-file", type=Path, help=ENV_FILE_HELP)
     judge.add_argument("--yes", action="store_true", help="judge without asking after the cost estimate")
     clean = sub.add_parser("clean", help="free disk space in runs/: working files and tasks that ran no plan, or a "
                                          "kept task or tuning run you name")  # fmt: skip
@@ -529,6 +530,8 @@ def _print_result(result: TaskResult, keep: bool = False) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if hasattr(args, "env_file") and args.env_file is None:
+        args.env_file = default_env_file()
 
     if args.command == "image" and args.image_command == "versions":
         return write_image_versions(args.out)

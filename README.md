@@ -5,10 +5,26 @@ Bitcoin model. Review a versioned plan, run it in an isolated image, and inspect
 the saved raw output, metric scripts and report. The agent can also answer a
 question directly from a paper or simulator card.
 
-## Requirements
+## Install to use it
+
+On macOS or Linux, one command installs the harness into `~/.abc/app` and adds an
+`abc` command:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/teiyou416/abc-harness/main/install.sh | sh
+```
+
+Then run `abc chat` from any folder. The first run asks for your model API key
+(DeepSeek for the default model) and a Modal token (Settings, API Tokens) and saves
+them to `~/.abc/.env`. Results go into `runs/` in the folder you run it from. `abc
+update` updates the install. Every command below works as `abc ...` in place of
+`uv run abc-harness ...`.
+
+## Requirements for development
 
 Install uv and Python 3.13 or later. Development and real runs have been verified
-on Apple silicon macOS. Run `uv sync` from the repository root.
+on Apple silicon macOS. Run `uv sync` from the repository root. The harness reads
+`.env` from the working directory, else `~/.abc/.env`.
 
 - **Modal (default)**. You need a Modal token (Settings, API Tokens). The first
   `ask`, `chat` or `run` in a terminal asks for the keys it lacks and saves them

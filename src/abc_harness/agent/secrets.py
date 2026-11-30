@@ -15,6 +15,17 @@ import re
 from pathlib import Path
 
 DEFAULT_ENV_FILE = Path(".env")
+# Where install.sh puts the harness and the researcher's own `.env`; ABC_HOME overrides it.
+HOME_SETTING = "ABC_HOME"
+
+
+def abc_home() -> Path:
+    return Path(os.environ.get(HOME_SETTING) or Path.home() / ".abc")
+
+
+def default_env_file() -> Path:
+    """`.env` in the working directory if there is one, else the one under ~/.abc that install.sh set up."""
+    return DEFAULT_ENV_FILE if DEFAULT_ENV_FILE.exists() else abc_home() / ".env"
 REDACTED = "[REDACTED]"
 # Values shorter than this are not treated as secrets when redacting, so a
 # placeholder such as "x" cannot blank out every "x" in a trace.
@@ -61,6 +72,7 @@ def save_env_values(path: Path, values: dict[str, str]) -> None:
         if not raw.lstrip().startswith("#") and name in pending:
             lines[i] = f"{name}={pending.pop(name)}"
     lines += [f"{name}={value}" for name, value in pending.items()]
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.touch(mode=0o600, exist_ok=True)
     path.chmod(0o600)
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -71,9 +83,10 @@ class Secrets:
         self._values = {k: v for k, v in values.items() if v}
 
     @classmethod
-    def load(cls, path: Path = DEFAULT_ENV_FILE, names: tuple[str, ...] = ("ANTHROPIC_API_KEY",)) -> Secrets:
-        """Read `.env`, falling back to the process environment for the given names."""
-        values = parse_env_file(path)
+    def load(cls, path: Path | None = None, names: tuple[str, ...] = ("ANTHROPIC_API_KEY",)) -> Secrets:
+        """Read `path` (default: `default_env_file()`), falling back to the process environment for the given
+        names."""
+        values = parse_env_file(path or default_env_file())
         for name in names:
             if name not in values and os.environ.get(name):
                 values[name] = os.environ[name]

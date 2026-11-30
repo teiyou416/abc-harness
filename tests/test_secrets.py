@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 import pytest
 
@@ -155,3 +156,32 @@ def test_key_setup_saves_nothing_when_cancelled(tmp_path):
 def test_no_key_setup_outside_a_terminal(tmp_path, no_host_keys):
     cli.offer_key_setup(_args(tmp_path, "ask", "q"), interactive=False)
     assert not (tmp_path / ".env").exists()
+
+
+def test_env_file_is_the_local_one_else_the_one_under_abc_home(tmp_path, monkeypatch):
+    from abc_harness.agent.secrets import abc_home, default_env_file
+
+    monkeypatch.chdir(tmp_path)
+    assert default_env_file() == abc_home() / ".env"
+    (tmp_path / ".env").write_text("")
+    assert default_env_file() == Path(".env")
+
+
+def test_key_setup_creates_abc_home_when_saving(tmp_path, monkeypatch):
+    from abc_harness.agent.secrets import save_env_values
+
+    monkeypatch.setenv("ABC_HOME", str(tmp_path / "fresh"))
+    monkeypatch.chdir(tmp_path)
+    args = cli.build_parser().parse_args(["chat"])
+    assert args.env_file is None
+    from abc_harness.agent.secrets import default_env_file
+
+    save_env_values(default_env_file(), {"DEEPSEEK_API_KEY": "sk-new-value"})
+    assert parse_env_file(tmp_path / "fresh" / ".env") == {"DEEPSEEK_API_KEY": "sk-new-value"}
+
+
+def test_install_script_is_valid_sh():
+    import subprocess
+
+    script = Path(__file__).resolve().parents[1] / "install.sh"
+    subprocess.run(["sh", "-n", str(script)], check=True)

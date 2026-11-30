@@ -51,7 +51,7 @@ table or stay within a layer. Planning and literature are peers. The
 | Agent | [`agent/openai_model.py`](../src/abc_harness/agent/openai_model.py) | Translate between loop messages and stateless OpenAI Responses requests. |
 | Agent | [`agent/judge.py`](../src/abc_harness/agent/judge.py) | Prepare saved evidence, apply the appropriate rubric and record verdicts. |
 | Agent | [`agent/context.py`](../src/abc_harness/agent/context.py) | Token estimates, `history.md`, and the message that starts a new window. |
-| Agent | [`agent/secrets.py`](../src/abc_harness/agent/secrets.py) | Reads API keys from `.env`, writes entries into it, and redacts keys from traces. |
+| Agent | [`agent/secrets.py`](../src/abc_harness/agent/secrets.py) | Reads API keys from `.env` (here, else `~/.abc/.env`), writes entries into it, and redacts keys from traces. |
 | Agent | [`agent/prompts/`](../src/abc_harness/agent/prompts/) | Identity, workflow, compaction instructions and both judge rubrics. |
 | Tools | [`tools/__init__.py`](../src/abc_harness/tools/__init__.py) | The explicit list of tools the agent can call. |
 | Tools | [`tools/base.py`](../src/abc_harness/tools/base.py) | `ToolContext` (shared task state), `ToolOutput` (a result with images), `ToolError` (refusal), `EndTask` (ends the task). |

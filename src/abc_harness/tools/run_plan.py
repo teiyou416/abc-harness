@@ -83,8 +83,13 @@ def run_summary(task: Task, plan: Plan, status: str, reason: str) -> dict[str, A
         }
     versions = {r.run_id: r.metric_script for r in execution.records if r.metric_script}
     scripts = set(versions.values())
-    validation = None if execution.validation is None else {k: v for k, v in execution.validation.items()
-                                                            if k != "runs"}  # fmt: skip
+    if plan.validation is None:
+        # Said in words: a bare null read as "not found yet" and sent the model searching for a result.
+        validation: Any = "none: this plan has no validation check, so its edited source is not validated"
+    elif execution.validation is None:
+        validation = None
+    else:
+        validation = {k: v for k, v in execution.validation.items() if k != "runs"}
     return {
         "plan_version": plan.version,
         "task_status": status,

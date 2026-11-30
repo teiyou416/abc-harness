@@ -56,7 +56,10 @@ def use_style() -> None:
 
 
 def figure(width: float = COLUMN, height: float | None = None, **kwargs: Any) -> tuple[Any, Any]:
-    """A figure at its final printed size, so no text is scaled down later."""
+    """A figure at its final printed size, so no text is scaled down later. A `figsize` passed as for
+    plt.subplots sets the width and height."""
+    if "figsize" in kwargs:
+        width, height = kwargs.pop("figsize")
     return plt.subplots(figsize=(width, height or width * 0.68), **kwargs)
 
 

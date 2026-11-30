@@ -80,7 +80,7 @@ as defined there, and add a term there before using a new one.
 
 ## What `make check` blocks
 
-There is no hosted CI. Run `make check` before every commit and merge; it
+Run `make check` before every commit and merge. The `check` job also runs it on Ubuntu for pull requests into `dev` and `main`. It
 fails on:
 
 | Blocked | Checked by |

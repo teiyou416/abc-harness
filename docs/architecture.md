@@ -42,6 +42,7 @@ table or stay within a layer. Planning and literature are peers. The
 | Entry | [`interfaces/chat.py`](../src/abc_harness/interfaces/chat.py) | Interactive prompt, slash commands, skill selection and interrupts. |
 | Entry | [`interfaces/tuning.py`](../src/abc_harness/interfaces/tuning.py) | Load and filter tuning tasks, approve plans, collect scores and trace statistics. |
 | Entry | [`interfaces/console.py`](../src/abc_harness/interfaces/console.py) | What to say about each trace event, task summary and estimated costs. |
+| Entry | [`interfaces/key_setup.py`](../src/abc_harness/interfaces/key_setup.py) | First-run prompt for the keys a command lacks; saves them to `.env`. |
 | Entry | [`interfaces/terminal.py`](../src/abc_harness/interfaces/terminal.py) | How the terminal looks: color switch, palette by line kind, the animated status line, the chat's opening coin. Knows nothing about trace events. |
 | Entry | [`__init__.py`](../src/abc_harness/__init__.py) | CLI entry point. |
 | Agent | [`agent/loop.py`](../src/abc_harness/agent/loop.py) | The agent loop: call the model, run the requested tools, compress the context at the soft limit. |
@@ -50,7 +51,7 @@ table or stay within a layer. Planning and literature are peers. The
 | Agent | [`agent/openai_model.py`](../src/abc_harness/agent/openai_model.py) | Translate between loop messages and stateless OpenAI Responses requests. |
 | Agent | [`agent/judge.py`](../src/abc_harness/agent/judge.py) | Prepare saved evidence, apply the appropriate rubric and record verdicts. |
 | Agent | [`agent/context.py`](../src/abc_harness/agent/context.py) | Token estimates, `history.md`, and the message that starts a new window. |
-| Agent | [`agent/secrets.py`](../src/abc_harness/agent/secrets.py) | Reads API keys from `.env` and redacts them from traces. |
+| Agent | [`agent/secrets.py`](../src/abc_harness/agent/secrets.py) | Reads API keys from `.env`, writes entries into it, and redacts keys from traces. |
 | Agent | [`agent/prompts/`](../src/abc_harness/agent/prompts/) | Identity, workflow, compaction instructions and both judge rubrics. |
 | Tools | [`tools/__init__.py`](../src/abc_harness/tools/__init__.py) | The explicit list of tools the agent can call. |
 | Tools | [`tools/base.py`](../src/abc_harness/tools/base.py) | `ToolContext` (shared task state), `ToolOutput` (a result with images), `ToolError` (refusal), `EndTask` (ends the task). |

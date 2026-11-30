@@ -42,7 +42,9 @@ history.
   `abc-harness clean` frees space ([retention](project-spec.md#what-each-task-saves)).
 - Fourteen models in the [model registry](../src/abc_harness/agent/model.py)
   (`deepseek-flash` default; `ABC_HARNESS_MODEL` and `ABC_HARNESS_EFFORT` in
-  `.env`; missing keys fall back read-only to the host environment).
+  `.env`; missing keys fall back read-only to the host environment). In a
+  terminal, `ask`, `chat` and `run` ask for the keys they lack (model key,
+  Modal token) and save them to `.env`; the keys are not tested on entry.
   `kimi-k3.1-pro` ran a full BlockSim task (2026-11-23); OpenAI and Qwen models
   pass the live tool-call test only, and `qwen3.8-flash` intermittently fails
   it by calling a second tool instead of answering. [M5.1]

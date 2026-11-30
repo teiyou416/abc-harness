@@ -1,4 +1,4 @@
-"""API keys from `.env` (AGENTS.md hard rule 5).
+"""API keys from `.env` (AGENTS.md hard rule 5), and writing entries into it.
 
 Keys are read into a `Secrets` object and handed to the one client that needs
 each of them. They are never copied into `os.environ`, so no subprocess can
@@ -46,6 +46,24 @@ def parse_env_file(path: Path) -> dict[str, str]:
             value = value[1:-1]
         values[key] = value
     return values
+
+
+def save_env_values(path: Path, values: dict[str, str]) -> None:
+    """Write KEY=VALUE entries into `path`, keeping every other line. An existing uncommented entry with the
+    same name is replaced in place; the rest are appended. The file ends readable by its owner only."""
+    lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+    pending = dict(values)
+    for i, raw in enumerate(lines):
+        line = raw.strip()
+        if line.startswith("export "):
+            line = line[len("export ") :].lstrip()
+        name = line.partition("=")[0].strip()
+        if not raw.lstrip().startswith("#") and name in pending:
+            lines[i] = f"{name}={pending.pop(name)}"
+    lines += [f"{name}={value}" for name, value in pending.items()]
+    path.touch(mode=0o600, exist_ok=True)
+    path.chmod(0o600)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 class Secrets:

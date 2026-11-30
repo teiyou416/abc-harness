@@ -10,8 +10,10 @@ question directly from a paper or simulator card.
 Install uv and Python 3.13 or later. Development and real runs have been verified
 on Apple silicon macOS. Run `uv sync` from the repository root.
 
-- **Modal (default)**. Copy `.env.example` to `.env` and set `MODAL_TOKEN_ID` and
-  `MODAL_TOKEN_SECRET`. Modal builds the images in your account. Simulation inputs
+- **Modal (default)**. You need a Modal token (Settings, API Tokens). The first
+  `ask`, `chat` or `run` in a terminal asks for the keys it lacks and saves them
+  to `.env`; you can also copy `.env.example` to `.env` and set `MODAL_TOKEN_ID`
+  and `MODAL_TOKEN_SECRET` yourself. Modal builds the images in your account. Simulation inputs
   and outputs pass through Modal.
 - **Local Docker**. Start a Docker-compatible runtime and run
   `uv run abc-harness image build`. Use `--runner docker` or set
@@ -32,7 +34,7 @@ supply `--metrics PATH`.
 
 ## Ask the agent
 
-Set the model provider's key in `.env`. The default model uses `DEEPSEEK_API_KEY`.
+The default model uses `DEEPSEEK_API_KEY`. A missing key is asked for on first use and saved to `.env`.
 
 ```bash
 uv run abc-harness ask "With 300 nodes, does a 30 s block interval produce more orphans than 600 s?"

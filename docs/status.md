@@ -46,7 +46,9 @@ history.
   terminal, `ask`, `chat` and `run` ask for the keys they lack (model key,
   Modal token) and save them to `.env`; the keys are not tested on entry.
   `install.sh` installs into `~/.abc` with an `abc` command (`abc update`);
-  without a local `.env` the harness uses `~/.abc/.env`. Tested on macOS only.
+  without a local `.env` the harness uses `~/.abc/.env`. `uninstall.sh` removes
+  the checkout and the launcher, keeps `~/.abc/.env`, and refuses if the
+  checkout holds local changes. Tested on macOS only.
   `kimi-k3.1-pro` ran a full BlockSim task (2026-11-23); OpenAI and Qwen models
   pass the live tool-call test only, and `qwen3.8-flash` intermittently fails
   it by calling a second tool instead of answering. [M5.1]

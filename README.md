@@ -39,7 +39,15 @@ This installs the harness into `~/.abc` and adds the `abc` command. If the
 installer says `~/.local/bin` is not on your PATH, add the line it prints to
 `~/.zshrc` or `~/.bashrc` and open a new terminal.
 
-Update with `abc update`.
+Update with `abc update`. To uninstall, run:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/teiyou416/abc-harness/main/uninstall.sh | sh
+```
+
+Use the same `ABC_HOME` and `ABC_BIN` overrides you used for installation.
+Uninstall removes the application checkout, its virtual environment and the
+launcher. It keeps your credentials in `~/.abc/.env`, research folders and uv.
 
 ## Use
 

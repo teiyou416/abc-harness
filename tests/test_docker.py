@@ -298,6 +298,8 @@ stats = abcplot.summary("stale_rate")
 print(stats)
 mean, sd, n = stats["base"]
 print("same", stats["base"]["mean"] == stats["base"].mean == mean, stats["base"]["stdev"] == sd)
+wide, axes = abcplot.figure(ncols=2, figsize=(6.5, 3.0))  # figsize as plt.subplots takes it
+print("wide", [float(x) for x in wide.get_size_inches()], len(axes))
 fig, ax = abcplot.figure()
 names = list(stats)
 ax.errorbar(range(len(names)), [stats[n][0] for n in names], yerr=[stats[n][1] for n in names], fmt="o")
@@ -308,7 +310,7 @@ abcplot.save(fig)
     task = _task_with_results(plot_runner, tmp_path)
     drawn = draw(task, "stale-rate", script, "Stale rate; mean ± sd over 2 seeds.")
     assert "'base': Stat(mean=0.011" in drawn.output and "'slow': Stat(mean=0.054" in drawn.output
-    assert "n=2)" in drawn.output and "same True True" in drawn.output
+    assert "n=2)" in drawn.output and "same True True" in drawn.output and "wide [6.5, 3.0] 2" in drawn.output
     width, _ = image_size(drawn.png_bytes)
     assert 600 <= width <= 700  # 3.25 in at 200 dpi, tight bounding box
     assert (task.artifact_dir / "figures" / "stale-rate.svg").read_text().startswith("<?xml")

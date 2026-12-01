@@ -60,6 +60,10 @@ abc chat
 
 The first time, it asks for your two keys and saves them to `~/.abc/.env`.
 
+In the chat input, type `@` to choose a PDF from `papers/` (or the folder
+given by `--library`). Type part of the title or path to filter the menu and
+press Tab to select a paper. Its path appears in your question.
+
 Then type your question, for example:
 
 ```text

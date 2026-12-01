@@ -431,3 +431,40 @@ def test_paper_menu_uses_index_titles_and_inserts_the_library_label(tmp_path):
     assert chat.completions("Contact a@manual", papers=papers) == []
     (folder / "index.json").write_text("{")
     assert chat.completions("See @manual", papers=papers) == [("`papers/Manual.PDF`", "Manual", 7)]
+
+
+def test_paper_display_hides_directories_but_keeps_cursor_offsets():
+    from abc_harness.interfaces.chat import _paper_line
+
+    line = "See `papers/FC/Draft Copy.pdf` and `other/file.pdf`"
+    shown, offsets = _paper_line(line, "papers")
+    assert shown == "See `Draft Copy.pdf` and `other/file.pdf`"
+    assert offsets[line.index("Draft")] == shown.index("Draft")
+    assert offsets[-1] == len(shown)
+    assert _paper_line(line, "papers", line.index("FC"))[0] == line
+
+
+def test_paper_reader_shows_titles_and_sends_the_selected_path(tmp_path, monkeypatch, capsys):
+    from prompt_toolkit import PromptSession
+    from prompt_toolkit.document import Document
+
+    from abc_harness.interfaces import chat
+
+    folder = tmp_path / "papers"
+    for name in ("FC", "AFT"):
+        (folder / name).mkdir(parents=True)
+        (folder / name / "Latency.pdf").touch()
+    (folder / "Manual.pdf").touch()
+
+    def select(self, message, **kwargs):
+        choices = list(kwargs["completer"].get_completions(Document("Compare @"), None))
+        assert sorted((c.display_text, c.display_meta_text) for c in choices) == [
+            ("Latency", "AFT/Latency.pdf"), ("Latency", "FC/Latency.pdf"), ("Manual", ""),
+        ]
+        return "Compare " + next(c.text for c in choices if c.display_meta_text == "FC/Latency.pdf")
+
+    monkeypatch.setattr(PromptSession, "prompt", select)
+    read = chat.terminal_reader(tmp_path / "history", library_dir=folder)
+    assert read(chat.PROMPT) == "Compare `papers/FC/Latency.pdf`"
+    echoed = capsys.readouterr().out
+    assert "Compare `Latency.pdf`" in echoed and "papers/FC" not in echoed

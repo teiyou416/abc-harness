@@ -148,7 +148,9 @@ class ChatSession:
             ("Each earlier request ran as its own task. Their files are read-only under `previous/<task_id>/`, "
             "for example `previous/<task_id>/report.md`; read them with read_file when you need a detail. "
             "This request is a new task: propose a new plan if it needs a simulation, and find a paper again "
-            "with search_papers, or open it from the local library, before you cite it here."),
+            "with search_papers, or open it from the local library, before you cite it here. To read a paper an "
+            "earlier task read, call read_paper with its id again; this task's `task/papers/` starts empty, and "
+            "a paper's text under `previous/` cannot be cited."),
         ]
         older = self.turns[:-FULL_TASKS]
         if older:

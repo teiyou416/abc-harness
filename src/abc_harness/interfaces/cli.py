@@ -283,7 +283,8 @@ def _chat(
     models = ModelControl(lambda: current["model"].name, switch, available,
                           effort=lambda: current["model"].effort,
                           set_effort=lambda level: switch(current["model"].name, level))
-    read = terminal_reader(args.runs_dir / ".chat_history", status, models, skills, cost=spend.short)  # draws the opening screen
+    read = terminal_reader(args.runs_dir / ".chat_history", status, models, skills, cost=spend.short,
+                           library_dir=args.library)
     print(f"ABC Harness chat with {model.name}.")
     return run_chat(lambda: ChatSession(args.runs_dir, keep_replies=args.keep_replies), turn, read, show_answers=args.quiet,
                     models=models, limits=lambda: (args.time_limit_seconds, args.llm_call_limit),

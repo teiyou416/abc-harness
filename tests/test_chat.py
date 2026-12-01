@@ -407,3 +407,27 @@ def test_the_live_chat_cost_and_the_task_statistics_price_the_same_trace_alike(t
     totals, priced, unknown = estimated_cost(trace, "claude-opus-5-5")
     assert spend.models == pytest.approx(totals) and spend.priced == priced and spend.unpriced == unknown == set()
     assert "+?" not in spend.short()
+
+
+def test_paper_menu_uses_index_titles_and_inserts_the_library_label(tmp_path):
+    from abc_harness.interfaces import chat
+
+    folder = tmp_path / "papers"
+    (folder / "FC").mkdir(parents=True)
+    (folder / "FC" / "Draft Copy.pdf").touch()
+    (folder / "Manual.PDF").touch()
+    (folder / "index.json").write_text(json.dumps({
+        "a" * 64: {"path": "FC/Draft Copy.pdf", "title": "Consensus Latency"},
+        "b" * 64: {"path": "gone.pdf", "title": "Removed"},
+    }))
+
+    def papers():
+        return chat.paper_options(folder)
+
+    assert len(chat.completions("Compare @", papers=papers)) == 2
+    assert chat.completions("Compare @consensus lat", papers=papers) == [
+        ("`papers/FC/Draft Copy.pdf`", "Consensus Latency", len("@consensus lat"))
+    ]
+    assert chat.completions("Contact a@manual", papers=papers) == []
+    (folder / "index.json").write_text("{")
+    assert chat.completions("See @manual", papers=papers) == [("`papers/Manual.PDF`", "Manual", 7)]

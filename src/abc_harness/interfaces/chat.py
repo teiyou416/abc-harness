@@ -10,9 +10,12 @@ passes a prompt_toolkit session with history.
 
 from __future__ import annotations
 
+import json
+import re
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -39,11 +42,13 @@ from abc_harness.interfaces.console import (
     task_summary,
 )
 from abc_harness.interfaces.terminal import ECHO_BAND, RESET, colors_on, splash
+from abc_harness.literature.library import LIBRARY_INDEX, library_pdfs
 from abc_harness.tools.read_skill import SkillError, skill_name
 
 Read = Callable[[str], str]
 PROMPT = "› "
 HELP = """Type a research request and press Enter (Alt+Enter for a new line). Each request runs as its own task.
+Type @ in a request to choose a local paper. Type part of its title or path, then use Tab to select.
   /tasks          list this conversation's tasks
   /model [name]   show the model, or switch the following tasks to another one
   /effort [level] show the effort, or set it for the following tasks
@@ -443,15 +448,38 @@ def _skills_command(skills: SkillControl | None, argument: str) -> str:
             f"type {again} again to use it again.")  # fmt: skip
 
 
+def paper_options(folder: Path) -> list[tuple[str, str]]:
+    """Read index titles and list current PDF paths without hashing or parsing a PDF."""
+    try:
+        index = json.loads((folder / LIBRARY_INDEX).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        index = {}
+    titles = {}
+    if isinstance(index, dict):
+        for key, entry in index.items():
+            if isinstance(entry, dict) and isinstance(entry.get("title"), str):
+                relative = entry.get("path", key)  # older indexes were keyed by path
+                if isinstance(relative, str):
+                    titles[relative] = entry["title"]
+    options = []
+    for path in library_pdfs(folder):
+        relative = path.relative_to(folder).as_posix()
+        options.append((f"{folder.name}/{relative}", titles.get(relative) or path.stem))
+    return options
+
+
 def completions(
-    text: str, models: ModelControl | None = None, skills: SkillControl | None = None
+    text: str, models: ModelControl | None = None, skills: SkillControl | None = None,
+    papers: Callable[[], list[tuple[str, str]]] | None = None,
 ) -> list[tuple[str, str, int]]:
-    """What the input box offers for `text`, the line typed so far: (completion, description, how many
-    characters before the cursor it replaces). Only a line starting with "/" gets any, so answers to plan
-    reviews and the agent's questions never pop a menu. Commands come with their /help line; /model,
-    /effort, and /skills also complete their argument."""
+    """Return (replacement, description, characters before the cursor to replace)."""
     if not text.startswith("/"):
-        return []
+        mention = re.search(r"(?<![a-zA-Z0-9_.+@-])@([^@`\n]*)\Z", text) if papers else None
+        if not mention:
+            return []
+        query = mention[1].casefold()
+        return [(f"`{label}`", title, len(mention[0])) for label, title in papers()
+                if query in label.casefold() or query in title.casefold()]
     command, space, argument = text.partition(" ")
     if not space:
         return [(name, about, len(command)) for name, about in COMMANDS if name.startswith(command)]
@@ -489,6 +517,7 @@ def terminal_reader(
     models: ModelControl | None = None,
     skills: SkillControl | None = None,
     cost: Callable[[], str] | None = None,
+    library_dir: Path | None = None,
 ) -> Read:
     """A prompt_toolkit line reader drawn as an input box: a rule above the prompt and below it a rule and a
     status line (`status`, for example the model, with `cost` in color at its right end). History with the arrow keys, Enter sends, Alt+Enter (Esc
@@ -536,9 +565,12 @@ def terminal_reader(
         # bottom and the history scrolls up above it.
         size = shutil.get_terminal_size()
         print(splash(size.columns, size.lines, color=colors_on()), end="", flush=True)
-    class SlashCompleter(Completer):
+    class ChatCompleter(Completer):
+        def __init__(self, folder: Path | None):
+            self.papers = cache(lambda: paper_options(folder)) if folder is not None else None
+
         def get_completions(self, document, complete_event):  # type: ignore[no-untyped-def]
-            for text, about, back in completions(document.text_before_cursor, models, skills):
+            for text, about, back in completions(document.text_before_cursor, models, skills, self.papers):
                 yield Completion(text, start_position=-back, display_meta=about)
 
     def menu_rows() -> int:
@@ -563,7 +595,7 @@ def terminal_reader(
         output.enable_cpr = False
     history_file.parent.mkdir(parents=True, exist_ok=True)
     session: PromptSession[str] = PromptSession(history=FileHistory(str(history_file)), key_bindings=bindings,
-                                                style=style, erase_when_done=True, completer=SlashCompleter(), output=output,
+                                                style=style, erase_when_done=True, output=output,
                                                 complete_while_typing=True, reserve_space_for_menu=0)  # fmt: skip
 
     def read(message: str) -> str:
@@ -581,7 +613,8 @@ def terminal_reader(
             return [("", "\n" * (opened["most"] - rows)), ("class:rule", rule() + "\n" * (1 + rows)),
                     ("class:prompt", prompt)]
 
-        answer = session.prompt(box, bottom_toolbar=toolbar)
+        answer = session.prompt(box, bottom_toolbar=toolbar,
+                                completer=ChatCompleter(library_dir if message == PROMPT else None))
         if opened["most"] and isinstance(output, FittedOutput):
             print(_scroll_back(opened["most"], shutil.get_terminal_size().lines), end="", flush=True)
         print()

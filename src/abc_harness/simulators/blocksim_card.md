@@ -51,14 +51,14 @@ Every configuration needs `simTime` and `HASH_POWERS`. Other parameters in the t
 | simTime | simulated time in seconds (required) | 60 to 1e+07 | 10000 |
 | HASH_POWERS | hash power of each miner; node i gets entry i (required) | list of 2 to 100 positive numbers | [50, 20, 30] |
 | Binterval | mean block interval in seconds | 1 to 100000 | 600 |
-| Bdelay | mean block propagation delay in seconds (exponential) | 0 to 100000 | 0.42 |
+| Bdelay | mean block propagation delay in seconds (exponential; BlockSim divides by it, so use a small value such as 0.001 for almost none) | 0.001 to 100000 | 0.42 |
 | Bsize | block size in MB | 0.001 to 1000 | 1.0 |
 | Breward | reward for mining a block | 0 to 1e+06 | 12.5 |
 | hasTrans | model transactions and fees | true or false | True |
 | Ttechnique | transaction model | "Light" or "Full" | Light |
 | Tn | transactions created per second | 0 to 100000 | 10 |
-| Tdelay | mean transaction propagation delay in seconds (Full model) | 0 to 100000 | 5.1 |
-| Tfee | mean transaction fee | 0 to 1e+06 | 0.000062 |
+| Tdelay | mean transaction propagation delay in seconds (Full model) | 0.001 to 100000 | 5.1 |
+| Tfee | mean transaction fee | 1e-09 to 1e+06 | 0.000062 |
 | Tsize | mean transaction size in MB | 1e-09 to 1000 | 0.000546 |
 
 ## Metric script inputs

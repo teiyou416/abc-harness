@@ -106,6 +106,7 @@ def test_each_request_is_a_task_and_the_next_one_remembers_it(tmp_path):
     assert "- base: stale_rate 0.2000 ± 0.0000 (n=2)" in memory
     assert "Your final answer then: The 60 s delay raised the stale rate." in memory
     assert "find a paper again with search_papers" in memory
+    assert "To read a paper an earlier task read, call read_paper with its id again" in memory
 
     manifest = json.loads((second.artifact_dir / "manifest.json").read_text())
     assert manifest["session_id"] == session.session_id and manifest["previous_tasks"] == [first.task_id]
@@ -407,3 +408,157 @@ def test_the_live_chat_cost_and_the_task_statistics_price_the_same_trace_alike(t
     totals, priced, unknown = estimated_cost(trace, "claude-opus-5-5")
     assert spend.models == pytest.approx(totals) and spend.priced == priced and spend.unpriced == unknown == set()
     assert "+?" not in spend.short()
+
+
+def test_paper_menu_uses_index_titles_and_inserts_the_library_label(tmp_path):
+    from abc_harness.interfaces import chat
+
+    folder = tmp_path / "papers"
+    (folder / "FC").mkdir(parents=True)
+    (folder / "FC" / "Draft Copy.pdf").touch()
+    (folder / "Manual.PDF").touch()
+    (folder / "index.json").write_text(json.dumps({
+        "a" * 64: {"path": "FC/Draft Copy.pdf", "title": "Consensus Latency"},
+        "b" * 64: {"path": "gone.pdf", "title": "Removed"},
+    }))
+
+    def papers():
+        return chat.paper_options(folder)
+
+    assert len(chat.completions("Compare @", papers=papers)) == 2
+    assert chat.completions("Compare @consensus lat", papers=papers) == [
+        ("`papers/FC/Draft Copy.pdf`", "Consensus Latency", len("@consensus lat"))
+    ]
+    assert chat.completions("Contact a@manual", papers=papers) == []
+    (folder / "index.json").write_text("{")
+    assert chat.completions("See @manual", papers=papers) == [("`papers/Manual.PDF`", "Manual", 7)]
+
+
+def test_paper_display_hides_directories_but_keeps_cursor_offsets():
+    from abc_harness.interfaces.chat import _paper_line
+
+    line = "See `papers/FC/Draft Copy.pdf` and `other/file.pdf`"
+    shown, offsets = _paper_line(line, "papers")
+    assert shown == "See `Draft Copy.pdf` and `other/file.pdf`"
+    assert offsets[line.index("Draft")] == shown.index("Draft")
+    assert offsets[-1] == len(shown)
+    assert _paper_line(line, "papers", line.index("FC"))[0] == line
+
+
+def test_paper_reader_shows_titles_and_sends_the_selected_path(tmp_path, monkeypatch, capsys):
+    from prompt_toolkit import PromptSession
+    from prompt_toolkit.document import Document
+
+    from abc_harness.interfaces import chat
+
+    folder = tmp_path / "papers"
+    for name in ("FC", "AFT"):
+        (folder / name).mkdir(parents=True)
+        (folder / name / "Latency.pdf").touch()
+    (folder / "Manual.pdf").touch()
+
+    def select(self, message, **kwargs):
+        choices = list(kwargs["completer"].get_completions(Document("Compare @"), None))
+        assert sorted((c.display_text, c.display_meta_text) for c in choices) == [
+            ("Latency", "AFT/Latency.pdf"), ("Latency", "FC/Latency.pdf"), ("Manual", ""),
+        ]
+        return "Compare " + next(c.text for c in choices if c.display_meta_text == "FC/Latency.pdf")
+
+    monkeypatch.setattr(PromptSession, "prompt", select)
+    read = chat.terminal_reader(tmp_path / "history", library_dir=folder)
+    assert read(chat.PROMPT) == "Compare `papers/FC/Latency.pdf`"
+    echoed = capsys.readouterr().out
+    assert "Compare `Latency.pdf`" in echoed and "papers/FC" not in echoed
+
+
+@pytest.mark.parametrize(("navigate", "paper"), [("", "A"), ("\x1b[B\x1b[B", "B")])
+def test_enter_confirms_paper_before_sending_question(tmp_path, monkeypatch, navigate, paper):
+    import prompt_toolkit
+    from prompt_toolkit.input.defaults import create_pipe_input
+    from prompt_toolkit.output import DummyOutput
+
+    from abc_harness.interfaces import chat
+
+    folder = tmp_path / "papers"
+    folder.mkdir()
+    for name in ("A.pdf", "B.pdf"):
+        (folder / name).touch()
+
+    session_type = prompt_toolkit.PromptSession
+    with create_pipe_input() as keyboard:
+        def session_with_keyboard(**kwargs):
+            kwargs.update(input=keyboard, output=DummyOutput())
+            session = session_type(**kwargs)
+
+            def choose_when_menu_opens(app):
+                state = session.default_buffer.complete_state
+                if state and len(state.completions) == 2:
+                    app.after_render -= choose_when_menu_opens
+                    keyboard.send_text(navigate + "\rExplain this paper\r")
+
+            session.app.after_render += choose_when_menu_opens
+            return session
+
+        monkeypatch.setattr(prompt_toolkit, "PromptSession", session_with_keyboard)
+        keyboard.send_text("@")
+        read = chat.terminal_reader(tmp_path / "history", library_dir=folder)
+        assert read(chat.PROMPT) == f"`papers/{paper}.pdf` Explain this paper"
+
+
+@pytest.mark.parametrize(("keys", "times", "expected"), [
+    ("draft\x03question\r", [1.0], "question"),
+    ("\x03\x03question\r", [1.0, 2.2], "question"),
+    ("\x03draft\x03question\r", [1.0, 1.1], "question"),
+    ("draft\x03\x03\r", [1.0, 1.1], None),
+])
+def test_chat_ctrl_c_clears_and_only_a_quick_repeat_exits(tmp_path, monkeypatch, keys, times, expected):
+    import prompt_toolkit
+    from prompt_toolkit.input.defaults import create_pipe_input
+    from prompt_toolkit.output import DummyOutput
+
+    from abc_harness.interfaces import chat
+
+    clock = iter(times)
+    monkeypatch.setattr(chat, "monotonic", lambda: next(clock))
+    session_type = prompt_toolkit.PromptSession
+    with create_pipe_input() as keyboard:
+        def session_with_keyboard(**kwargs):
+            kwargs.update(input=keyboard, output=DummyOutput())
+            return session_type(**kwargs)
+
+        monkeypatch.setattr(prompt_toolkit, "PromptSession", session_with_keyboard)
+        keyboard.send_text(keys)
+        read = chat.terminal_reader(tmp_path / "history")
+        try:
+            result = read(chat.PROMPT)
+        except KeyboardInterrupt:
+            result = None
+        assert result == expected
+
+
+def test_ctrl_c_shows_exit_hint_until_typing_resumes(tmp_path, monkeypatch):
+    import prompt_toolkit
+    from prompt_toolkit.input.defaults import create_pipe_input
+    from prompt_toolkit.output import DummyOutput
+
+    from abc_harness.interfaces import chat
+
+    session_type = prompt_toolkit.PromptSession
+    hints = []
+    with create_pipe_input() as keyboard:
+        def session_with_keyboard(**kwargs):
+            session = session_type(**(kwargs | {"input": keyboard, "output": DummyOutput()}))
+
+            def next_key(app):
+                if len(hints) < 3:
+                    toolbar = "".join(text for _, text in session.bottom_toolbar())
+                    hints.append("Press Ctrl+C again to exit." in toolbar)
+                    keyboard.send_text(["\x03", "x", "\r"][len(hints) - 1])
+
+            session.app.after_render += next_key
+            return session
+
+        monkeypatch.setattr(prompt_toolkit, "PromptSession", session_with_keyboard)
+        read = chat.terminal_reader(tmp_path / "history")
+        assert read(chat.PROMPT) == "x"
+    assert hints == [False, True, False]

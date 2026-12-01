@@ -3,17 +3,24 @@
 The loop reads a line, runs slash commands itself, and sends anything else to
 the chat session, which runs it as a new task. Ctrl-C during a task stops
 that task (its containers are removed and its report is written) and returns
-to the prompt; Ctrl-C or Ctrl-D at an empty prompt leaves the chat. Input is
+to the prompt. At the chat prompt Ctrl-C clears the draft; a quick second
+Ctrl-C or Ctrl-D at an empty prompt leaves the chat. Input is
 a callable so tests can drive the loop without a terminal; the command line
 passes a prompt_toolkit session with history.
 """
 
 from __future__ import annotations
 
+import json
+import re
 import sys
+from bisect import bisect_left
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
+from time import monotonic
 from typing import Any
 
 from abc_harness.agent.model import EFFORTS, MODELS, efforts_of
@@ -39,11 +46,13 @@ from abc_harness.interfaces.console import (
     task_summary,
 )
 from abc_harness.interfaces.terminal import ECHO_BAND, RESET, colors_on, splash
+from abc_harness.literature.library import LIBRARY_INDEX, library_pdfs
 from abc_harness.tools.read_skill import SkillError, skill_name
 
 Read = Callable[[str], str]
 PROMPT = "› "
 HELP = """Type a research request and press Enter (Alt+Enter for a new line). Each request runs as its own task.
+Type @ in a request to choose a local paper. Filter by title or path, then press Enter to insert the paper and keep typing.
   /tasks          list this conversation's tasks
   /model [name]   show the model, or switch the following tasks to another one
   /effort [level] show the effort, or set it for the following tasks
@@ -56,6 +65,7 @@ HELP = """Type a research request and press Enter (Alt+Enter for a new line). Ea
   /new            start a new conversation; the agent forgets the earlier tasks
   /help           show this help
   /quit           leave (or Ctrl-D)
+At the chat prompt Ctrl-C clears your draft. Press it twice within one second to quit.
 Ctrl-C while a task runs stops that task and returns here."""
 # (command, description) for the input box's menu, read from HELP so the two never disagree. HELP's
 # descriptions start at a fixed column.
@@ -443,15 +453,38 @@ def _skills_command(skills: SkillControl | None, argument: str) -> str:
             f"type {again} again to use it again.")  # fmt: skip
 
 
+def paper_options(folder: Path) -> list[tuple[str, str]]:
+    """Read index titles and list current PDF paths without hashing or parsing a PDF."""
+    try:
+        index = json.loads((folder / LIBRARY_INDEX).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        index = {}
+    titles = {}
+    if isinstance(index, dict):
+        for key, entry in index.items():
+            if isinstance(entry, dict) and isinstance(entry.get("title"), str):
+                relative = entry.get("path", key)  # older indexes were keyed by path
+                if isinstance(relative, str):
+                    titles[relative] = entry["title"]
+    options = []
+    for path in library_pdfs(folder):
+        relative = path.relative_to(folder).as_posix()
+        options.append((f"{folder.name}/{relative}", titles.get(relative) or path.stem))
+    return options
+
+
 def completions(
-    text: str, models: ModelControl | None = None, skills: SkillControl | None = None
+    text: str, models: ModelControl | None = None, skills: SkillControl | None = None,
+    papers: Callable[[], list[tuple[str, str]]] | None = None,
 ) -> list[tuple[str, str, int]]:
-    """What the input box offers for `text`, the line typed so far: (completion, description, how many
-    characters before the cursor it replaces). Only a line starting with "/" gets any, so answers to plan
-    reviews and the agent's questions never pop a menu. Commands come with their /help line; /model,
-    /effort, and /skills also complete their argument."""
+    """Return (replacement, description, characters before the cursor to replace)."""
     if not text.startswith("/"):
-        return []
+        mention = re.search(r"(?<![a-zA-Z0-9_.+@-])@([^@`\n]*)\Z", text) if papers else None
+        if not mention:
+            return []
+        query = mention[1].casefold()
+        return [(f"`{label}`", title, len(mention[0])) for label, title in papers()
+                if query in label.casefold() or query in title.casefold()]
     command, space, argument = text.partition(" ")
     if not space:
         return [(name, about, len(command)) for name, about in COMMANDS if name.startswith(command)]
@@ -483,12 +516,28 @@ def completions(
     return [(name, about, len(argument)) for name, about in options if name.startswith(argument)]
 
 
+def _paper_line(line: str, folder: str, cursor: int | None = None) -> tuple[str, list[int]]:
+    """Hide library directories outside the reference being edited, mapping source offsets to display."""
+    offsets = [0]
+    visible = []
+    hidden = set()
+    for hit in re.finditer(r"`" + re.escape(folder) + r"/[^`\n]*?\.[pP][dD][fF]`", line):
+        if cursor is None or not hit.start() < cursor < hit.end():
+            hidden.update(range(hit.start() + 1, line.rindex("/", hit.start(), hit.end()) + 1))
+    for i, char in enumerate(line):
+        if i not in hidden:
+            visible.append(char)
+        offsets.append(len(visible))
+    return "".join(visible), offsets
+
+
 def terminal_reader(
     history_file: Path,
     status: Callable[[], str] | None = None,
     models: ModelControl | None = None,
     skills: SkillControl | None = None,
     cost: Callable[[], str] | None = None,
+    library_dir: Path | None = None,
 ) -> Read:
     """A prompt_toolkit line reader drawn as an input box: a rule above the prompt and below it a rule and a
     status line (`status`, for example the model, with `cost` in color at its right end). History with the arrow keys, Enter sends, Alt+Enter (Esc
@@ -496,22 +545,64 @@ def terminal_reader(
     the bottom from the first prompt. When a line is sent, the box is erased and the prompt with the answer stays in the
     scrollback, the answer highlighted, so the conversation reads as history above the next box.
     """
+    import asyncio
     import shutil
 
     from prompt_toolkit import PromptSession
     from prompt_toolkit.application import get_app
     from prompt_toolkit.completion import Completer, Completion
+    from prompt_toolkit.filters import Condition
     from prompt_toolkit.history import FileHistory
     from prompt_toolkit.key_binding import KeyBindings
+    from prompt_toolkit.layout.processors import Processor, Transformation
+    from prompt_toolkit.layout.utils import explode_text_fragments
     from prompt_toolkit.output import create_output
     from prompt_toolkit.output.vt100 import Vt100_Output
     from prompt_toolkit.styles import Style
 
     bindings = KeyBindings()
+    at_chat_prompt = False
+    last_interrupt: float | None = None
+
+    repeat_window = 1.0
+    hint_timer: asyncio.TimerHandle | None = None
+
+    def hide_exit_hint(*_) -> None:
+        nonlocal hint_timer
+        if hint_timer is not None:
+            hint_timer.cancel()
+            hint_timer = None
+            session.app.invalidate()
+
+    @bindings.add("c-c", filter=Condition(lambda: at_chat_prompt))
+    def clear_or_quit(event):  # type: ignore[no-untyped-def]
+        nonlocal last_interrupt, hint_timer
+        now = monotonic()
+        if event.is_repeat and last_interrupt is not None and now - last_interrupt <= repeat_window:
+            event.app.exit(exception=KeyboardInterrupt())
+            return
+        last_interrupt = now
+        event.current_buffer.reset()
+        hint_timer = asyncio.get_running_loop().call_later(repeat_window, hide_exit_hint)
 
     @bindings.add("escape", "enter")
     def _(event):  # type: ignore[no-untyped-def]
         event.current_buffer.insert_text("\n")
+
+    @Condition
+    def paper_menu_open() -> bool:
+        state = get_app().current_buffer.complete_state
+        return bool(state and state.completions and state.completions[0].text.startswith("`"))
+
+    @bindings.add("enter", filter=paper_menu_open)
+    def confirm_paper(event):  # type: ignore[no-untyped-def]
+        buffer = event.current_buffer
+        state = buffer.complete_state
+        buffer.apply_completion(state.current_completion or state.completions[0])
+        if buffer.document.current_char == " ":
+            buffer.cursor_right()
+        else:
+            buffer.insert_text(" ")
 
     def rule() -> str:
         return "─" * max(1, get_app().output.get_size().columns)
@@ -520,6 +611,8 @@ def terminal_reader(
         from prompt_toolkit.utils import get_cwidth
 
         line = [("class:rule", rule())]
+        if hint_timer is not None:
+            return line + [("", "\n"), ("class:status", " Press Ctrl+C again to exit.")]
         text = f" {status()}" if status else ""
         right = f"{cost()} " if cost else ""
         if not (text or right):
@@ -536,10 +629,32 @@ def terminal_reader(
         # bottom and the history scrolls up above it.
         size = shutil.get_terminal_size()
         print(splash(size.columns, size.lines, color=colors_on()), end="", flush=True)
-    class SlashCompleter(Completer):
+    class ChatCompleter(Completer):
+        def __init__(self, folder: Path | None):
+            self.papers = cache(lambda: paper_options(folder)) if folder is not None else None
+
         def get_completions(self, document, complete_event):  # type: ignore[no-untyped-def]
-            for text, about, back in completions(document.text_before_cursor, models, skills):
-                yield Completion(text, start_position=-back, display_meta=about)
+            options = completions(document.text_before_cursor, models, skills, self.papers)
+            titles = Counter(about for text, about, _ in options if text.startswith("`"))
+            for text, about, back in options:
+                if text.startswith("`"):
+                    detail = text[1:-1].partition("/")[2] if titles[about] > 1 else ""
+                    yield Completion(text, start_position=-back, display=about, display_meta=detail)
+                else:
+                    yield Completion(text, start_position=-back, display_meta=about)
+
+    class PaperDisplay(Processor):
+        def apply_transformation(self, ti):  # type: ignore[no-untyped-def]
+            line = ti.document.lines[ti.lineno]
+            if "`" not in line:
+                return Transformation(ti.fragments)
+            cursor = ti.document.cursor_position_col if ti.lineno == ti.document.cursor_position_row else None
+            _, offsets = _paper_line(line, library_dir.name, cursor)
+            fragments = explode_text_fragments(ti.fragments)
+            kept = [char for i, char in enumerate(fragments)
+                    if i >= len(line) or offsets[i] < offsets[i + 1]]
+            return Transformation(kept, lambda i: offsets[min(i, len(line))],
+                                  lambda i: min(len(line), bisect_left(offsets, i)))
 
     def menu_rows() -> int:
         """Blank rows opened between the top rule and the prompt while the menu is open: prompt_toolkit draws
@@ -563,10 +678,16 @@ def terminal_reader(
         output.enable_cpr = False
     history_file.parent.mkdir(parents=True, exist_ok=True)
     session: PromptSession[str] = PromptSession(history=FileHistory(str(history_file)), key_bindings=bindings,
-                                                style=style, erase_when_done=True, completer=SlashCompleter(), output=output,
+                                                style=style, erase_when_done=True, output=output,
                                                 complete_while_typing=True, reserve_space_for_menu=0)  # fmt: skip
 
+    session.app.key_processor.before_key_press += hide_exit_hint
+
     def read(message: str) -> str:
+        nonlocal at_chat_prompt, last_interrupt
+        hide_exit_hint()
+        at_chat_prompt = message == PROMPT
+        last_interrupt = None
         head, _, prompt = message.rpartition("\n")
         if head:
             print(head)  # a question's lines stay above the box; only its last line is the prompt
@@ -581,11 +702,15 @@ def terminal_reader(
             return [("", "\n" * (opened["most"] - rows)), ("class:rule", rule() + "\n" * (1 + rows)),
                     ("class:prompt", prompt)]
 
-        answer = session.prompt(box, bottom_toolbar=toolbar)
+        show_papers = at_chat_prompt and library_dir is not None
+        answer = session.prompt(box, bottom_toolbar=toolbar,
+                                input_processors=[PaperDisplay()] if show_papers else [],
+                                completer=ChatCompleter(library_dir if at_chat_prompt else None))
         if opened["most"] and isinstance(output, FittedOutput):
             print(_scroll_back(opened["most"], shutil.get_terminal_size().lines), end="", flush=True)
         print()
-        print(_echo(prompt + answer, shutil.get_terminal_size().columns))
+        shown = _paper_line(answer, library_dir.name)[0] if show_papers else answer
+        print(_echo(prompt + shown, shutil.get_terminal_size().columns))
         return answer
 
     return read

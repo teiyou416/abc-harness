@@ -86,6 +86,11 @@ history.
   deliberately wrong strategy.
 - Semantic Scholar search has run only against a hand-written response; no
   key was available. Its venue names for FC, AFT, and ICBC are unchecked.
+- `make test-live` on 2026-12-01: the Kimi tool-call tests timed out because
+  api.moonshot.cn was unreachable from the maintainer's network, and
+  `qwen3.8-flash` timed out; three agent tests with Claude failed and were not
+  diagnosed, among them `test_real_model_compresses_and_continues`, where a
+  playground command (`find /`) hit its 60 s timeout.
 
 ## Next
 

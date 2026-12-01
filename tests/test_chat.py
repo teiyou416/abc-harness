@@ -502,3 +502,34 @@ def test_enter_confirms_paper_before_sending_question(tmp_path, monkeypatch, nav
         keyboard.send_text("@")
         read = chat.terminal_reader(tmp_path / "history", library_dir=folder)
         assert read(chat.PROMPT) == f"`papers/{paper}.pdf` Explain this paper"
+
+
+@pytest.mark.parametrize(("keys", "times", "expected"), [
+    ("draft\x03question\r", [1.0], "question"),
+    ("\x03\x03question\r", [1.0, 2.2], "question"),
+    ("\x03draft\x03question\r", [1.0, 1.1], "question"),
+    ("draft\x03\x03\r", [1.0, 1.1], None),
+])
+def test_chat_ctrl_c_clears_and_only_a_quick_repeat_exits(tmp_path, monkeypatch, keys, times, expected):
+    import prompt_toolkit
+    from prompt_toolkit.input.defaults import create_pipe_input
+    from prompt_toolkit.output import DummyOutput
+
+    from abc_harness.interfaces import chat
+
+    clock = iter(times)
+    monkeypatch.setattr(chat, "monotonic", lambda: next(clock))
+    session_type = prompt_toolkit.PromptSession
+    with create_pipe_input() as keyboard:
+        def session_with_keyboard(**kwargs):
+            kwargs.update(input=keyboard, output=DummyOutput())
+            return session_type(**kwargs)
+
+        monkeypatch.setattr(prompt_toolkit, "PromptSession", session_with_keyboard)
+        keyboard.send_text(keys)
+        read = chat.terminal_reader(tmp_path / "history")
+        try:
+            result = read(chat.PROMPT)
+        except KeyboardInterrupt:
+            result = None
+        assert result == expected

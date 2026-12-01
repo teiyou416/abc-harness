@@ -106,6 +106,7 @@ def test_each_request_is_a_task_and_the_next_one_remembers_it(tmp_path):
     assert "- base: stale_rate 0.2000 ± 0.0000 (n=2)" in memory
     assert "Your final answer then: The 60 s delay raised the stale rate." in memory
     assert "find a paper again with search_papers" in memory
+    assert "To read a paper an earlier task read, call read_paper with its id again" in memory
 
     manifest = json.loads((second.artifact_dir / "manifest.json").read_text())
     assert manifest["session_id"] == session.session_id and manifest["previous_tasks"] == [first.task_id]

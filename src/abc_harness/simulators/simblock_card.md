@@ -5,7 +5,7 @@ Cite entries by their ID (for example `SB-M2`) when justifying a plan.
 ## What it models
 
 - **SB-M1** A Bitcoin-like peer-to-peer network. Each node sits in one of six regions (North America, Europe, South America, Asia Pacific, Japan, Australia) with region-specific bandwidth and latency.
-- **SB-M2** Block propagation between nodes, including compact block relay for a configurable share of nodes, and churn nodes that are online only part of the time.
+- **SB-M2** Block propagation between nodes, including compact block relay for a configurable share of nodes, and churn nodes, which fail compact block relay more often (they never go offline).
 - **SB-M3** Proof-of-work block production. Each node's mining power is drawn from a normal distribution; the difficulty follows the target block interval.
 - **SB-M4** Forks that arise naturally when two blocks are found before the first one has propagated. Blocks that lose a fork are recorded as orphans.
 
@@ -25,6 +25,12 @@ Paths are relative to the source root, `/work/src/simblock/` in your playground 
 - **SB-S3** `main/java/simblock/simulator/Main.java` and `main/java/simblock/settings/SimulationConfiguration.java`: the harness writes the seed and the plan parameters into these. A code change of them must keep the lines it patches, and an edit inside the parts it rewrites does not take effect. Edited code can print a value the raw output lacks (for example a line `ABC_METRIC attacker_share=0.31` in stdout) for the metric script to read.
 - **SB-S4** Check that it compiles with `javac -nowarn -encoding UTF-8 -d /work/scratch/classes $(find /work/src/simblock/main/java -name '*.java')`. Try a configuration with `abc-try simblock '{"NUM_OF_NODES": 300, "END_BLOCK_HEIGHT": 100}' 1`: it compiles and runs your source the way `run_plan` does, in its own copy under `/work/scratch/try/`, and measures the run with `/work/analysis/metrics.py` if it exists. Do not edit the parameter files to try parameters.
 - **SB-S5** Read everything a mining strategy touches (about 920 lines) in two commands: `cd /work/src/simblock/main/java/simblock && tail -n +1 task/MiningTask.java task/AbstractMintingTask.java node/consensus/ProofOfWork.java block/ProofOfWorkBlock.java block/Block.java`, and `cat -n /work/src/simblock/main/java/simblock/node/Node.java`. Send both in one response.
+- **SB-S6** Facts a mining strategy depends on, so you need not search for them:
+  - Node IDs run from 1 to `NUM_OF_NODES`; there is no node 0. Each node's mining power comes from `Main.genMiningPower()` (normal with `AVERAGE_MINING_POWER` and `STDEV_OF_MINING_POWER`, at least 1), called in `Main.constructNetworkWithAllNodes`. No parameter gives one node a set share; a code change there does.
+  - A node's own mined block reaches it through `MiningTask.run()`, which calls `Node.receiveBlock`, the same method that handles a block from the network.
+  - Fork choice (`ProofOfWork.isReceivedBlockValid`): a node switches only to a block with strictly more total difficulty. On a tie it keeps its block and records the other as an orphan, so in a tie each honest node follows the block it heard first.
+  - `Node.addToChain` cancels the node's pending mining task (`Timer.removeTask`), and `Node.minting()` starts the next one on the current block. `Timer.runTask` removes a task once it runs.
+  - `Main.java` writes `blockList.txt` at the end: the chain back from node 1's current block (`getBlock()`) is `OnChain`, and the union of all nodes' orphans is `Orphan`. A strategy that changes node 1's current block changes what counts as the main chain.
 
 ## Cost
 

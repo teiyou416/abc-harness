@@ -50,7 +50,7 @@ from abc_harness.tools.read_skill import SkillError, skill_name
 Read = Callable[[str], str]
 PROMPT = "› "
 HELP = """Type a research request and press Enter (Alt+Enter for a new line). Each request runs as its own task.
-Type @ in a request to choose a local paper. Type part of its title or path, then use Tab to select.
+Type @ in a request to choose a local paper. Filter by title or path, then press Enter to insert the paper and keep typing.
   /tasks          list this conversation's tasks
   /model [name]   show the model, or switch the following tasks to another one
   /effort [level] show the effort, or set it for the following tasks
@@ -547,6 +547,7 @@ def terminal_reader(
     from prompt_toolkit import PromptSession
     from prompt_toolkit.application import get_app
     from prompt_toolkit.completion import Completer, Completion
+    from prompt_toolkit.filters import Condition
     from prompt_toolkit.history import FileHistory
     from prompt_toolkit.key_binding import KeyBindings
     from prompt_toolkit.layout.processors import Processor, Transformation
@@ -560,6 +561,21 @@ def terminal_reader(
     @bindings.add("escape", "enter")
     def _(event):  # type: ignore[no-untyped-def]
         event.current_buffer.insert_text("\n")
+
+    @Condition
+    def paper_menu_open() -> bool:
+        state = get_app().current_buffer.complete_state
+        return bool(state and state.completions and state.completions[0].text.startswith("`"))
+
+    @bindings.add("enter", filter=paper_menu_open)
+    def confirm_paper(event):  # type: ignore[no-untyped-def]
+        buffer = event.current_buffer
+        state = buffer.complete_state
+        buffer.apply_completion(state.current_completion or state.completions[0])
+        if buffer.document.current_char == " ":
+            buffer.cursor_right()
+        else:
+            buffer.insert_text(" ")
 
     def rule() -> str:
         return "─" * max(1, get_app().output.get_size().columns)

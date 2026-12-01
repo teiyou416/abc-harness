@@ -545,6 +545,7 @@ def terminal_reader(
     the bottom from the first prompt. When a line is sent, the box is erased and the prompt with the answer stays in the
     scrollback, the answer highlighted, so the conversation reads as history above the next box.
     """
+    import asyncio
     import shutil
 
     from prompt_toolkit import PromptSession
@@ -563,15 +564,26 @@ def terminal_reader(
     at_chat_prompt = False
     last_interrupt: float | None = None
 
+    repeat_window = 1.0
+    hint_timer: asyncio.TimerHandle | None = None
+
+    def hide_exit_hint(*_) -> None:
+        nonlocal hint_timer
+        if hint_timer is not None:
+            hint_timer.cancel()
+            hint_timer = None
+            session.app.invalidate()
+
     @bindings.add("c-c", filter=Condition(lambda: at_chat_prompt))
     def clear_or_quit(event):  # type: ignore[no-untyped-def]
-        nonlocal last_interrupt
+        nonlocal last_interrupt, hint_timer
         now = monotonic()
-        if event.is_repeat and last_interrupt is not None and now - last_interrupt <= 1.0:
+        if event.is_repeat and last_interrupt is not None and now - last_interrupt <= repeat_window:
             event.app.exit(exception=KeyboardInterrupt())
             return
         last_interrupt = now
         event.current_buffer.reset()
+        hint_timer = asyncio.get_running_loop().call_later(repeat_window, hide_exit_hint)
 
     @bindings.add("escape", "enter")
     def _(event):  # type: ignore[no-untyped-def]
@@ -599,6 +611,8 @@ def terminal_reader(
         from prompt_toolkit.utils import get_cwidth
 
         line = [("class:rule", rule())]
+        if hint_timer is not None:
+            return line + [("", "\n"), ("class:status", " Press Ctrl+C again to exit.")]
         text = f" {status()}" if status else ""
         right = f"{cost()} " if cost else ""
         if not (text or right):
@@ -667,8 +681,11 @@ def terminal_reader(
                                                 style=style, erase_when_done=True, output=output,
                                                 complete_while_typing=True, reserve_space_for_menu=0)  # fmt: skip
 
+    session.app.key_processor.before_key_press += hide_exit_hint
+
     def read(message: str) -> str:
         nonlocal at_chat_prompt, last_interrupt
+        hide_exit_hint()
         at_chat_prompt = message == PROMPT
         last_interrupt = None
         head, _, prompt = message.rpartition("\n")

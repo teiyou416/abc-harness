@@ -533,3 +533,31 @@ def test_chat_ctrl_c_clears_and_only_a_quick_repeat_exits(tmp_path, monkeypatch,
         except KeyboardInterrupt:
             result = None
         assert result == expected
+
+
+def test_ctrl_c_shows_exit_hint_until_typing_resumes(tmp_path, monkeypatch):
+    import prompt_toolkit
+    from prompt_toolkit.input.defaults import create_pipe_input
+    from prompt_toolkit.output import DummyOutput
+
+    from abc_harness.interfaces import chat
+
+    session_type = prompt_toolkit.PromptSession
+    hints = []
+    with create_pipe_input() as keyboard:
+        def session_with_keyboard(**kwargs):
+            session = session_type(**(kwargs | {"input": keyboard, "output": DummyOutput()}))
+
+            def next_key(app):
+                if len(hints) < 3:
+                    toolbar = "".join(text for _, text in session.bottom_toolbar())
+                    hints.append("Press Ctrl+C again to exit." in toolbar)
+                    keyboard.send_text(["\x03", "x", "\r"][len(hints) - 1])
+
+            session.app.after_render += next_key
+            return session
+
+        monkeypatch.setattr(prompt_toolkit, "PromptSession", session_with_keyboard)
+        read = chat.terminal_reader(tmp_path / "history")
+        assert read(chat.PROMPT) == "x"
+    assert hints == [False, True, False]

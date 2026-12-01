@@ -80,7 +80,7 @@ as defined there, and add a term there before using a new one.
 
 ## What `make check` blocks
 
-Run `make check` before every commit and merge. The `check` job also runs it on Ubuntu for pull requests into `dev` and `main`. It
+Run `make check` before every commit and merge. The `check` job also runs it on Ubuntu for every push and pull request to `dev` and `main`. It
 fails on:
 
 | Blocked | Checked by |

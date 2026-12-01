@@ -468,3 +468,37 @@ def test_paper_reader_shows_titles_and_sends_the_selected_path(tmp_path, monkeyp
     assert read(chat.PROMPT) == "Compare `papers/FC/Latency.pdf`"
     echoed = capsys.readouterr().out
     assert "Compare `Latency.pdf`" in echoed and "papers/FC" not in echoed
+
+
+@pytest.mark.parametrize(("navigate", "paper"), [("", "A"), ("\x1b[B\x1b[B", "B")])
+def test_enter_confirms_paper_before_sending_question(tmp_path, monkeypatch, navigate, paper):
+    import prompt_toolkit
+    from prompt_toolkit.input.defaults import create_pipe_input
+    from prompt_toolkit.output import DummyOutput
+
+    from abc_harness.interfaces import chat
+
+    folder = tmp_path / "papers"
+    folder.mkdir()
+    for name in ("A.pdf", "B.pdf"):
+        (folder / name).touch()
+
+    session_type = prompt_toolkit.PromptSession
+    with create_pipe_input() as keyboard:
+        def session_with_keyboard(**kwargs):
+            kwargs.update(input=keyboard, output=DummyOutput())
+            session = session_type(**kwargs)
+
+            def choose_when_menu_opens(app):
+                state = session.default_buffer.complete_state
+                if state and len(state.completions) == 2:
+                    app.after_render -= choose_when_menu_opens
+                    keyboard.send_text(navigate + "\rExplain this paper\r")
+
+            session.app.after_render += choose_when_menu_opens
+            return session
+
+        monkeypatch.setattr(prompt_toolkit, "PromptSession", session_with_keyboard)
+        keyboard.send_text("@")
+        read = chat.terminal_reader(tmp_path / "history", library_dir=folder)
+        assert read(chat.PROMPT) == f"`papers/{paper}.pdf` Explain this paper"

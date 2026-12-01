@@ -448,6 +448,7 @@ compare with the test set 0 runs above.
 | `tune-20261127-155100` | `198625c` | questions only, first run | Q1-Q6 | 8.3 | 8.3 | - | - | 5 | 0.4 min | 1.2 |
 | `tune-20261127-160831` | `e47cecf` | judge sees the whole of what the agent read | Q1-Q6 | 9.2 | 9.2 | - | - | 5 | 0.4 min | 1.3 |
 | `tune-20261127-201727` | `62450ec` | stop reading once a card or paper answers | Q1-Q6 | 10.0 | 10.0 | - | - | 4 | 0.3 min | 0.5 |
+| `tune-20261201-002837` | `c46fe64` | deepseek-v4-pro agent (not flash), C2 only | C2 | 10.0 | - | - | 10.0 | 28 | 29.8 min | 53.6 |
 
 ### tune-20261127-155100
 
@@ -551,3 +552,47 @@ paper, no metric example), and from JPY 3.3 to JPY 0.7. Every question scored
 10, so reading less did not cost sourcing here. This is one run of six
 questions: Q1 rising from 7 to 10 is within the run-to-run spread, so read
 the score as unchanged, not improved.
+
+### tune-20261201-002837
+
+- Commit: `c46fe64`; agent: deepseek-v4-pro, effort high; judge: deepseek-v4-pro
+- Change under test: test for c2 for v4-pro
+
+| Task | Kind | Status | Score | Calls | Tool errors | Active | Input tokens | Output tokens | Cost (JPY) | Task directory |
+|---|---|---|---|---|---|---|---|---|---|---|
+| C2 | code | completed | 10 | 28 | 0 | 29.8 min | 2,975,745 | 108,890 | JPY 53.6 | `20261201-002837-723eb8` |
+| **Mean** | | | **10.0** | 28 | 0.0 | 29.8 min | 2,975,745 | 108,890 | JPY 53.6 | |
+
+The agent was deepseek-v4-pro, not the fixed deepseek-flash, so this row does
+not compare directly with the flash runs. It ran on Modal with one plan, and
+validation passed the first time; all 32 simulation runs (2 validation, 30
+planned) completed. Model latency was 27.2 of the 29.8 min (91%), about 58 s
+a call, while each simulation took 5 to 7 s; the time goes to the model
+thinking at high effort (108,890 output tokens), not to the runner.
+
+Node 0's share of the main chain against Eyal and Sirer's formula at
+gamma = 0, which fits SimBlock's first-heard-wins ties:
+
+| alpha | theory (gamma = 0) | selfish, mean ± sd (n = 5) | honest |
+|---|---|---|---|
+| 20% | 0.130 | 0.128 ± 0.043 | 0.205 |
+| 30% | 0.273 | 0.281 ± 0.045 | 0.309 |
+| 40% | 0.484 | 0.440 ± 0.108 | 0.420 |
+
+The 20% and 30% means match the formula, so the strategy is implemented
+correctly. At 40% the five seeds spread from 0.29 to 0.54 (seed 3's 0.373 is
+75 of 201 blocks, so the metric counts correctly); 200 blocks a run, five
+seeds and private blocks unpublished at the end leave the mean low and the
+spread wide. The answer says the 40% difference is not reliable at five seeds,
+which the data supports, so the judge's 10 is fair for conclusion_supported.
+But the plan was too small to answer what the reference expects (selfish
+above honest at 40%), and the judge does not compare with the reference;
+it was also the same model as the agent.
+
+Against the other C2 runs in `runs/tuning/` (several are not written up here):
+deepseek-flash's seven runs since 2026-11-29 scored 7 to 10 (mean 9.3) in 9.4
+to 16.5 min (one partial run 43.7 min) for JPY 8 to 24; the earlier
+deepseek-v4-pro run (`tune-20261128-145644`) scored 8 in 54.6 min with 71
+calls for JPY 92. This run matches flash's usual score at two to three times
+the time and three to five times the cost. Two v4-pro runs are too few to
+rank it against flash.

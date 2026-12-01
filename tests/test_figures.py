@@ -157,6 +157,12 @@ def test_a_model_that_cannot_see_images_gets_the_figure_saved_but_not_shown(tmp_
     assert isinstance(drawn, str) and "cannot see images, so the figure is saved and in the report" in drawn
     assert (result.artifact_dir / "figures" / "stale-rate.png").exists()
     assert "cannot see images, so it cannot read a figure" in model.calls[5][-1]["content"][0]["content"]
+    assert all("view_figure" not in r["tools"] for r in model.requests)  # not offered; refused if called anyway
+
+
+def test_a_model_that_sees_images_is_offered_view_figure(tmp_path):
+    _, model, _ = run(tmp_path, [text_turn("Done.")])
+    assert "view_figure" in model.requests[0]["tools"]
 
 
 def test_raw_output_is_sent_only_for_the_runs_a_figure_names(tmp_path):

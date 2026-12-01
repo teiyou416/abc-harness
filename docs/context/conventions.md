@@ -77,27 +77,27 @@ The package `src/abc_harness/` has one folder per layer: `agent/`, `tools/`,
 
 ## 5. Git, branches and commits
 
-This is a personal project with no remote CI and no pull requests. Two
-long-lived branches exist, and nobody commits to either directly.
+Every push to either long-lived branch, and every pull request into one, runs
+the GitHub Actions `check` job on Ubuntu 24.04. It installs the Python version
+in `.python-version`, runs `uv sync --locked`, and runs `make check`.
 
 | Branch | Holds | Receives changes from |
 |---|---|---|
 | `main` | the last state of `dev` that was checked and ran correctly | `dev` only |
 | `dev` | integrated work in progress | work branches only |
-| `feature/<name>`, `fix/<name>`, `docs/<name>` | one piece of work | direct commits |
+| `feature/<name>`, `fix/<name>`, `docs/<name>` | one or more related changes | direct commits |
 
 The workflow for every change:
 
 1. `git switch dev && git switch -c feature/<name>`.
 2. Commit on the work branch. Before each commit, run `make check` and confirm
    with `git branch --show-current` that you are not on `main` or `dev`.
-3. When the work is done and tested, `git switch dev && git merge --no-ff feature/<name>`,
-   then delete the work branch. `--no-ff` keeps each piece of work visible as
-   one merge in the history.
-4. Merge `dev` into `main` only after `dev` passes `make check`, the Docker, Modal and
-   live tests that the merged work touches, and the demonstration of the
-   current milestone in `docs/development-plan.md`:
-   `git switch main && git merge --no-ff dev`.
+3. Merge the work branch into `dev` locally with a merge commit
+   (`git merge --no-ff`), after `make check` passes on the merge.
+4. Merge `dev` into `main` locally with a merge commit after the relevant
+   Docker, Modal and live tests and the current milestone demonstration pass.
+5. Push `dev` and `main`, and check that the `check` job passes on both. A
+   pull request is optional; it runs the same job before the merge.
 
 Commit messages and content:
 

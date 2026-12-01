@@ -440,9 +440,23 @@ class Task:
         """Derive task progress from recorded runs and validation verdicts."""
         if not self.executions:
             return NOT_EXECUTED, "no plan has run"
-        records = self.records
+        # A plan whose validation check failed before any of its runs, and that a later plan replaced, ran nothing:
+        # it does not decide the status, and the reason names it.
+        replaced = [e for e in self.executions[:-1] if e.validation and not e.validation["passed"]
+                    and all(r.status == "missing" for r in e.records)]  # fmt: skip
+        executions = [e for e in self.executions if e not in replaced]
+        status, reason = self._status_of(executions)
+        if replaced:
+            names = ", ".join(f"`{e.plan.short_version}`" for e in replaced)
+            its, was = ("its", "was") if len(replaced) == 1 else ("their", "were")
+            reason += f"; {names} failed {its} validation check and {was} replaced before any run"
+        return status, reason
+
+    @staticmethod
+    def _status_of(executions: list[Execution]) -> tuple[str, str]:
+        records = [r for e in executions for r in e.records]
         completed = sum(r.status == "completed" for r in records)
-        for execution in self.executions:
+        for execution in executions:
             verdict = execution.validation
             if verdict and not verdict["passed"]:
                 return PARTIAL if completed else FAILED, f"validation check failed: {verdict['output']}"

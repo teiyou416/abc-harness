@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 
 from doubles.fake_runner import FakeRunner
+from doubles.metrics import mean_check
 from doubles.scripted_model import EXAMPLE_METRICS, ScriptedModel, last_tool_result, text_turn, tool_turn, write_metrics
 from test_agent import decisions, plan_input
 from test_agent import run as run_simblock
@@ -86,6 +87,25 @@ def test_a_fix_after_approval_runs_only_as_a_new_plan_version_validated_again(tm
     assert sources["selfish__seed-1"] == sources["selfish__seed-2"] != sources["selfish2__seed-1"]
     assert sources["honest__seed-1"] is None
     assert len(list((result.artifact_dir / "changes").glob("code-*.diff"))) == 2
+
+
+def test_a_plan_that_failed_validation_and_was_replaced_does_not_decide_the_status(tmp_path):
+    failing = edit_plan(validation={**edit_plan()["validation"], "script": mean_check("node0_block_share", 0.33, 0.02)})
+    fixed = edit_plan(configurations=[{"name": "selfish2"}, {"name": "honest2", "edits": False}])
+    steps = [
+        change(), write_metrics("blocksim"), tool_turn("propose_plan", failing), run_part(),
+        change("SELFISH = True  # fixed\n"), tool_turn("propose_plan", fixed), run_part(),
+        text_turn("Done."),
+    ]  # fmt: skip
+    result, _, _ = run_blocksim(steps, tmp_path)
+    assert result.status == "completed", result.stop_reason
+    assert result.stop_reason.startswith("all planned simulation runs completed; `")
+    assert result.stop_reason.endswith("failed its validation check and was replaced before any run")
+    assert result.stop_reason in (result.artifact_dir / "report.md").read_text()
+
+    steps[5] = tool_turn("propose_plan", {**failing, "configurations": fixed["configurations"]})
+    result, _, _ = run_blocksim(steps, tmp_path / "again")
+    assert result.status == "failed" and "validation check failed" in result.stop_reason
 
 
 def second_plan(**overrides):

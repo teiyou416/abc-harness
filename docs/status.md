@@ -46,7 +46,9 @@ history.
   terminal, `ask`, `chat` and `run` ask for the keys they lack (model key,
   Modal token) and save them to `.env`; the keys are not tested on entry.
   `install.sh` installs into `~/.abc` with an `abc` command (`abc update`);
-  without a local `.env` the harness uses `~/.abc/.env`. Tested on macOS only.
+  without a local `.env` the harness uses `~/.abc/.env`. `uninstall.sh` removes
+  the checkout and the launcher, keeps `~/.abc/.env`, and refuses if the
+  checkout holds local changes. Tested on macOS only.
   `kimi-k3.1-pro` ran a full BlockSim task (2026-11-23); OpenAI and Qwen models
   pass the live tool-call test only, and `qwen3.8-flash` intermittently fails
   it by calling a second tool instead of answering. [M5.1]
@@ -84,6 +86,11 @@ history.
   deliberately wrong strategy.
 - Semantic Scholar search has run only against a hand-written response; no
   key was available. Its venue names for FC, AFT, and ICBC are unchecked.
+- `make test-live` on 2026-12-01: the Kimi tool-call tests timed out because
+  api.moonshot.cn was unreachable from the maintainer's network, and
+  `qwen3.8-flash` timed out; three agent tests with Claude failed and were not
+  diagnosed, among them `test_real_model_compresses_and_continues`, where a
+  playground command (`find /`) hit its 60 s timeout.
 
 ## Next
 

@@ -13,6 +13,8 @@ from __future__ import annotations
 import json
 import re
 import sys
+from bisect import bisect_left
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cache
@@ -511,6 +513,21 @@ def completions(
     return [(name, about, len(argument)) for name, about in options if name.startswith(argument)]
 
 
+def _paper_line(line: str, folder: str, cursor: int | None = None) -> tuple[str, list[int]]:
+    """Hide library directories outside the reference being edited, mapping source offsets to display."""
+    offsets = [0]
+    visible = []
+    hidden = set()
+    for hit in re.finditer(r"`" + re.escape(folder) + r"/[^`\n]*?\.[pP][dD][fF]`", line):
+        if cursor is None or not hit.start() < cursor < hit.end():
+            hidden.update(range(hit.start() + 1, line.rindex("/", hit.start(), hit.end()) + 1))
+    for i, char in enumerate(line):
+        if i not in hidden:
+            visible.append(char)
+        offsets.append(len(visible))
+    return "".join(visible), offsets
+
+
 def terminal_reader(
     history_file: Path,
     status: Callable[[], str] | None = None,
@@ -532,6 +549,8 @@ def terminal_reader(
     from prompt_toolkit.completion import Completer, Completion
     from prompt_toolkit.history import FileHistory
     from prompt_toolkit.key_binding import KeyBindings
+    from prompt_toolkit.layout.processors import Processor, Transformation
+    from prompt_toolkit.layout.utils import explode_text_fragments
     from prompt_toolkit.output import create_output
     from prompt_toolkit.output.vt100 import Vt100_Output
     from prompt_toolkit.styles import Style
@@ -570,8 +589,27 @@ def terminal_reader(
             self.papers = cache(lambda: paper_options(folder)) if folder is not None else None
 
         def get_completions(self, document, complete_event):  # type: ignore[no-untyped-def]
-            for text, about, back in completions(document.text_before_cursor, models, skills, self.papers):
-                yield Completion(text, start_position=-back, display_meta=about)
+            options = completions(document.text_before_cursor, models, skills, self.papers)
+            titles = Counter(about for text, about, _ in options if text.startswith("`"))
+            for text, about, back in options:
+                if text.startswith("`"):
+                    detail = text[1:-1].partition("/")[2] if titles[about] > 1 else ""
+                    yield Completion(text, start_position=-back, display=about, display_meta=detail)
+                else:
+                    yield Completion(text, start_position=-back, display_meta=about)
+
+    class PaperDisplay(Processor):
+        def apply_transformation(self, ti):  # type: ignore[no-untyped-def]
+            line = ti.document.lines[ti.lineno]
+            if "`" not in line:
+                return Transformation(ti.fragments)
+            cursor = ti.document.cursor_position_col if ti.lineno == ti.document.cursor_position_row else None
+            _, offsets = _paper_line(line, library_dir.name, cursor)
+            fragments = explode_text_fragments(ti.fragments)
+            kept = [char for i, char in enumerate(fragments)
+                    if i >= len(line) or offsets[i] < offsets[i + 1]]
+            return Transformation(kept, lambda i: offsets[min(i, len(line))],
+                                  lambda i: min(len(line), bisect_left(offsets, i)))
 
     def menu_rows() -> int:
         """Blank rows opened between the top rule and the prompt while the menu is open: prompt_toolkit draws
@@ -613,12 +651,15 @@ def terminal_reader(
             return [("", "\n" * (opened["most"] - rows)), ("class:rule", rule() + "\n" * (1 + rows)),
                     ("class:prompt", prompt)]
 
+        show_papers = message == PROMPT and library_dir is not None
         answer = session.prompt(box, bottom_toolbar=toolbar,
+                                input_processors=[PaperDisplay()] if show_papers else [],
                                 completer=ChatCompleter(library_dir if message == PROMPT else None))
         if opened["most"] and isinstance(output, FittedOutput):
             print(_scroll_back(opened["most"], shutil.get_terminal_size().lines), end="", flush=True)
         print()
-        print(_echo(prompt + answer, shutil.get_terminal_size().columns))
+        shown = _paper_line(answer, library_dir.name)[0] if show_papers else answer
+        print(_echo(prompt + shown, shutil.get_terminal_size().columns))
         return answer
 
     return read

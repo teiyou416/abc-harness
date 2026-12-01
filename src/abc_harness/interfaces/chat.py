@@ -3,7 +3,8 @@
 The loop reads a line, runs slash commands itself, and sends anything else to
 the chat session, which runs it as a new task. Ctrl-C during a task stops
 that task (its containers are removed and its report is written) and returns
-to the prompt; Ctrl-C or Ctrl-D at an empty prompt leaves the chat. Input is
+to the prompt. At the chat prompt Ctrl-C clears the draft; a quick second
+Ctrl-C or Ctrl-D at an empty prompt leaves the chat. Input is
 a callable so tests can drive the loop without a terminal; the command line
 passes a prompt_toolkit session with history.
 """
@@ -19,6 +20,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
+from time import monotonic
 from typing import Any
 
 from abc_harness.agent.model import EFFORTS, MODELS, efforts_of
@@ -63,6 +65,7 @@ Type @ in a request to choose a local paper. Filter by title or path, then press
   /new            start a new conversation; the agent forgets the earlier tasks
   /help           show this help
   /quit           leave (or Ctrl-D)
+At the chat prompt Ctrl-C clears your draft. Press it twice within one second to quit.
 Ctrl-C while a task runs stops that task and returns here."""
 # (command, description) for the input box's menu, read from HELP so the two never disagree. HELP's
 # descriptions start at a fixed column.
@@ -557,6 +560,18 @@ def terminal_reader(
     from prompt_toolkit.styles import Style
 
     bindings = KeyBindings()
+    at_chat_prompt = False
+    last_interrupt: float | None = None
+
+    @bindings.add("c-c", filter=Condition(lambda: at_chat_prompt))
+    def clear_or_quit(event):  # type: ignore[no-untyped-def]
+        nonlocal last_interrupt
+        now = monotonic()
+        if event.is_repeat and last_interrupt is not None and now - last_interrupt <= 1.0:
+            event.app.exit(exception=KeyboardInterrupt())
+            return
+        last_interrupt = now
+        event.current_buffer.reset()
 
     @bindings.add("escape", "enter")
     def _(event):  # type: ignore[no-untyped-def]
@@ -653,6 +668,9 @@ def terminal_reader(
                                                 complete_while_typing=True, reserve_space_for_menu=0)  # fmt: skip
 
     def read(message: str) -> str:
+        nonlocal at_chat_prompt, last_interrupt
+        at_chat_prompt = message == PROMPT
+        last_interrupt = None
         head, _, prompt = message.rpartition("\n")
         if head:
             print(head)  # a question's lines stay above the box; only its last line is the prompt
@@ -667,10 +685,10 @@ def terminal_reader(
             return [("", "\n" * (opened["most"] - rows)), ("class:rule", rule() + "\n" * (1 + rows)),
                     ("class:prompt", prompt)]
 
-        show_papers = message == PROMPT and library_dir is not None
+        show_papers = at_chat_prompt and library_dir is not None
         answer = session.prompt(box, bottom_toolbar=toolbar,
                                 input_processors=[PaperDisplay()] if show_papers else [],
-                                completer=ChatCompleter(library_dir if message == PROMPT else None))
+                                completer=ChatCompleter(library_dir if at_chat_prompt else None))
         if opened["most"] and isinstance(output, FittedOutput):
             print(_scroll_back(opened["most"], shutil.get_terminal_size().lines), end="", flush=True)
         print()

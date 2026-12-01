@@ -125,7 +125,7 @@ See [execution environment](architecture.md#execution-environment).
 ## Run and task status
 
 - Each simulation run ends as `completed`, `failed`, `timeout`, or `missing`. A run is `completed` after the simulator succeeds and the metric script returns valid metrics. A planned run that never started is `missing`, whether a limit stopped the task or the agent never requested it. A run whose container or sandbox stops before the run finishes, other than at a limit, is `failed` with the reason, and the other runs go on.
-- Each task ends as `completed`, `partial`, `stopped_by_limit`, `rejected`, `not_executed`, or `failed`. A task is `completed` only when every planned simulation run of every plan it ran completed and any validation check passed. A task is `not_executed` when the agent ends without running a plan, for example because no simulator can represent the question.
+- Each task ends as `completed`, `partial`, `stopped_by_limit`, `rejected`, `not_executed`, or `failed`. A task is `completed` only when every planned simulation run of every plan it ran completed and any validation check passed. A plan whose validation check failed before any of its runs, and that a later plan replaced, did not run; the status reason names it. A task is `not_executed` when the agent ends without running a plan, for example because no simulator can represent the question.
 - The harness writes the report and manifest for every status, including partial and stopped tasks.
 
 ## What each task saves

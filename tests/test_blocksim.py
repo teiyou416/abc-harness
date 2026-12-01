@@ -65,6 +65,9 @@ def test_apply_params_refuses_when_upstream_source_changed(source):
         {**BASE, "hasTrans": 1},
         {**BASE, "Ttechnique": "Medium"},
         {**BASE, "Bdelay": -1},
+        {**BASE, "Bdelay": 0},
+        {**BASE, "Tdelay": 0},
+        {**BASE, "Tfee": 0},
         {**BASE, "simTime": "86400"},
     ],
 )

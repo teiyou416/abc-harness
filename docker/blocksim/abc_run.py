@@ -27,14 +27,14 @@ PARAMS: dict[str, tuple[str, Any, Any]] = {
     "simTime": (NUMBER, 60, 10**7),
     "HASH_POWERS": (HASH_LIST, 2, 100),
     "Binterval": (NUMBER, 1, 10**5),
-    "Bdelay": (NUMBER, 0, 10**5),
+    "Bdelay": (NUMBER, 0.001, 10**5),  # BlockSim divides by it
     "Bsize": (NUMBER, 0.001, 1000),
     "Breward": (NUMBER, 0, 10**6),
     "hasTrans": (BOOL, None, None),
     "Ttechnique": (CHOICE, ("Light", "Full"), None),
     "Tn": (NUMBER, 0, 10**5),
-    "Tdelay": (NUMBER, 0, 10**5),
-    "Tfee": (NUMBER, 0, 10**6),
+    "Tdelay": (NUMBER, 0.001, 10**5),  # and by these two
+    "Tfee": (NUMBER, 1e-9, 10**6),
     "Tsize": (NUMBER, 1e-9, 1000),
 }
 REQUIRED_PARAMS = ("simTime", "HASH_POWERS")

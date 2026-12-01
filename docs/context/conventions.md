@@ -77,26 +77,27 @@ The package `src/abc_harness/` has one folder per layer: `agent/`, `tools/`,
 
 ## 5. Git, branches and commits
 
-Pull requests into either long-lived branch run the GitHub Actions `check` job
-on Ubuntu 24.04. It installs the Python version in `.python-version`, runs
-`uv sync --locked`, and runs `make check`.
+Every push to either long-lived branch, and every pull request into one, runs
+the GitHub Actions `check` job on Ubuntu 24.04. It installs the Python version
+in `.python-version`, runs `uv sync --locked`, and runs `make check`.
 
 | Branch | Holds | Receives changes from |
 |---|---|---|
 | `main` | the last state of `dev` that was checked and ran correctly | `dev` only |
 | `dev` | integrated work in progress | work branches only |
-| `feature/<name>`, `fix/<name>`, `docs/<name>` | one piece of work | direct commits |
+| `feature/<name>`, `fix/<name>`, `docs/<name>` | one or more related changes | direct commits |
 
 The workflow for every change:
 
 1. `git switch dev && git switch -c feature/<name>`.
 2. Commit on the work branch. Before each commit, run `make check` and confirm
    with `git branch --show-current` that you are not on `main` or `dev`.
-3. Open a pull request from the work branch into `dev`. After `check` passes,
-   merge with a merge commit to keep the change visible in history.
-4. Open a pull request from `dev` into `main` after the relevant Docker, Modal
-   and live tests and the current milestone demonstration pass. Merge with a
-   merge commit after `check` passes.
+3. Merge the work branch into `dev` locally with a merge commit
+   (`git merge --no-ff`), after `make check` passes on the merge.
+4. Merge `dev` into `main` locally with a merge commit after the relevant
+   Docker, Modal and live tests and the current milestone demonstration pass.
+5. Push `dev` and `main`, and check that the `check` job passes on both. A
+   pull request is optional; it runs the same job before the merge.
 
 Commit messages and content:
 

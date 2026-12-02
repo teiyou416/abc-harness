@@ -50,7 +50,7 @@ table or stay within a layer. Planning and literature are peers. The
 | Agent | [`agent/model.py`](../src/abc_harness/agent/model.py) | Model registry, provider capabilities, effort levels, prices and Messages API client. |
 | Agent | [`agent/openai_model.py`](../src/abc_harness/agent/openai_model.py) | Translate between loop messages and stateless OpenAI Responses requests. |
 | Agent | [`agent/judge.py`](../src/abc_harness/agent/judge.py) | Prepare saved evidence, apply the appropriate rubric and record verdicts. |
-| Agent | [`agent/context.py`](../src/abc_harness/agent/context.py) | Token estimates, `history.md`, and the message that starts a new window. |
+| Agent | [`agent/context.py`](../src/abc_harness/agent/context.py) | Token estimates, `history.md` and its index, and the message that starts a new window. |
 | Agent | [`agent/secrets.py`](../src/abc_harness/agent/secrets.py) | Reads API keys from `.env` (here, else `~/.abc/.env`), writes entries into it, and redacts keys from traces. |
 | Agent | [`agent/prompts/`](../src/abc_harness/agent/prompts/) | Identity, workflow, compaction instructions and both judge rubrics. |
 | Tools | [`tools/__init__.py`](../src/abc_harness/tools/__init__.py) | The explicit list of tools the agent can call. |
@@ -75,6 +75,7 @@ table or stay within a layer. Planning and literature are peers. The
 | Execution | [`execution/runner.py`](../src/abc_harness/execution/runner.py) | Runner protocol, Docker builds, isolated containers and cleanup. |
 | Execution | [`execution/playground.py`](../src/abc_harness/execution/playground.py) | The playground's folders, its content scan, and the all-or-nothing copy-back to the host copy. |
 | Execution | [`execution/workspace.py`](../src/abc_harness/execution/workspace.py) | Original source, the host copy of the playground, source snapshots and their diffs, and the cache of files exported from images. |
+| Execution | [`execution/raw_archive.py`](../src/abc_harness/execution/raw_archive.py) | Pack a kept task's `raw/` into `raw.tar.gz` when it ends, and read files back from it. |
 | Execution | [`execution/figures.py`](../src/abc_harness/execution/figures.py) | Stage results and selected raw runs, execute figure scripts and archive images and logs. |
 | Execution | [`execution/cleanup.py`](../src/abc_harness/execution/cleanup.py) | List and remove what is not kept (working files, tasks that ran no plan, crash leftovers), or a named task or tuning run. |
 | Execution | [`execution/export.py`](../src/abc_harness/execution/export.py) | `abc-harness export`: packages the source snapshot the latest batch ran with the plan, diff, and validation result. |
@@ -144,7 +145,12 @@ tool-free model call summarizes the window and counts against the call budget.
 The next window draws plan versions, decisions and run results from task records.
 Full text tool results remain in `history.md` when the window shows a truncated result.
 The summary keeps the facts the agent established (source locations, formulas, chosen
-design), so the agent searches `history.md` for a specific passage instead of rereading it.
+design), so the agent looks up a specific passage instead of rereading the transcript.
+While writing `history.md`, the harness appends one line per entry to
+`history-index.md`: the entry's line range, its context window, and for a tool result
+the tool, one key argument (a path, the start of a command, a paper ID or a plan
+version), its length and whether it failed. The agent reads the index first, then only
+the lines it needs. The harness writes the index; no model call is involved.
 
 Each chat request has its own approval and limits. The session supplies earlier
 task context and read-only access to those tasks. A task that started no
@@ -158,8 +164,9 @@ results and the number of proposed plans. See [what a task directory holds](#wha
 
 Start with `runs/<task_id>/report.md`. Match a configuration and seed to its entry
 in `results.json`, its raw files and the archived metric script named in the entry.
-To reproduce the measurement, run that script in the analysis environment with the raw run
-directory mounted read-only at `/data` and an empty writable directory at `/out`.
+To reproduce the measurement, unpack the run's folder from `raw.tar.gz`
+(`tar -xzf raw.tar.gz raw/<run_id>`), then run that script in the analysis environment
+with that folder mounted read-only at `/data` and an empty writable directory at `/out`.
 Compare `/out/metrics.json` with that run's recorded values.
 
 | Path | Contents |
@@ -169,13 +176,14 @@ Compare `/out/metrics.json` with that run's recorded values.
 | `approvals.jsonl` | every decision, bound to a plan version |
 | `trace.jsonl` | every event, with active and waiting time and the stop reason |
 | `history.md` | (agent tasks) every message of every context window, with full tool results |
+| `history-index.md` | (agent tasks) one line per entry of `history.md`: line range, context window, tool, key argument, length, error |
 | `figures/` | (agent tasks) each figure the agent drew: PNG, optional SVG, the script that drew it, its output, and `index.json` with the captions; the report shows them |
 | `literature.json`, `papers/` | (agent tasks) searches, found and opened library papers, full texts, PDFs and their parser output, viewed figures |
 | `manifest.json` | simulator commit, image ID, command, limits, PDF parses, and task status; `images` names each image the task ran and its versions file |
 | `images/<name>.txt` | what each image the task ran holds: Python and system packages, simulator commit |
 | `results.json`, `report.md` | per-run status and metrics, and the readable report |
 | `answer.md` | the agent's final answer on its own (also in `report.md` under "Agent summary"); the judge reads it |
-| `raw/<run_id>/` | the simulator's own output: `stdout.txt`, `blockList.txt`, `static.json` from SimBlock; `result.xlsx` and one CSV per sheet from BlockSim |
+| `raw/<run_id>/`, `raw.tar.gz` | the simulator's own output: `stdout.txt`, `blockList.txt`, `static.json` from SimBlock; `result.xlsx` and one CSV per sheet from BlockSim. Once a kept task ends, the whole `raw/` folder is packed into `raw.tar.gz` |
 | `changes/<run_id>.diff`, `changes/code-*.diff` | the parameter and seed edits applied to each run's source, and the diff of each source snapshot that ran (older tasks: `edits*.diff`) |
 | `analysis/` | archived metric and validation scripts identified by content hash |
 | `validation.json` | latest recorded validation verdict and runs when a validation check was performed |

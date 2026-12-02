@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from doubles.fake_runner import FakeRunner, _entrypoint
 
+from abc_harness.execution import raw_archive
 from abc_harness.execution.task import run_task
 from abc_harness.simulators import SIMULATORS
 
@@ -85,7 +86,7 @@ def test_example_plan_runs_in_the_blocksim_image(tmp_path):
     assert set(runner.images) == {runner.image_info(BLOCKSIM.image_tag)["image_id"]}
     assert len(runner.runs) == 10
     assert result.runs[0].metrics == {"stale_rate": 0.2, "node0_block_share": 0.625}
-    assert (result.artifact_dir / "raw" / "delay-60s__seed-5" / "Chain.csv").exists()
+    assert "raw/delay-60s__seed-5/Chain.csv" in raw_archive.members(result.artifact_dir)
 
 
 def test_capability_card_lists_every_parameter():

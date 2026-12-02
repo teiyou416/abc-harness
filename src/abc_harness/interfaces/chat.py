@@ -34,6 +34,7 @@ from abc_harness.execution.cleanup import (
     human_size,
     kept_tasks,
     plan_cleanup,
+    plan_raw_packing,
     plan_task_removal,
     plan_tuning_removal,
 )
@@ -60,7 +61,8 @@ Type @ in a request to choose a local paper. Filter by title or path, then press
   /auto [on|off]  approve every plan without asking (auto mode), or ask again; shows the mode without an argument
   /status         show the model, effort, limits, tasks, estimated cost, and disk use
   /judge [n]      ask a model whether task n's answer (default: the latest with a plan) follows from its results
-  /clean          free disk space: list what can go, then ask; /clean --task <id> or --tuning <id> deletes one
+  /clean          free disk space: list what can go, then ask; /clean --task <id> or --tuning <id> deletes one;
+                  /clean --pack-raw packs older tasks' raw output into raw.tar.gz
   /keep           keep this chat session's replies (tasks that ran no plan) when it ends
   /new            start a new chat session; the agent forgets the earlier tasks
   /help           show this help
@@ -321,24 +323,25 @@ def judge_task(
 def _clean_command(runs_root: Path, argument: str, read: Read, write: Write) -> None:
     words = argument.split()
     task = tuning = None
+    pack_raw = words == ["--pack-raw"]
     if len(words) == 2 and words[0] in ("--task", "--tuning"):
         task, tuning = (words[1], None) if words[0] == "--task" else (None, words[1])
-    elif words:
-        write(f"! /clean takes nothing, --task <task_id>, or --tuning <run_id>, not {argument!r}")
+    elif words and not pack_raw:
+        write(f"! /clean takes nothing, --task <task_id>, --tuning <run_id>, or --pack-raw, not {argument!r}")
         return
 
     def confirm() -> bool:
         try:
-            return read("Remove these? [y/N]: ").strip().lower() in ("y", "yes")
+            return read(("Pack these" if pack_raw else "Remove these") + "? [y/N]: ").strip().lower() in ("y", "yes")
         except (EOFError, KeyboardInterrupt):
             return False
 
-    clean_runs(runs_root, confirm, write, task=task, tuning=tuning)
+    clean_runs(runs_root, confirm, write, task=task, tuning=tuning, pack_raw=pack_raw)
 
 
 def clean_runs(
     runs_root: Path, confirm: Callable[[], bool], write: Write = print, dry_run_hint: str = "Nothing was removed.",
-    task: str | None = None, tuning: str | None = None,
+    task: str | None = None, tuning: str | None = None, pack_raw: bool = False,
 ) -> int:
     """List what a cleanup would remove (or, named, one kept task or one tuning run's tasks), and remove it only
     if `confirm()` says yes. Returns the exit status."""
@@ -347,15 +350,20 @@ def clean_runs(
             removals = plan_task_removal(runs_root, task)
         elif tuning is not None:
             removals = plan_tuning_removal(runs_root, tuning)
+        elif pack_raw:
+            removals = plan_raw_packing(runs_root)
         else:
             removals = plan_cleanup(runs_root)
     except CleanupError as e:
         write(f"! {e}")
         return 2
     if not removals:
-        write(_nothing_to_remove(runs_root, tuning))
+        write("Every kept task's raw output is already packed." if pack_raw else _nothing_to_remove(runs_root, tuning))
         return 0
-    if task is not None or tuning is not None:
+    if pack_raw:
+        write(f"These raw/ folders in {runs_root} can be packed into raw.tar.gz (the files stay, compressed; "
+              "sizes are before packing):")  # fmt: skip
+    elif task is not None or tuning is not None:
         write(f"This deletes evidence from {runs_root}; it cannot be undone (a copy in results/ stays):")
     else:
         write(f"These can be removed from {runs_root} (the kept tasks' evidence stays):")
@@ -367,7 +375,7 @@ def clean_runs(
     freed = apply_cleanup(removals)
     if task is not None and (root := results_root(runs_root)).is_dir():
         write_index(root)  # the index marks the task's source as deleted
-    write(f"Removed {human_size(freed)}.")
+    write(f"Packed {len(removals)} tasks and saved {human_size(freed)}." if pack_raw else f"Removed {human_size(freed)}.")
     return 0
 
 

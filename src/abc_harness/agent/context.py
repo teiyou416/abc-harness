@@ -95,23 +95,36 @@ def cap_text(text: str, max_tokens: int, where: str) -> str:
     return text[:shown] + note.format(shown=shown)
 
 
+INDEX_FILE = "history-index.md"
+KEY_ARGS = ("path", "paper", "command", "plan_version", "query", "pattern", "simulator", "name", "skill", "question")
+
+
 class History:
-    """Appends every message of every window to `history.md`, with full tool results."""
+    """Appends every message of every window to `history.md`, with full tool results, and one line per entry to
+    `history-index.md`: its line range, window, and for a tool result the tool, one key argument, length and error.
+    The agent reads the index to find an earlier passage, then only those lines."""
 
     def __init__(self, path: Path, task_id: str) -> None:
         self.path = path
+        self.index = path.with_name(INDEX_FILE)
         self.window = 0
-        path.write_text(f"# Transcript of task {task_id}\n", encoding="utf-8")
+        self.lines = 0
+        self.calls: dict[str, tuple[str, Any]] = {}  # tool_use id -> (tool, input), until its result is written
+        path.write_text("", encoding="utf-8")
+        self.index.write_text(f"# Index of history.md (task {task_id}): line range, window, entry\n\n",
+                              encoding="utf-8")  # fmt: skip
+        self._append(f"# Transcript of task {task_id}\n")
 
     def start_window(self, reason: str) -> None:
         self.window += 1
-        self._append(f"\n## Window {self.window}\n\n_{reason}_\n")
+        self._append(f"\n## Window {self.window}\n\n_{reason}_\n", f"window {self.window} starts: {reason}")
 
     def user_text(self, text: str, label: str = "user") -> None:
-        self._append(f"\n### {label}\n\n{text}\n")
+        self._append(f"\n### {label}\n\n{text}\n", label)
 
     def assistant(self, content: list[dict[str, Any]]) -> None:
         parts = ["\n### assistant\n"]
+        tools = []
         for block in content:
             if block.get("type") == "thinking" and block.get("thinking"):
                 parts.append("\n> _thinking (summary):_ " + block["thinking"].strip().replace("\n", "\n> ") + "\n")
@@ -120,15 +133,41 @@ class History:
             elif block.get("type") == "tool_use":
                 args = json.dumps(block.get("input"), ensure_ascii=False, indent=2)
                 parts.append(f"\n**tool_use** `{block['name']}` (id `{block['id']}`)\n\n```json\n{args}\n```\n")
-        self._append("".join(parts))
+                self.calls[block["id"]] = (block["name"], block.get("input"))
+                tools.append(block["name"])
+        self._append("".join(parts), "assistant" + (f": calls {', '.join(tools)}" if tools else ""))
 
-    def tool_result(self, tool_use_id: str, name: str, full_text: str, is_error: bool) -> None:
+    def tool_result(self, tool_use_id: str, name: str, full_text: str, is_error: bool) -> tuple[int, int]:
+        """Write a tool's full result; returns its line range in history.md."""
         label = "error" if is_error else "result"
-        self._append(f"\n### tool {label}: `{name}` (id `{tool_use_id}`)\n\n```text\n{full_text}\n```\n")
+        _, args = self.calls.pop(tool_use_id, (name, None))
+        key = _key_argument(args)
+        size = full_text.count("\n") + 1
+        entry = f"{name}{f' {key}' if key else ''} ({'error, ' if is_error else ''}{size} lines)"
+        return self._append(f"\n### tool {label}: `{name}` (id `{tool_use_id}`)\n\n```text\n{full_text}\n```\n", entry)
 
-    def _append(self, text: str) -> None:
+    def _append(self, text: str, entry: str | None = None) -> tuple[int, int]:
+        """Append `text`; returns the line range of its content (after its leading blank lines)."""
+        start = self.lines + 1 + len(text) - len(text.lstrip("\n"))
+        self.lines += text.count("\n")
         with self.path.open("a", encoding="utf-8") as f:
             f.write(text)
+        if entry is not None:
+            with self.index.open("a", encoding="utf-8") as f:
+                f.write(f"L{start}-L{self.lines}  w{self.window}  {entry}\n")
+        return start, self.lines
+
+
+def _key_argument(args: Any) -> str:
+    """The one argument that says what a tool call was about, on one line, at most 80 characters."""
+    if not isinstance(args, dict):
+        return ""
+    for name in KEY_ARGS:
+        value = args.get(name)
+        if isinstance(value, str) and value.strip():
+            text = " ".join(value.split())
+            return text if len(text) <= 80 else text[:79] + "…"
+    return ""
 
 
 def render_transcript(messages: list[dict[str, Any]]) -> str:
@@ -235,8 +274,8 @@ def new_window_message(question: str, state: str, summary: str, latest: str) -> 
         (
             "This context window continues an earlier one that reached the context limit. "
             "The task-state block and the summary below are enough to continue. The task transcript, with every earlier message, is in "
-            "`task/history.md`; do not reread it from the top. When you need one earlier passage verbatim, find it with "
-            "`search_files` and read only those lines."
+            "`task/history.md`; do not reread it from the top. When you need one earlier passage verbatim, find its "
+            "line range in `task/history-index.md` and read only those lines."
         ),
         f"## Original question\n\n{question}",
         state,

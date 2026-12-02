@@ -23,6 +23,7 @@ from typing import Any
 
 from abc_harness import __version__
 from abc_harness.execution import metrics as metric_scripts
+from abc_harness.execution import raw_archive
 from abc_harness.execution.limits import Budget, LimitReached
 from abc_harness.execution.metrics import MetricError
 from abc_harness.execution.playground import CopyBack, commit
@@ -705,6 +706,11 @@ class Task:
         )
         write_json(self.artifact_dir / "manifest.json", self.manifest)
         self.write_results()
+        if self.executed is not None:  # a kept task: its raw output is packed, so the report links to the archive
+            try:
+                raw_archive.pack(self.artifact_dir)
+            except OSError as e:  # the plain files stay; `abc-harness clean --pack-raw` packs them later
+                print(f"! could not pack {self.artifact_dir / raw_archive.RAW_DIR}: {e}", file=sys.stderr)
         plan = self.executed or (list(self.plans.values())[-1] if self.plans else None)
         write_report(self.artifact_dir, plan, self.records, self.manifest, self.summary,
                      [e.plan for e in self.executions])  # fmt: skip

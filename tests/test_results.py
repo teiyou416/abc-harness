@@ -35,7 +35,7 @@ def test_an_executed_task_is_copied_with_its_index_and_the_source_stays(write_pl
     assert json.loads((out / "task.json").read_text())["source"] == str(result.artifact_dir.resolve())
     index = (results_root(runs) / "README.md").read_text()
     assert out.name in index and str(result.artifact_dir.resolve()) in index
-    assert (result.artifact_dir / "report.md").exists() and (result.artifact_dir / "raw").exists()
+    assert (result.artifact_dir / "report.md").exists() and (result.artifact_dir / "raw.tar.gz").exists()
 
 
 def test_a_rejected_task_is_not_copied(write_plan, tmp_path):

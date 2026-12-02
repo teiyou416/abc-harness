@@ -14,7 +14,8 @@ history.
   (`--runner docker`, `ABC_HARNESS_RUNNER=docker`). [M1, M3, M5.4]
 - `abc-harness ask` and `chat` run the agent: it reads capability cards, asks
   clarifications together, and proposes versioned plans; long tasks compress
-  into `history.md`, and questions needing no simulation get a sourced direct
+  into `history.md`, whose index `history-index.md` gives each entry's line
+  range, and questions needing no simulation get a sourced direct
   answer without a plan. [M2, M2.5, M3]
 - Auto mode (`--auto`, `/auto on`) approves every plan without a review;
   records and reports name it, and `tune` uses the same approver.
@@ -40,6 +41,8 @@ history.
   copied to `results/` (`abc-harness results` rebuilds it); unrun tasks are
   removed unless `--keep-replies` or `/keep` is set (`ask` and `chat`), and
   `abc-harness clean` frees space ([retention](project-spec.md#what-each-task-saves)).
+  A kept task's `raw/` is packed into `raw.tar.gz` when it ends; `clean
+  --pack-raw` packs older ones.
 - Fourteen models in the [model registry](../src/abc_harness/agent/model.py)
   (`deepseek-flash` default; `ABC_HARNESS_MODEL` and `ABC_HARNESS_EFFORT` in
   `.env`; missing keys fall back read-only to the host environment). In a

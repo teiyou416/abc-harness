@@ -184,8 +184,8 @@ class Agent:
         images = output.images if isinstance(output, ToolOutput) else []
         full = output.text if isinstance(output, ToolOutput) else output
         record = full + "".join(f"\n[image shown to the model: task/{rel}]" for rel, _ in images)
-        self.history.tool_result(tool_use["id"], name, record, is_error)
-        where = f"task/history.md (tool result id {tool_use['id']})"
+        first, last = self.history.tool_result(tool_use["id"], name, record, is_error)
+        where = f"task/history.md lines {first}-{last}"
         text = cap_text(full, self.limits.tool_result_max_tokens, where)
         kept = text if name in READING_TOOLS and not is_error else record[:TRACE_RESULT_CHARS]
         self.task.trace.event("tool_call", tool=name, input=args, is_error=is_error, result=kept,

@@ -28,8 +28,8 @@ def resolve(ctx: ToolContext, path: str) -> tuple[Path, Path, str]:
     elif head == "previous":
         task_id, _, rest = rest.partition("/")
         if task_id not in ctx.previous_tasks:
-            known = ", ".join(ctx.previous_tasks) or "none in this conversation"
-            raise ToolError(f"previous/ holds the earlier tasks of this conversation: {known}")
+            known = ", ".join(ctx.previous_tasks) or "none in this chat session"
+            raise ToolError(f"previous/ holds the earlier tasks of this chat session: {known}")
         root, prefix = ctx.previous_tasks[task_id].resolve(), f"previous/{task_id}"
     else:
         raise ToolError(ROOTS_HINT)

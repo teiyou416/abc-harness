@@ -13,7 +13,7 @@ SPEC: dict[str, Any] = {
     "name": "read_file",
     "description": "Read lines of a text file on the host, or list a directory: `examples/<file>` (example "
     "plans), `task/<path>` (this task's artifact directory, for example a saved paper text "
-    "under `task/papers/`, `task/history.md`, or `task/raw/<run_id>/stdout.txt`), and in a conversation "
+    "under `task/papers/`, `task/history.md`, or `task/raw/<run_id>/stdout.txt`), and in a chat session "
     "`previous/<task_id>/<path>` (an earlier task's directory, e.g. its report.md). Simulator source is not "
     "here: read and search it in your playground with run_command. "
     "Returns at most `limit` lines starting at line `offset`.",

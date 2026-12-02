@@ -59,7 +59,7 @@ def test_soft_limit_compresses_into_a_new_window(tmp_path):
 
     compaction_request = model.requests[1]
     assert compaction_request["tools"] == [] and compaction_request["max_tokens"] == 500
-    assert "Summarize this conversation window" in model.calls[1][0]["content"]
+    assert "Summarize this context window" in model.calls[1][0]["content"]
 
     new_window = model.calls[2]
     assert len(new_window) == 1 and new_window[0]["role"] == "user"

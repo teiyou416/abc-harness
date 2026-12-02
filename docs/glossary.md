@@ -7,8 +7,8 @@ listed under each.
 ## Tasks and experiments
 
 **Task**:
-One research request, with one task ID, one artifact directory, one trace, and one set of limits. The artifact directory is `runs/<task_id>/`; a task that never starts an approved run is not kept once it ends.
-_Avoid_: job, session, run (a run is a simulation run)
+One researcher request, however small, with one task ID, one artifact directory, one trace, and one set of limits. A request the agent answers without any tool, or with a paper alone, is a task too. The artifact directory is `runs/<task_id>/`; a task that never starts an approved run is not kept once it ends.
+_Avoid_: job, session, run (a run is a simulation run), conversation
 
 **Plan version**:
 One immutable revision of a plan, identified by its content hash. An approval applies to exactly one plan version.
@@ -39,12 +39,32 @@ One simulator invocation for one configuration and one seed. A task usually cont
 _Avoid_: experiment, trial, job
 
 **Chat session**:
-A conversation started with `abc-harness chat`. Each request in it runs as its own task; the next task learns about the earlier ones from a block the harness writes from their records.
-_Avoid_: thread, conversation task
+Everything from starting `abc-harness chat` until leaving it (or `/new`). Each request in it runs as its own task; the next task learns about the earlier ones from the session summary.
+_Avoid_: conversation, thread, conversation task
+
+**Session summary**:
+The block at the start of each later task in a chat session, written by the harness from the earlier tasks' records: their requests, plans, results, figures and answers. The earlier tasks' directories are readable under `previous/<task_id>/`.
+_Avoid_: chat history, memory
 
 **Chat reply**:
 A task in a chat session that ended without starting an approved run. It stays readable during the session and is removed when the session ends unless kept with `--keep-replies` or `/keep` ([retention](project-spec.md#what-each-task-saves)).
 _Avoid_: chat task, small talk
+
+**Context window**:
+The messages the model sees in one call of a task. When the next call would pass the soft limit, the harness starts a new context window from the request, the task state, the compaction summary and the latest tool results.
+_Avoid_: conversation, context (alone)
+
+**Task transcript**:
+Every message of every context window of one task, verbatim, with full tool results, in `history.md`. The agent searches it for an earlier passage; the judge and later analysis read it.
+_Avoid_: conversation history, chat log, memory
+
+**Compaction summary**:
+The model's own summary of a context window that filled up (`prompts/compact.md`): what it understood, the facts it established, what it tried, and what is open. It never states measurements, plan versions or decisions.
+_Avoid_: memory, digest
+
+**Task state**:
+The block the harness writes from its records at the start of a new context window: plan versions, decisions, clarifications, papers, results, figures and limits. Trust it over the compaction summary.
+_Avoid_: progress summary, memory
 
 **Task workspace**:
 `runs/<task_id>/workspace/`, the host side of a task's code: the original source, the copy of the playground's source and metric script, and the source each batch ran.

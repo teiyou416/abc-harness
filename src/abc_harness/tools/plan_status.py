@@ -11,8 +11,8 @@ from abc_harness.tools.run_plan import run_summary
 SPEC: dict[str, Any] = {
     "name": "plan_status",
     "description": "Show a plan this task has run: per configuration the completed, failed, and not yet run "
-    "runs, the metrics so far, and the validation check. Runs nothing. Use it to pick up after a long "
-    "conversation or before running the rest of a plan.",
+    "runs, the metrics so far, and the validation check. Runs nothing. Use it to pick up after a new "
+    "context window or before running the rest of a plan.",
     "input_schema": {
         "type": "object",
         "properties": {"plan_version": {"type": "string", "description": "Default: the plan run last."}},

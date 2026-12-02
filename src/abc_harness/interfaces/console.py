@@ -266,7 +266,7 @@ def judgment_lines(record: dict[str, Any]) -> list[str]:
 
 def estimated_cost(trace_file: Path, default_model: str = "") -> tuple[dict[str, float], set[str], set[str]]:
     """(total per currency, models priced, models without a known price) over every model call, summary calls
-    included. Currencies stay apart: a conversation may mix USD-priced and CNY-priced models.
+    included. Currencies stay apart: a chat session may mix USD-priced and CNY-priced models.
 
     Each call is priced by the model that answered it (a server-side fallback may answer with another model),
     from its own usage: uncached input, output (thinking included), cache reads, and cache writes.

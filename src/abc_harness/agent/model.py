@@ -97,7 +97,7 @@ class ModelSpec:
     price: Price
     sees_images: bool = True
     efforts: tuple[str, ...] | None = None  # when the model accepts fewer effort levels than its provider
-    conversation_cache: bool = True  # the request-level cache_control that caches the growing conversation
+    window_cache: bool = True  # the request-level cache_control that caches the growing context window
 
 
 def efforts_of(spec: ModelSpec) -> tuple[str, ...]:
@@ -156,7 +156,7 @@ MODELS: dict[str, ModelSpec] = {
     # The page gives no cache prices for qwen3.8-flash; these follow its example rule (hit 10%, write 125% of
     # input). Its image input is unverified, so the tools treat it as blind; it rejects request-level caching.
     "qwen3.8-flash": ModelSpec(QWEN, Price(0.80, 2.70, 0.08, 1.0, currency="CNY"), sees_images=False,
-                               efforts=("low", "medium", "xhigh"), conversation_cache=False),
+                               efforts=("low", "medium", "xhigh"), window_cache=False),
 }
 
 
@@ -250,7 +250,7 @@ class AnthropicModel:
         self.provider = provider
         spec = MODELS.get(model)
         self.sees_images = spec.sees_images if spec else True
-        self.conversation_cache = spec.conversation_cache if spec else True
+        self.window_cache = spec.window_cache if spec else True
 
     def create(
         self,
@@ -268,14 +268,14 @@ class AnthropicModel:
             "max_tokens": max_tokens,
             # An explicit breakpoint after the fixed system prompt (and the
             # tools before it), plus automatic caching of the growing
-            # conversation tail. DeepSeek ignores both and caches by itself.
+            # context window's tail. DeepSeek ignores both and caches by itself.
             "system": [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
             "cache_control": {"type": "ephemeral"},
             "messages": messages,
             "output_config": {"effort": self.effort},
             "thinking": {"type": self.provider.thinking},
         }
-        if not self.conversation_cache:
+        if not self.window_cache:
             del request["cache_control"]
         if tools:
             request["tools"] = tools

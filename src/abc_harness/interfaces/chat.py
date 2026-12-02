@@ -1,4 +1,4 @@
-"""`abc-harness chat`: a scrolling conversation in the terminal, one task per request.
+"""`abc-harness chat`: a scrolling chat session in the terminal, one task per request.
 
 The loop reads a line, runs slash commands itself, and sends anything else to
 the chat session, which runs it as a new task. Ctrl-C during a task stops
@@ -53,7 +53,7 @@ Read = Callable[[str], str]
 PROMPT = "› "
 HELP = """Type a research request and press Enter (Alt+Enter for a new line). Each request runs as its own task.
 Type @ in a request to choose a local paper. Filter by title or path, then press Enter to insert the paper and keep typing.
-  /tasks          list this conversation's tasks
+  /tasks          list this chat session's tasks
   /model [name]   show the model, or switch the following tasks to another one
   /effort [level] show the effort, or set it for the following tasks
   /skills [name]  list your skills, or pin one to your next request only; /skills off [name] unpins
@@ -61,8 +61,8 @@ Type @ in a request to choose a local paper. Filter by title or path, then press
   /status         show the model, effort, limits, tasks, estimated cost, and disk use
   /judge [n]      ask a model whether task n's answer (default: the latest with a plan) follows from its results
   /clean          free disk space: list what can go, then ask; /clean --task <id> or --tuning <id> deletes one
-  /keep           keep this conversation's replies (tasks that ran no plan) when it ends
-  /new            start a new conversation; the agent forgets the earlier tasks
+  /keep           keep this chat session's replies (tasks that ran no plan) when it ends
+  /new            start a new chat session; the agent forgets the earlier tasks
   /help           show this help
   /quit           leave (or Ctrl-D)
 At the chat prompt Ctrl-C clears your draft. Press it twice within one second to quit.
@@ -108,7 +108,7 @@ def run_chat(
     spend: Spend | None = None,
     auto: dict[str, bool] | None = None,
 ) -> int:
-    """Run the conversation until the researcher leaves. Returns the exit status.
+    """Run the chat session until the researcher leaves. Returns the exit status.
 
     `auto["on"]` is auto mode: the turn approves every plan without asking. /auto switches it.
     Each session is closed when it ends (/quit, /new, or an error), which removes its replies unless kept.
@@ -117,7 +117,7 @@ def run_chat(
     `limits` returns the active runtime limit in seconds and the LLM call limit that each following task gets.
     """
     session = new_session()
-    write(f"Conversation {session.session_id} (log: {session.dir / 'session.jsonl'}). /help lists the commands.")
+    write(f"Chat session {session.session_id} (log: {session.dir / 'session.jsonl'}). /help lists the commands.")
     size = dir_size(session.runs_root)
     if size > LARGE_RUNS_BYTES:
         write(_disk_note(session.runs_root, size))
@@ -161,11 +161,11 @@ def _converse(
                 _clean_command(session.runs_root, argument.strip(), read, write)
             elif command == "/keep":
                 session.keep_replies = True
-                write(f"This conversation's replies will be kept in {session.dir / 'replies'}/ when it ends.")
+                write(f"This chat session's replies will be kept in {session.dir / 'replies'}/ when it ends.")
             elif command == "/new":
                 session.close()
                 session = current[0] = new_session()
-                write(f"New conversation {session.session_id}; earlier tasks are forgotten.")
+                write(f"New chat session {session.session_id}; earlier tasks are forgotten.")
             elif command == "/model":
                 write(_model_command(models, argument.strip()))
             elif command == "/effort":
@@ -209,7 +209,7 @@ def _auto_command(auto: dict[str, bool] | None, argument: str) -> str:
 
 def _task_list(session: ChatSession) -> str:
     if not session.turns:
-        return "No task yet in this conversation."
+        return "No task yet in this chat session."
     rows = [f"{i}. {t.task_id}  {'reply (no run)' if t.is_reply else t.status}  {t.model}{f' ({t.effort})' if t.effort else ''}  "
             f"{' '.join(t.question.split())[:60]}"
             for i, t in enumerate(session.turns, 1)]  # fmt: skip
@@ -220,7 +220,7 @@ def _status(
     session: ChatSession, models: ModelControl | None, limits: Callable[[], tuple[float, int]] | None,
     spend: Spend | None = None, auto: dict[str, bool] | None = None,
 ) -> str:
-    lines = [f"Conversation {session.session_id} (log: {session.dir / 'session.jsonl'})"]
+    lines = [f"Chat session {session.session_id} (log: {session.dir / 'session.jsonl'})"]
     if auto is not None:
         lines.append("Auto mode: on, plans are approved without asking you (/auto off)" if auto["on"]
                      else "Auto mode: off, you approve each plan")  # fmt: skip
@@ -232,7 +232,7 @@ def _status(
         lines.append(f"Limits per task: {seconds:g} s of active runtime, {calls} LLM calls")
     lines.append(f"Disk: {session.runs_root} uses {human_size(dir_size(session.runs_root))}; /clean frees space")
     if session.keep_replies:
-        lines.append("Replies: kept when this conversation ends")
+        lines.append("Replies: kept when this chat session ends")
     if spend is not None:
         lines += spend.lines()
     if not session.turns:
@@ -263,7 +263,7 @@ def _judge_command(
     else:
         planned = [t for t in session.turns if not t.is_reply]
         if not planned:
-            write("! no task in this conversation ran a plan to judge")
+            write("! no task in this chat session ran a plan to judge")
             return
         turn = planned[-1]
     judge(turn.artifact_dir)
@@ -543,7 +543,7 @@ def terminal_reader(
     status line (`status`, for example the model, with `cost` in color at its right end). History with the arrow keys, Enter sends, Alt+Enter (Esc
     Enter) adds a line. On a terminal it starts by pushing the cursor to the last row, so the box sits at
     the bottom from the first prompt. When a line is sent, the box is erased and the prompt with the answer stays in the
-    scrollback, the answer highlighted, so the conversation reads as history above the next box.
+    scrollback, the answer highlighted, so the chat session reads as history above the next box.
     """
     import asyncio
     import shutil

@@ -1,4 +1,4 @@
-"""A chat session: one conversation in which every researcher request runs as its own task.
+"""A chat session: every researcher request in it runs as its own task.
 
 Each request gets a task of its own (artifact directory, approval, report,
 limits), so the rules for one task do not change. What carries over is
@@ -11,7 +11,7 @@ session's tasks in order.
 A task that ends without starting an approved run is a chat reply: once it
 ends, its artifact directory moves to `runs/sessions/<session_id>/replies/<task_id>/`,
 where the session's later tasks can still read it, and `close()` removes it when
-the conversation ends, unless the researcher keeps the session's replies
+the chat session ends, unless the researcher keeps the session's replies
 (`--keep-replies` or `/keep`). `session.jsonl` keeps every request's question and
 final answer either way. A task that ran a plan never moves, so its paths stay
 valid while it runs, and it is kept (docs/project-spec.md, "What each task saves").
@@ -71,7 +71,7 @@ class ChatSession:
         self.keep_replies = keep_replies
 
     def close(self) -> None:
-        """End the conversation: remove its chat replies unless the researcher keeps them. Safe to call twice."""
+        """End the chat session: remove its chat replies unless the researcher keeps them. Safe to call twice."""
         if not self.keep_replies:
             shutil.rmtree(self.dir / "replies", ignore_errors=True)
         (self.dir / ACTIVE_FILE).unlink(missing_ok=True)
@@ -143,7 +143,7 @@ class ChatSession:
         if not self.turns:
             return ""
         lines = [
-            "## Earlier in this conversation (written by the harness from its records)",
+            "## Earlier in this chat session (written by the harness from its records)",
             "",
             ("Each earlier request ran as its own task. Their files are read-only under `previous/<task_id>/`, "
             "for example `previous/<task_id>/report.md`; read them with read_file when you need a detail. "

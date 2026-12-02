@@ -168,7 +168,7 @@ def build_parser() -> argparse.ArgumentParser:
     ask.add_argument("--skill", action="append", default=[], metavar="NAME",
                      help="give the agent this skill whole (repeatable); others it reads when they match")  # fmt: skip
     agent_options(ask)
-    chat = sub.add_parser("chat", help="a conversation with the agent; each request runs as its own task")
+    chat = sub.add_parser("chat", help="a chat session with the agent; each request runs as its own task")
     agent_options(chat)
     for p in (ask, chat):
         p.add_argument("--auto", action="store_true",

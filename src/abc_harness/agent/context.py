@@ -101,7 +101,7 @@ class History:
     def __init__(self, path: Path, task_id: str) -> None:
         self.path = path
         self.window = 0
-        path.write_text(f"# Conversation history of task {task_id}\n", encoding="utf-8")
+        path.write_text(f"# Transcript of task {task_id}\n", encoding="utf-8")
 
     def start_window(self, reason: str) -> None:
         self.window += 1
@@ -233,8 +233,8 @@ def latest_tool_results(messages: list[dict[str, Any]]) -> str:
 def new_window_message(question: str, state: str, summary: str, latest: str) -> str:
     sections = [
         (
-            "This conversation continues an earlier window that reached the context limit. "
-            "The task-state block and the summary below are enough to continue. The full earlier conversation is in "
+            "This context window continues an earlier one that reached the context limit. "
+            "The task-state block and the summary below are enough to continue. The task transcript, with every earlier message, is in "
             "`task/history.md`; do not reread it from the top. When you need one earlier passage verbatim, find it with "
             "`search_files` and read only those lines."
         ),

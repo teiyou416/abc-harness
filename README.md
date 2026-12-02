@@ -51,7 +51,7 @@ launcher. It keeps your credentials in `~/.abc/.env`, research folders and uv.
 
 ## Use
 
-Make a folder for your research and start a conversation there:
+Make a folder for your research and start a chat session there:
 
 ```bash
 mkdir my-research && cd my-research
@@ -84,7 +84,7 @@ Each task that ran is saved under `runs/` in your folder. Open
 
 | Command | What it does |
 |---|---|
-| `abc chat` | a conversation; one task per request |
+| `abc chat` | a chat session; one task per request |
 | `abc ask "<question>"` | one question, then exit |
 | `abc results` | copy the results of every task to `results/`, with an index |
 | `abc export runs/<task_id>` | package a task to send to someone |

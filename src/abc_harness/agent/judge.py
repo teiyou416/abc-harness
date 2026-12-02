@@ -22,8 +22,8 @@ from typing import Any
 
 from abc_harness.agent.loop import READING_TOOLS
 from abc_harness.agent.model import ModelClient, ModelDeadlineExceeded, price_for
+from abc_harness.execution import record as task_record
 from abc_harness.execution.report import final_answer
-from abc_harness.execution.trace import read_trace
 
 JUDGE_CALLS = 2
 # Thinking counts toward it; 4,096 let deepseek-v4-pro think past its verdict on a 45-configuration task. Billing
@@ -34,7 +34,7 @@ JUDGE_EFFORT = "low"
 DIMENSION = "conclusion_supported"
 ANSWER_DIMENSION = "answer_quality"
 RUBRICS = {DIMENSION: "judge.md", ANSWER_DIMENSION: "judge_answer.md"}
-RECORD_FILE = "judge.jsonl"
+RECORD_FILE = "judge.jsonl"  # in the task's record
 # The cheaper capable models first; the first one with a key that is not the task's own model judges by default.
 JUDGE_PREFERENCE = ("claude-sonnet-5-5", "kimi-k3.1-pro", "deepseek-v4-pro", "deepseek-flash", "claude-opus-5-5",
                     "kimi-k3", "claude-haiku-5-5", "claude-fable-5-2", "kimi-k3.1-pro-highspeed", "gpt-6.2-sol",
@@ -80,25 +80,27 @@ def rubric_hash(dimension: str = DIMENSION) -> str:
 
 
 def prepare(task_dir: Path, redact: Callable[[str], str] = lambda s: s) -> JudgeInput:
-    """Check that the task can be judged and build the judge's input from its artifacts."""
-    manifest = _read_json(task_dir / "manifest.json")
-    if manifest is None:
-        raise JudgeRefused(f"{task_dir} has no manifest.json: it is not a finished task")
-    if not (task_dir / "plan.json").exists():
+    """Check that the task can be judged and build the judge's input from its task folder."""
+    if not task_record.is_task_folder(task_dir):
+        raise JudgeRefused(f"{task_dir} is not a task folder (it has no record/manifest.json)")
+    manifest = task_record.manifest(task_dir)
+    plans = task_record.executed_plan_data(task_dir)
+    if not plans:
         raise JudgeRefused("this task executed no plan, so there are no results to judge its answer against")
-    report = _read_text(task_dir / "report.md")
-    answer, rest = final_answer(task_dir, report)
+    report = _read_text(task_dir / task_record.REPORT)
+    answer, rest = final_answer(report)
     if not answer.strip():
         raise JudgeRefused("this task has no final answer from the agent to judge")
-    plan = _read_json(task_dir / "plan.json") or {}
+    plan = plans[-1]
     plan_text = json.dumps({k: v for k, v in plan.items() if k not in ("citations",)}, ensure_ascii=False, indent=1)
     tables = "\n\n".join(_section(rest, heading) for heading in REPORT_SECTIONS if heading in rest)
-    validation = _read_text(task_dir / "validation.json")
+    validation = task_record.latest_validation(task_dir)
     parts = [
         ("The researcher's question", manifest.get("question") or "(none recorded; see the plan)", "question"),
-        ("The executed plan (plan.json)", plan_text, "plan"),
+        ("The executed plan", plan_text, "plan"),
         ("Tables computed by the harness from the raw output", tables, "tables"),
-        ("Validation check (validation.json)", validation or "(the plan had none)", "validation"),
+        ("Validation check", json.dumps(validation, ensure_ascii=False, indent=1) if validation
+         else "(the plan had none)", "validation"),
         ("The agent's final answer", answer.strip(), "answer"),
     ]
     message = "\n\n".join(f"## {title}\n\n{_cap(text, CAPS[key])}" for title, text, key in parts)
@@ -108,13 +110,13 @@ def prepare(task_dir: Path, redact: Callable[[str], str] = lambda s: s) -> Judge
 def prepare_answer(task_dir: Path, reference: str, redact: Callable[[str], str] = lambda s: s) -> JudgeInput:
     """The judge's input for answer_quality: the question, the reference points, what the agent read (tool
     results from the trace), how many plans it proposed, and its final answer."""
-    manifest = _read_json(task_dir / "manifest.json")
-    if manifest is None:
-        raise JudgeRefused(f"{task_dir} has no manifest.json: it is not a finished task")
-    answer, _ = final_answer(task_dir, _read_text(task_dir / "report.md"))
+    if not task_record.is_task_folder(task_dir):
+        raise JudgeRefused(f"{task_dir} is not a task folder (it has no record/manifest.json)")
+    manifest = task_record.manifest(task_dir)
+    answer, _ = final_answer(_read_text(task_dir / task_record.REPORT))
     if not answer.strip():
         raise JudgeRefused("this task has no final answer from the agent to judge")
-    events = read_trace(task_dir / "trace.jsonl") if (task_dir / "trace.jsonl").exists() else []
+    events = task_record.task_events(task_dir)
     read = [e for e in events if e.get("event") == "tool_call" and e.get("tool") in READING_TOOLS]
     share = max(CAPS["source"], CAPS["sources"] // max(1, len(read)))
     sources = "\n\n".join(
@@ -190,7 +192,7 @@ def judge(prepared: JudgeInput, model: ModelClient, now: Callable[[], datetime] 
         "estimated_cost": {k: round(v, 6) for k, v in cost.items()},
         "label": "model-assessed advice, not evidence",
     }
-    with (prepared.task_dir / RECORD_FILE).open("a", encoding="utf-8") as f:
+    with (task_record.record_of(prepared.task_dir) / RECORD_FILE).open("a", encoding="utf-8") as f:
         f.write(json.dumps(record, ensure_ascii=False) + "\n")
     return record
 
@@ -219,7 +221,7 @@ def parse_verdict(text: str, dimension: str = DIMENSION) -> dict[str, Any] | Non
 
 
 def latest(task_dir: Path) -> dict[str, Any] | None:
-    path = task_dir / RECORD_FILE
+    path = task_record.record_of(task_dir) / RECORD_FILE
     if not path.exists():
         return None
     lines = [line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]

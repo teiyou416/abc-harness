@@ -86,7 +86,7 @@ def test_a_fix_after_approval_runs_only_as_a_new_plan_version_validated_again(tm
     sources = {r.run_id: r.source_sha256 for r in result.runs}
     assert sources["selfish__seed-1"] == sources["selfish__seed-2"] != sources["selfish2__seed-1"]
     assert sources["honest__seed-1"] is None
-    assert len(list((result.artifact_dir / "changes").glob("code-*.diff"))) == 2
+    assert len(list((result.folder / "record" / "code").glob("snapshot-*.diff"))) == 2
 
 
 def test_a_plan_that_failed_validation_and_was_replaced_does_not_decide_the_status(tmp_path):
@@ -101,7 +101,7 @@ def test_a_plan_that_failed_validation_and_was_replaced_does_not_decide_the_stat
     assert result.status == "completed", result.stop_reason
     assert result.stop_reason.startswith("all planned simulation runs completed; `")
     assert result.stop_reason.endswith("failed its validation check and was replaced before any run")
-    assert result.stop_reason in (result.artifact_dir / "report.md").read_text()
+    assert result.stop_reason in (result.folder / "report.md").read_text()
 
     steps[5] = tool_turn("propose_plan", {**failing, "configurations": fixed["configurations"]})
     result, _, _ = run_blocksim(steps, tmp_path / "again")
@@ -121,11 +121,11 @@ def test_a_second_approved_plan_runs_in_the_same_task(tmp_path):
     result, runner = run_simblock(model, decisions(("approve", ""), ("approve", "")), tmp_path)
     assert result.status == "completed", result.stop_reason
     assert runner.runs[-2:] == ["huge__seed-1", "huge__seed-2"]
-    d = result.artifact_dir
+    d = result.folder / "record"
     manifest = json.loads((d / "manifest.json").read_text())
     assert len(manifest["executed_plans"]) == 2
-    assert {r["plan_version"] for r in json.loads((d / "results.json").read_text())} == set(manifest["executed_plans"])
-    assert "the last of 2 plans this task ran" in (d / "report.md").read_text()
+    assert {r["plan_version"] for r in json.loads((d / "results.json").read_text())["runs"]} == set(manifest["executed_plans"])
+    assert "the last of 2 plans this task ran" in (d.parent / "report.md").read_text()
 
 
 def test_a_later_plan_may_not_reuse_a_configuration_name(tmp_path):
@@ -147,7 +147,7 @@ def test_a_task_runs_at_most_four_plans(tmp_path):
     model = ScriptedModel(steps)
     result, _ = run_simblock(model, decisions(*[("approve", "")] * (MAX_PLANS + 1)), tmp_path)
     assert f"already ran {MAX_PLANS} plans" in said(model, len(steps) - 1)
-    assert len(json.loads((result.artifact_dir / "manifest.json").read_text())["executed_plans"]) == MAX_PLANS
+    assert len(json.loads((result.folder / "record" / "manifest.json").read_text())["executed_plans"]) == MAX_PLANS
 
 
 def test_a_new_plan_and_targeted_remeasurement_leave_other_runs_alone(tmp_path):
@@ -161,11 +161,11 @@ def test_a_new_plan_and_targeted_remeasurement_leave_other_runs_alone(tmp_path):
     result, runner = run_simblock(model, decisions(("approve", ""), ("approve", "")), tmp_path)
     assert result.status == "completed", result.stop_reason
     assert len(runner.runs) == 6
-    scripts = {r.run_id: (result.artifact_dir / r.metric_script).read_text() for r in result.runs}
+    scripts = {r.run_id: (result.folder / "record" / r.metric_script).read_text() for r in result.runs}
     assert scripts["slow__seed-1"] == script
     assert scripts["huge__seed-2"] == script + "\n# B\n"
     assert scripts["huge__seed-1"] == script + "\n# corrected B\n"
-    events = [json.loads(line) for line in (result.artifact_dir / "trace.jsonl").read_text().splitlines()]
+    events = result.events
     assert sum(e["event"] == "run_measured" for e in events) == 7
 
 
@@ -181,7 +181,7 @@ def test_new_metric_script_must_pass_validation_before_remaining_runs(tmp_path):
     queried = json.loads(said(model, len(steps) - 1))
     assert result.status == queried["task_status"] == "partial"
     assert not queried["validation"]["passed"]
-    assert "no configuration was run" not in (result.artifact_dir / "report.md").read_text()
+    assert "no configuration was run" not in (result.folder / "report.md").read_text()
     assert {r for r in runner.runs if not r.startswith("validation-")} == {"honest__seed-1", "selfish__seed-1"}
     assert len(runner.runs) == 3
 
@@ -199,6 +199,6 @@ def test_remeasure_only_uses_saved_output_and_keeps_prior_measurement(tmp_path):
     ])
     result, runner = run_simblock(model, decisions(("approve", "")), tmp_path)
     assert result.status == "partial" and runner.runs == ["slow__seed-1", "fast__seed-1"]
-    events = [json.loads(line) for line in (result.artifact_dir / "trace.jsonl").read_text().splitlines()]
+    events = result.events
     versions = [e["metric_script"] for e in events if e["event"] == "run_measured" and e["run_id"] == "fast__seed-1"]
     assert len(versions) == 3 and versions[0] == versions[2] != versions[1]

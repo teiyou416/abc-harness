@@ -23,6 +23,7 @@ from doubles.scripted_model import (
 )
 from test_edits import STRATEGY, coding_steps, edit_plan, filled, run
 
+from abc_harness.execution import raw_archive
 from abc_harness.planning.plan import PlanError, load_plan, validate_plan
 from abc_harness.tools.run_plan import run_summary
 
@@ -143,11 +144,11 @@ def test_run_plan_waits_for_the_metric_script_and_runs_nothing_before_it(tmp_pat
 def test_values_name_the_kept_script_that_computed_them(tmp_path):
     result, _, _ = run(coding_with(POOL_SCRIPT), tmp_path, runner=FakeRunner(stdout_extra=prints_share))
     assert result.status == "completed", result.stop_reason
-    d = result.artifact_dir
-    validation = json.loads((d / "validation.json").read_text())
+    d = result.folder / "record"
+    validation = json.loads((d / "results.json").read_text())["validations"][-1]
     assert validation["passed"] and "mean pool_share 0.301," in validation["output"]
     assert (d / validation["check_script"]).read_text() == pool_plan()["validation"]["script"]
-    rows = json.loads((d / "results.json").read_text())
+    rows = json.loads((d / "results.json").read_text())["runs"]
     scripts = {r["metric_script"] for r in rows}
     assert len(scripts) == 1 and (d / scripts.pop()).read_text() == POOL_SCRIPT
     by_config = {}
@@ -155,8 +156,9 @@ def test_values_name_the_kept_script_that_computed_them(tmp_path):
         by_config.setdefault(r["configuration"], []).append(r["metrics"])
     assert all(m == {"stale_rate": 0.2, "pool_share": 0.301} for m in by_config["selfish"])
     assert all(m == {"stale_rate": 0.2} for m in by_config["honest"])  # null: does not apply to the original
-    assert all((d / "raw" / r["run_id"] / "params.json").exists() for r in rows)
-    report = (d / "report.md").read_text()
+    packed = raw_archive.members(d)
+    assert all(f"raw/{r['run_id']}/params.json" in packed for r in rows) and not (d / "raw").exists()
+    report = (result.folder / "report.md").read_text()
     assert f"- `pool_share`: {SHARE['definition']}" in report
     assert "| honest | 0.2000 ± 0.0000 (n=2) | no data |" in report
 
@@ -179,18 +181,18 @@ def test_a_broken_script_fails_runs_and_a_fixed_one_measures_again_without_rerun
     assert first["task_status"] == "failed" and "lacks pool_share" in first["task_status_reason"]
     assert result.status == "completed", result.stop_reason
     assert len(runner.runs) == len(set(runner.runs)) == 5  # nothing ran twice
-    rows = json.loads((result.artifact_dir / "results.json").read_text())
+    rows = json.loads((result.folder / "record" / "results.json").read_text())["runs"]
     assert len({r["metric_script"] for r in rows}) == 1
-    assert len(list((result.artifact_dir / "analysis").glob("metrics-*.py"))) == 2  # both versions are kept
+    assert len(list((result.folder / "record" / "code").glob("metrics-*.py"))) == 2  # both versions are kept
 
 
 def test_edited_code_that_forgets_the_line_fails_validation_with_the_reason(tmp_path):
     strict = POOL_SCRIPT.replace("if lines else None", "")
     result, _, _ = run(coding_with(strict), tmp_path, runner=FakeRunner())
     assert result.status == "failed" and "only 0 of 1 validation runs completed" in result.stop_reason
-    validation = json.loads((result.artifact_dir / "validation.json").read_text())
+    validation = json.loads((result.folder / "record" / "results.json").read_text())["validations"][-1]
     assert validation["runs"][0]["error"].startswith("metric script:")
-    assert STRATEGY in next((result.artifact_dir / "changes").glob("code-*.diff")).read_text()
+    assert STRATEGY in next((result.folder / "record" / "code").glob("snapshot-*.diff")).read_text()
 
 
 def test_run_summary_tolerates_records_without_a_metric():

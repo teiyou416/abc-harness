@@ -31,7 +31,7 @@ SPEC: dict[str, Any] = {
             "plan_version": {"type": "string", "description": "The full plan_version string."},
             "configurations": {"type": "array", "items": {"type": "string"},
                                "description": "Only these configurations. Default: all."},
-            "remeasure_with": {"type": "string", "description": "Measurement only. Use analysis/metrics.py (the playground's /work/analysis/metrics.py) or a saved analysis/metrics-<hash>.py path."},
+            "remeasure_with": {"type": "string", "description": "Measurement only. Use analysis/metrics.py (the playground's /work/analysis/metrics.py) or a saved code/metrics-<hash>.py path (from task/record/code/)."},
             "seeds": {"type": "array", "items": {"type": "integer"}, "description": "Only these seeds. Default: all."},
         },
         "required": ["plan_version"],
@@ -100,5 +100,5 @@ def run_summary(task: Task, plan: Plan, status: str, reason: str) -> dict[str, A
         "metric_script": next(iter(scripts)) if len(scripts) == 1 else None,
         "metric_scripts": versions,
         "report": "task/report.md (written when the task ends)",
-        "raw_output": "task/raw/<run_id>/",
+        "raw_output": "task/record/raw/<run_id>/",
     }

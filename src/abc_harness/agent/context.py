@@ -5,7 +5,8 @@ the current window's messages. Before every model call the harness estimates
 the next input. Past the soft limit it compresses: the model summarizes the
 window, and a new window starts from the original question, a task-state block
 the harness writes from its own records, that summary, and the latest tool
-results. `history.md` keeps every message verbatim across windows.
+results. The task transcript keeps every message verbatim across windows; it is
+held in memory and read back by the agent as `task/history.md`.
 
 Numbers that matter (plan versions, decisions, measurements) never pass
 through the summary; they come from the task-state block, which is generated
@@ -17,7 +18,6 @@ from __future__ import annotations
 import base64
 import json
 from dataclasses import dataclass
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from abc_harness.literature.figures import image_tokens
@@ -95,23 +95,43 @@ def cap_text(text: str, max_tokens: int, where: str) -> str:
     return text[:shown] + note.format(shown=shown)
 
 
-class History:
-    """Appends every message of every window to `history.md`, with full tool results."""
+INDEX_FILE = "history-index.md"
+KEY_ARGS = ("path", "paper", "command", "plan_version", "query", "pattern", "simulator", "name", "skill", "question")
 
-    def __init__(self, path: Path, task_id: str) -> None:
-        self.path = path
+
+HISTORY_FILE = "history.md"
+
+
+class History:
+    """The task transcript, in memory: every message of every window, with full tool results, read back as
+    `task/history.md`; and its index, `task/history-index.md`, one line per entry: its line range, window, and for a
+    tool result the tool, one key argument, length and error. The agent reads the index to find an earlier
+    passage, then only those lines. Neither is saved: the trace records the same calls."""
+
+    def __init__(self, task_id: str) -> None:
         self.window = 0
-        path.write_text(f"# Conversation history of task {task_id}\n", encoding="utf-8")
+        self.lines = 0
+        self.calls: dict[str, tuple[str, Any]] = {}  # tool_use id -> (tool, input), until its result is written
+        self._text: list[str] = []
+        self._index: list[str] = [f"# Index of history.md (task {task_id}): line range, window, entry\n\n"]
+        self._append(f"# Transcript of task {task_id}\n")
+
+    def text(self) -> str:
+        return "".join(self._text)
+
+    def index_text(self) -> str:
+        return "".join(self._index)
 
     def start_window(self, reason: str) -> None:
         self.window += 1
-        self._append(f"\n## Window {self.window}\n\n_{reason}_\n")
+        self._append(f"\n## Window {self.window}\n\n_{reason}_\n", f"window {self.window} starts: {reason}")
 
     def user_text(self, text: str, label: str = "user") -> None:
-        self._append(f"\n### {label}\n\n{text}\n")
+        self._append(f"\n### {label}\n\n{text}\n", label)
 
     def assistant(self, content: list[dict[str, Any]]) -> None:
         parts = ["\n### assistant\n"]
+        tools = []
         for block in content:
             if block.get("type") == "thinking" and block.get("thinking"):
                 parts.append("\n> _thinking (summary):_ " + block["thinking"].strip().replace("\n", "\n> ") + "\n")
@@ -120,15 +140,39 @@ class History:
             elif block.get("type") == "tool_use":
                 args = json.dumps(block.get("input"), ensure_ascii=False, indent=2)
                 parts.append(f"\n**tool_use** `{block['name']}` (id `{block['id']}`)\n\n```json\n{args}\n```\n")
-        self._append("".join(parts))
+                self.calls[block["id"]] = (block["name"], block.get("input"))
+                tools.append(block["name"])
+        self._append("".join(parts), "assistant" + (f": calls {', '.join(tools)}" if tools else ""))
 
-    def tool_result(self, tool_use_id: str, name: str, full_text: str, is_error: bool) -> None:
+    def tool_result(self, tool_use_id: str, name: str, full_text: str, is_error: bool) -> tuple[int, int]:
+        """Write a tool's full result; returns its line range in history.md."""
         label = "error" if is_error else "result"
-        self._append(f"\n### tool {label}: `{name}` (id `{tool_use_id}`)\n\n```text\n{full_text}\n```\n")
+        _, args = self.calls.pop(tool_use_id, (name, None))
+        key = _key_argument(args)
+        size = full_text.count("\n") + 1
+        entry = f"{name}{f' {key}' if key else ''} ({'error, ' if is_error else ''}{size} lines)"
+        return self._append(f"\n### tool {label}: `{name}` (id `{tool_use_id}`)\n\n```text\n{full_text}\n```\n", entry)
 
-    def _append(self, text: str) -> None:
-        with self.path.open("a", encoding="utf-8") as f:
-            f.write(text)
+    def _append(self, text: str, entry: str | None = None) -> tuple[int, int]:
+        """Append `text`; returns the line range of its content (after its leading blank lines)."""
+        start = self.lines + 1 + len(text) - len(text.lstrip("\n"))
+        self.lines += text.count("\n")
+        self._text.append(text)
+        if entry is not None:
+            self._index.append(f"L{start}-L{self.lines}  w{self.window}  {entry}\n")
+        return start, self.lines
+
+
+def _key_argument(args: Any) -> str:
+    """The one argument that says what a tool call was about, on one line, at most 80 characters."""
+    if not isinstance(args, dict):
+        return ""
+    for name in KEY_ARGS:
+        value = args.get(name)
+        if isinstance(value, str) and value.strip():
+            text = " ".join(value.split())
+            return text if len(text) <= 80 else text[:79] + "…"
+    return ""
 
 
 def render_transcript(messages: list[dict[str, Any]]) -> str:
@@ -163,8 +207,6 @@ def limits_note(budget: Budget) -> str:
 
 def task_state(task: Task, clarifications: list[tuple[str, str]], library: Library | None = None) -> str:
     """The facts the next window must have exactly, written from the harness's own records."""
-    from abc_harness.planning.approval import read_decisions
-
     lines = ["## Task state (written by the harness from its records; trust this over the summary)", ""]
     if task.plans:
         lines.append("Plan versions proposed:")
@@ -173,7 +215,7 @@ def task_state(task: Task, clarifications: list[tuple[str, str]], library: Libra
             lines.append(f"- `{version}`: {plan.data['title']} (configurations: {configs}; seeds: {plan.data['seeds']})")
     else:
         lines.append("No plan has been proposed yet.")
-    decisions = read_decisions(task.artifact_dir)
+    decisions = task.decisions
     if decisions:
         lines += ["", "Researcher decisions, oldest first:"]
         lines += [f"- {d.decision} `{d.plan_version}`" + (f": {d.comment}" if d.comment else "") for d in decisions]
@@ -204,7 +246,7 @@ def task_state(task: Task, clarifications: list[tuple[str, str]], library: Libra
         lines += ["", "No plan has been executed yet."]
     from abc_harness.execution.figures import load_index
 
-    drawn = load_index(task.artifact_dir)
+    drawn = load_index(task.folder) if task.folder is not None else {}
     if drawn:
         lines += ["", "Figures drawn with make_figure (redraw one by reusing its name):"]
         lines += [f"- `{name}`: task/{f['png']}, script task/{f['script']}" for name, f in drawn.items()]
@@ -233,10 +275,10 @@ def latest_tool_results(messages: list[dict[str, Any]]) -> str:
 def new_window_message(question: str, state: str, summary: str, latest: str) -> str:
     sections = [
         (
-            "This conversation continues an earlier window that reached the context limit. "
-            "The task-state block and the summary below are enough to continue. The full earlier conversation is in "
-            "`task/history.md`; do not reread it from the top. When you need one earlier passage verbatim, find it with "
-            "`search_files` and read only those lines."
+            "This context window continues an earlier one that reached the context limit. "
+            "The task-state block and the summary below are enough to continue. The task transcript, with every earlier message, is in "
+            "`task/history.md`; do not reread it from the top. When you need one earlier passage verbatim, find its "
+            "line range in `task/history-index.md` and read only those lines."
         ),
         f"## Original question\n\n{question}",
         state,

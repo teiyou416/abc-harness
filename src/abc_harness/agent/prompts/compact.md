@@ -1,4 +1,4 @@
-You are summarizing one conversation window of an ABC Harness task so the agent can continue in a fresh window. The harness separately gives the next window the original question, the exact plan versions, the researcher's decisions, the run results, and the latest tool results, so leave those out.
+You are summarizing one context window of an ABC Harness task so the agent can continue in a fresh window. The harness separately gives the next window the original question, the exact plan versions, the researcher's decisions, the run results, and the latest tool results, so leave those out.
 
 Write a summary of at most 2,500 words with these sections:
 

@@ -24,7 +24,6 @@ from test_literature import blocksim_plan
 from abc_harness.agent.loop import run_agent_task
 from abc_harness.execution.limits import Budget
 from abc_harness.execution.task import Task
-from abc_harness.execution.trace import read_trace
 from abc_harness.interfaces import cli
 from abc_harness.literature import Library
 from abc_harness.literature.http import FetchError
@@ -120,21 +119,21 @@ def test_a_library_pdf_is_parsed_when_opened_and_can_be_cited(tmp_path, library_
     shown = model.calls[2][-1]["content"][0]["content"]
     assert [b["type"] for b in shown] == ["text", "image"] and shown[1]["source"]["media_type"] == "image/jpeg"
 
-    task_dir = result.artifact_dir
-    assert (task_dir / "papers" / "local-my-paper.pdf").read_bytes() == library_pdf.read_bytes()
-    saved = json.loads((task_dir / "literature.json").read_text())
+    task_dir = result.folder
+    assert not (task_dir / "record" / "papers").exists()  # the PDF is read where it is, never copied
+    saved = json.loads((task_dir / "record" / "literature.json").read_text())
     assert saved["sources"][PAPER]["kind"] == "pdf" and saved["sources"][PAPER]["file"] == "My Paper.pdf"
     assert "mineru_pdf" in saved["services"]
-    manifest = json.loads((task_dir / "manifest.json").read_text())
+    manifest = json.loads((task_dir / "record" / "manifest.json").read_text())
     assert manifest["local_library"].endswith("papers")
     assert manifest["pdf_parse_seconds"] == 120.0 and manifest["active_seconds"] < 120
     assert manifest["pdf_parses"][0]["cached"] is False
-    events = [e["event"] for e in read_trace(task_dir / "trace.jsonl")]
+    events = [e["event"] for e in result.events]
     assert events.index("model_call") < events.index("pdf_parse_finished")  # parsed when opened, not before
     report = (task_dir / "report.md").read_text()
     assert "PDF parsing: 1 PDF(s); 120.0s, not counted in active runtime" in report
-    assert "machine-recognized from [the PDF](papers/local-my-paper.pdf) by MinerU" in report
-    assert "[image](papers/local-my-paper/pdf/images/page_7_table_15.jpg)" in report
+    assert "machine-recognized from the PDF (papers/My Paper.pdf) by MinerU" in report
+    assert "viewed (papers/local-my-paper/pdf/images/page_7_table_15.jpg)" in report
 
 
 def test_a_quote_from_a_pdf_table_is_flagged_for_the_researcher(tmp_path, library_pdf):
@@ -161,7 +160,7 @@ def test_a_library_pdf_that_cannot_be_parsed_is_reported_to_the_agent(tmp_path, 
     error = model.calls[1][-1]["content"][0]["content"]
     assert error.startswith("the PDF could not be parsed") and reason in error
     if behaviour != "garbage":
-        assert "pdf_parse_failed" in [e["event"] for e in read_trace(result.artifact_dir / "trace.jsonl")]
+        assert "pdf_parse_failed" in [e["event"] for e in result.events]
 
 
 def test_without_the_parser_image_a_library_pdf_cannot_be_opened(tmp_path, library_pdf):
@@ -179,11 +178,11 @@ def arxiv_without_html(tmp_path, monkeypatch, runner=None):
     literature, fetcher = recorded_literature()
     fetcher.failures["https://arxiv.org/html/2007.05614"] = [404]  # and ar5iv has no recording either
     task = Task(runner or FakeRunner(), tmp_path / "runs")
-    return task, Library(task.artifact_dir, literature, task.convert_pdf)
+    return task, Library(None, literature, task.convert_pdf, temp_dir=task.temp / "papers")
 
 
 def test_arxiv_paper_without_html_is_read_from_its_pdf(tmp_path, monkeypatch):
-    task, lib = arxiv_without_html(tmp_path, monkeypatch)
+    _task, lib = arxiv_without_html(tmp_path, monkeypatch)
     lib.search("selfish mining", venues=["FC", "AFT", "ICBC"], limit=3, time_left=60)
     rel, lines = lib.read("arxiv:2007.05614", time_left=60)
     assert rel == "papers/2007.05614.txt"
@@ -191,7 +190,7 @@ def test_arxiv_paper_without_html_is_read_from_its_pdf(tmp_path, monkeypatch):
     assert lines[1] == NOTE
     source = lib.sources["arxiv:2007.05614"]
     assert source["kind"] == "pdf" and "404" in source["html_error"]
-    assert (task.artifact_dir / "papers" / "2007.05614.pdf").read_bytes().startswith(b"%PDF")
+    assert lib.pdf_bytes["arxiv:2007.05614"].startswith(b"%PDF")  # kept for save_paper, in memory
     assert lib.locate("arxiv:2007.05614", TEXT_QUOTE).startswith("papers/2007.05614.txt line")
     assert lib.locate("arxiv:2007.05614", "machine-recognized from the PDF by MinerU") is None  # not the paper's words
     _, shown, _ = lib.view("arxiv:2007.05614", "Figure 1", time_left=60)
@@ -215,12 +214,11 @@ def test_the_same_pdf_and_parser_image_are_parsed_once(tmp_path, library_pdf):
     runner = FakeRunner()
     first = run_agent(ScriptedModel([tool_turn("read_paper", {"paper": PAPER}), text_turn("Done.")]), tmp_path, [library_pdf], runner=runner)
     second = run_agent(ScriptedModel([tool_turn("read_paper", {"paper": PAPER}), text_turn("Done.")]), tmp_path, [library_pdf], runner=runner)
-    assert runner.pdf_calls == ["local-my-paper.pdf"]
-    manifest = json.loads((second.artifact_dir / "manifest.json").read_text())
+    assert runner.pdf_calls == ["My Paper.pdf"]
+    manifest = second.manifest
     assert manifest["pdf_parses"][0]["cached"] is True and manifest["pdf_parses"][0]["seconds"] == 120.0
-    assert "1 reused from the parse cache" in (second.artifact_dir / "report.md").read_text()
-    assert (first.artifact_dir / "papers" / "local-my-paper.txt").read_text().splitlines()[2:] == \
-        (second.artifact_dir / "papers" / "local-my-paper.txt").read_text().splitlines()[2:]  # fmt: skip
+    assert "1 reused from the parse cache" in second.report
+    assert first.events[-1]["event"] == second.events[-1]["event"] == "task_finished"
     runner.rebuild(PARSER_IMAGE)  # a new parser image parses again
     run_agent(ScriptedModel([tool_turn("read_paper", {"paper": PAPER}), text_turn("Done.")]), tmp_path, [library_pdf], runner=runner)
     assert len(runner.pdf_calls) == 2
@@ -231,7 +229,7 @@ def test_parse_time_does_not_count_toward_the_time_limit(tmp_path, library_pdf):
     runner = FakeRunner(clock=clock, seconds_per_pdf=600)
     result = run_agent(ScriptedModel([tool_turn("read_paper", {"paper": PAPER}), text_turn("Done.")]), tmp_path, [library_pdf], runner=runner, clock=clock)
     assert result.status == "not_executed"  # a 10-minute parse inside a 2-hour limit leaves it untouched
-    manifest = json.loads((result.artifact_dir / "manifest.json").read_text())
+    manifest = result.manifest
     assert manifest["pdf_parse_seconds"] == 600 and manifest["active_seconds"] == 0
 
 
@@ -247,7 +245,7 @@ def test_budget_excludes_parsing():
 def test_parse_error_message_names_the_missing_image(tmp_path, library_pdf):
     task = Task(FakeRunner(missing_images={PARSER_IMAGE}), tmp_path / "runs")
     with pytest.raises(PdfError, match="abc-harness image build"):
-        task.convert_pdf(library_pdf, tmp_path / "out")
+        task.convert_pdf(library_pdf)
 
 
 # ----- local library -----
@@ -278,8 +276,8 @@ def test_the_local_library_is_listed_and_only_the_paper_read_is_parsed(tmp_path)
     first = model.calls[0][0]["content"]
     assert f"- `{PAPER}`: papers/My Paper.pdf\n" in first and "`local:other-paper`: papers/older/Other Paper.pdf" in first
     assert "notes.txt" not in first and "Before searching online, check this list" in first
-    assert runner.pdf_calls == ["local-my-paper.pdf"]  # the other one was never parsed
-    saved = json.loads((result.artifact_dir / "literature.json").read_text())
+    assert runner.pdf_calls == ["My Paper.pdf"]  # the other one was never parsed
+    saved = json.loads((result.folder / "record" / "literature.json").read_text())
     assert saved["local_library"] == {PAPER: "papers/My Paper.pdf", "local:other-paper": "papers/older/Other Paper.pdf"}
     assert saved["papers"][0]["title"] == "Efficient MDP Analysis for Selfish-Mining in Blockchains"
 
@@ -289,7 +287,7 @@ def test_the_local_library_is_listed_and_only_the_paper_read_is_parsed(tmp_path)
     first = model.calls[0][0]["content"]
     assert (f"- `{PAPER}`: papers/My Paper.pdf (Efficient MDP Analysis for Selfish-Mining in Blockchains). "
             "A proof of work (PoW) blockchain protocol") in first  # fmt: skip
-    assert runner.pdf_calls == ["local-my-paper.pdf"]
+    assert runner.pdf_calls == ["My Paper.pdf"]
 
 
 def test_a_missing_library_is_ignored(tmp_path):
@@ -345,10 +343,10 @@ def test_save_paper_keeps_a_read_paper_in_a_folder_and_indexes_it(tmp_path, monk
     index = json.loads((library / "index.json").read_text())
     (entry,) = index.values()
     assert entry["path"] == f"security/{ARXIV_FILE}" and entry["arxiv_id"] == "2007.05614"
-    assert entry["title"] == ARXIV_TITLE and entry["added_by_task"] == result.artifact_dir.name
+    assert entry["title"] == ARXIV_TITLE
     assert f"✓ Saved to the local library: security/{ARXIV_FILE}" in lines
-    saved = json.loads((result.artifact_dir / "literature.json").read_text())
-    assert saved["kept_in_library"] == {"arxiv:2007.05614": f"security/{ARXIV_FILE}"}
+    added = [e for e in result.events if e["event"] == "library_paper_added"]
+    assert [(e["paper"], e["file"]) for e in added] == [("arxiv:2007.05614", f"security/{ARXIV_FILE}")]
 
     # The researcher moves the file; the index follows it by content, and the next task reads it from arXiv.
     moved = library / "mining" / "mdp.pdf"

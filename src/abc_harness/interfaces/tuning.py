@@ -16,8 +16,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from abc_harness.execution import record
 from abc_harness.execution.money import jpy, to_jpy
-from abc_harness.execution.trace import summarize_trace
+from abc_harness.execution.trace import summarize_events
 from abc_harness.interfaces.console import Write, estimated_cost
 from abc_harness.planning.approval import AutoApprove
 
@@ -70,15 +71,16 @@ def task_metrics(
 ) -> dict:
     """One row: the judge score (0 without one, with the reason) and the efficiency numbers from the trace.
     `model` prices calls whose trace event names no model, as a compaction call does."""
-    summary = summarize_trace(task_dir / "trace.jsonl")
+    events = record.task_events(task_dir)
+    summary = summarize_events(events)
     tokens = summary.get("tokens") or {}
-    totals, _, unknown = estimated_cost(task_dir / "trace.jsonl", model)
+    totals, _, unknown = estimated_cost(events, model)
     scored = judgment is not None and judgment.get("status") == "scored"
     note = "" if scored else (refusal or (judgment or {}).get("reason") or "no verdict")
     return {
         "id": task["id"],
         "kind": task.get("kind", ""),
-        "task_id": task_dir.name,
+        "task_id": record.manifest(task_dir).get("task_id", task_dir.name),
         "status": summary.get("status"),
         "score": judgment["score"] if scored else 0,
         "scored": scored,
@@ -95,7 +97,7 @@ def task_metrics(
 
 def run_tuning(
     tasks: list[dict[str, str]],
-    run_task: Callable[[str], Path],
+    run_task: Callable[[dict[str, str]], Path],
     judge_task: Callable[[dict[str, str], Path], tuple[dict[str, Any] | None, str]],
     out_dir: Path,
     meta: dict[str, Any],
@@ -109,7 +111,7 @@ def run_tuning(
     rows = []
     for task in tasks:
         write(f"\n=== Tuning task {task['id']}: {task.get('title', task['request'])}")
-        task_dir = run_task(task["request"])
+        task_dir = run_task(task)
         judgment, refusal = judge_task(task, task_dir)
         row = task_metrics(task, task_dir, judgment, refusal, meta.get("model", ""))
         rows.append(row)

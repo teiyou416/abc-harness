@@ -4,14 +4,14 @@ The agent writes `/work/analysis/metrics.py` in its playground, which copies it 
 each `run_plan` the harness runs it once per completed simulation run in the analysis environment of the
 simulator's run image, as `nobody`, with the run's raw output and `params.json` read-only at /data and only /out
 writable; the script writes /out/metrics.json. Each version of the script
-that computed a value is kept as `analysis/metrics-<sha256 prefix>.py` in the artifact directory, and every
+that computed a value is kept as `code/metrics-<sha256 prefix>.py` in the task's record, and every
 run record names the one that computed its metrics, so rerunning that script on the saved raw output
 reproduces the value. Example scripts for SimBlock and BlockSim are in `examples/metrics/`.
 
 A plan that edits code carries a validation check script in the plan itself, so approval covers it. The
 harness runs it the same way once the check's runs are measured, with each run's raw output folder at
 /data/<run id>/ and every run's metrics in /data/metrics.json; exit code 0 passes. It is kept as
-`analysis/validation-<sha256 prefix>.py`.
+`code/validation-<sha256 prefix>.py`.
 """
 
 from __future__ import annotations
@@ -45,11 +45,14 @@ class NoMetricScript(Exception):
 
 
 def snapshot(task: Task, path: str = SCRIPT) -> str:
-    """Keep the current script as analysis/metrics-<sha>.py; return that path relative to the artifact directory."""
+    """Keep the current script as code/metrics-<sha>.py; return that path relative to the task's record. A kept
+    script may be named as `code/...`, `record/code/...` or `task/record/code/...`."""
     if path != SCRIPT:
-        if re.fullmatch(r"analysis/metrics-[0-9a-f]{12}\.py", path) and (task.artifact_dir / path).is_file():
-            return path
-        raise NoMetricScript("choose analysis/metrics.py or a saved metric script from this task")
+        kept = path.removeprefix("task/").removeprefix("record/")
+        if (re.fullmatch(r"code/metrics-[0-9a-f]{12}\.py", kept) and task.record is not None
+                and (task.record / kept).is_file()):  # fmt: skip
+            return kept
+        raise NoMetricScript("choose analysis/metrics.py or a saved metric script from this task (code/metrics-<hash>.py)")
     source = task.workspace.root / workspace.SCRIPT
     if not source.is_file():
         raise NoMetricScript("write /work/analysis/metrics.py in the playground first: it reads one run's raw output "
@@ -59,9 +62,10 @@ def snapshot(task: Task, path: str = SCRIPT) -> str:
 
 
 def keep(task: Task, kind: str, data: bytes) -> str:
-    """Keep a script as analysis/<kind>-<sha>.py in the artifact directory; return that relative path."""
-    rel = f"analysis/{kind}-{hashlib.sha256(data).hexdigest()[:12]}.py"
-    dest = task.artifact_dir / rel
+    """Keep a script as code/<kind>-<sha>.py in the task's record; return that relative path."""
+    assert task.record is not None, "scripts are kept only once the task has a folder (after approval)"
+    rel = f"code/{kind}-{hashlib.sha256(data).hexdigest()[:12]}.py"
+    dest = task.record / rel
     if not dest.exists():
         dest.parent.mkdir(exist_ok=True)
         dest.write_bytes(data)
@@ -91,7 +95,8 @@ def check(task: Task, simulator: str, source: str, runs: dict[str, tuple[Path, d
         out.mkdir()
         data = [folder for folder, _ in runs.values()] + [metrics]
         name = f"check-{Path(script).stem.removeprefix('validation-')[:8]}"
-        outcome = task.runner.plot(image_id, task.task_id, name, data, task.artifact_dir / script, out, timeout)
+        assert task.record is not None
+        outcome = task.runner.plot(image_id, task.task_id, name, data, task.record / script, out, timeout)
     if outcome.timed_out:
         return False, f"the check script did not finish within {timeout:.0f}s", script
     return outcome.exit_code == 0, outcome.output[-1500:].strip(), script
@@ -104,7 +109,8 @@ def compute(task: Task, simulator: str, script: str, raw_dir: Path, metrics: lis
     timeout = min(METRIC_TIMEOUT_SECONDS, task.budget.remaining_seconds)
     data = sorted(p for p in raw_dir.iterdir() if p.is_file())
     with tempfile.TemporaryDirectory(prefix="abc-metrics-") as out:
-        outcome = task.runner.plot(image_id, task.task_id, name, data, task.artifact_dir / script, Path(out), timeout)
+        assert task.record is not None
+        outcome = task.runner.plot(image_id, task.task_id, name, data, task.record / script, Path(out), timeout)
         if outcome.timed_out:
             raise MetricError(f"{SCRIPT} did not finish within {timeout:.0f}s")
         if outcome.exit_code != 0:

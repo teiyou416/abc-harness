@@ -3,9 +3,11 @@
 The agent writes a matplotlib script; the harness runs it in the analysis environment of the run image
 with the task's results read-only at /data and only an output folder
 writable, so the script can neither read anything else nor reach the network.
-The script, its PNG and SVG, and its output are kept side by side in
-`figures/`, and `figures/index.json` lists each figure with its caption, so
-the report can show every figure next to the code that drew it.
+The script gets results.json (every run), plan.json (the plan run last) and
+validation.json, written for it from the task's record. The script, its PNG and
+SVG, and its output are kept side by side in the task folder's `figures/`, and
+`figures/index.json` lists each figure with its caption, so the report can show
+every figure next to the code that drew it.
 
 A script can still type a number instead of reading it, which the harness
 cannot prevent; keeping the script beside the figure makes that visible.
@@ -35,7 +37,6 @@ INDEX_FILE = "figures/index.json"
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,47}$")
 MAX_PNG_BYTES = 5_000_000
 MAX_PNG_EDGE = 4000
-DATA_FILES = ("results.json", "plan.json", "validation.json")
 RAW_DIR = "raw"  # sent only on request: a large task's raw output is hundreds of MB to upload per figure
 
 
@@ -46,15 +47,15 @@ class FigureError(Exception):
 @dataclass
 class DrawnFigure:
     name: str
-    png: str  # paths relative to the artifact directory
+    png: str  # paths relative to the task folder
     svg: str | None
     script: str
     png_bytes: bytes
     output: str
 
 
-def load_index(artifact_dir: Path) -> dict[str, dict[str, Any]]:
-    path = artifact_dir / INDEX_FILE
+def load_index(folder: Path) -> dict[str, dict[str, Any]]:
+    path = folder / INDEX_FILE
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
@@ -74,7 +75,8 @@ def draw(task: Task, name: str, script: str, caption: str, raw_runs: list[str] |
     task.record_image(task.executed.simulator, image_id)
     task.check_cloud()
     task.write_results()
-    root = task.artifact_dir
+    assert task.folder is not None and task.record is not None
+    root = task.folder
     folder = root / FIGURES_DIR
     folder.mkdir(exist_ok=True)
     script_path = folder / f"{name}.py"
@@ -82,11 +84,11 @@ def draw(task: Task, name: str, script: str, caption: str, raw_runs: list[str] |
     staging = folder / f".out-{name}"
     shutil.rmtree(staging, ignore_errors=True)
     staging.mkdir()
-    data = [root / f for f in DATA_FILES if (root / f).exists()]
-    raw_copy = folder / f".raw-{name}"
+    data = _data_files(task, task.temp / f"figure-{name}")
+    raw_copy = task.temp / f"raw-{name}"
     shutil.rmtree(raw_copy, ignore_errors=True)
     if raw_runs:
-        data.append(_raw_selection(root / RAW_DIR, raw_runs, raw_copy))
+        data.append(_raw_selection(task.record / RAW_DIR, raw_runs, raw_copy))
 
     task.figure_calls += 1
     timeout = min(PLOT_TIMEOUT_SECONDS, task.budget.remaining_seconds)
@@ -136,6 +138,23 @@ def draw(task: Task, name: str, script: str, caption: str, raw_runs: list[str] |
     task.trace.event("figure_finished", name=name, ok=True, exit_code=0, png=f"{FIGURES_DIR}/{name}.png",
                      duration_seconds=round(outcome.duration_seconds, 3))  # fmt: skip
     return DrawnFigure(name, f"{FIGURES_DIR}/{name}.png", svg, f"{FIGURES_DIR}/{name}.py", png, output)
+
+
+def _data_files(task: Task, folder: Path) -> list[Path]:
+    """results.json, plan.json and validation.json as the analysis environment's abcplot reads them."""
+    from dataclasses import asdict
+
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
+    files = {"results.json": [asdict(r) for r in task.records]}
+    if task.executed is not None:
+        files["plan.json"] = task.executed.data
+    if task.validation is not None:
+        files["validation.json"] = task.validation
+    for file_name, data in files.items():
+        (folder / file_name).write_text(json.dumps(data, indent=2, ensure_ascii=False, default=str) + "\n",
+                                        encoding="utf-8")  # fmt: skip
+    return [folder / file_name for file_name in files]
 
 
 def _raw_selection(raw: Path, runs: list[str], copy: Path) -> Path:

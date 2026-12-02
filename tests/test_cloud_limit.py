@@ -11,8 +11,7 @@ from doubles.fake_runner import FakeRunner
 from abc_harness.execution.limits import Budget, LimitReached
 from abc_harness.execution.modal_runner import ModalRunner, estimated_usd
 from abc_harness.execution.task import run_task
-from abc_harness.execution.trace import read_trace
-from abc_harness.interfaces.console import task_summary
+from abc_harness.interfaces.console import folder_summary
 from abc_harness.simulators import SIMULATORS
 
 
@@ -48,29 +47,29 @@ def test_a_task_stops_at_its_cloud_limit_and_keeps_its_finished_runs(write_plan,
     result = run_task(write_plan(), runner, approve, runs_root=tmp_path / "runs", budget=Budget(cloud_limit_usd=0.25))
     assert result.status == "stopped_by_limit" and "cloud_spend" in result.stop_reason
     assert [r.status for r in result.runs].count("completed") == 3 and len(runner.runs) == 3
-    manifest = json.loads((result.artifact_dir / "manifest.json").read_text())
+    manifest = json.loads((result.folder / "record" / "manifest.json").read_text())
     assert manifest["cloud_usd"] == pytest.approx(0.3) and manifest["limits"]["cloud_limit_usd"] == 0.25
-    events = read_trace(result.artifact_dir / "trace.jsonl")
+    events = result.events
     assert sum(e["event"] == "cloud_cost" for e in events) == 3
     assert any(e["event"] == "limit_reached" and e["limit"] == "cloud_spend" for e in events)
     assert result.task_id in runner.cleanups
-    assert "estimated cloud spend JPY 47.8" in (result.artifact_dir / "report.md").read_text()  # $0.30
-    assert any(line.startswith("Cloud: an estimated JPY 47.8 of JPY 39.8") for line in task_summary(result.artifact_dir))
+    assert "estimated cloud spend JPY 47.8" in (result.folder / "report.md").read_text()  # $0.30
+    assert any(line.startswith("Cloud: an estimated JPY 47.8 of JPY 39.8") for line in folder_summary(result.folder))
 
 
 def test_a_shared_runner_charges_each_task_only_its_own_spend(write_plan, tmp_path):
     runner = SpendingRunner(usd_per_run=0.01, already_spent=5.0)
     result = run_task(write_plan(), runner, approve, runs_root=tmp_path / "runs", budget=Budget(cloud_limit_usd=1.0))
     assert result.status == "completed"
-    assert json.loads((result.artifact_dir / "manifest.json").read_text())["cloud_usd"] == pytest.approx(0.04)
+    assert json.loads((result.folder / "record" / "manifest.json").read_text())["cloud_usd"] == pytest.approx(0.04)
 
 
 def test_docker_spends_nothing_and_says_nothing_about_the_cloud(write_plan, tmp_path):
     result = run_task(write_plan(), FakeRunner(), approve, runs_root=tmp_path / "runs")
-    manifest = json.loads((result.artifact_dir / "manifest.json").read_text())
+    manifest = json.loads((result.folder / "record" / "manifest.json").read_text())
     assert manifest["cloud_usd"] == 0 and manifest["runner"] == "docker"
-    assert "cloud spend" not in (result.artifact_dir / "report.md").read_text()
-    assert not any(line.startswith("Cloud:") for line in task_summary(result.artifact_dir))
+    assert "cloud spend" not in (result.folder / "report.md").read_text()
+    assert not any(line.startswith("Cloud:") for line in folder_summary(result.folder))
 
 
 def test_the_modal_runner_charges_each_sandbox_lifetime(tmp_path):
@@ -111,7 +110,7 @@ def test_parallel_runs_overlap_and_keep_the_plans_order(write_plan, tmp_path):
     assert result.status == "completed"
     assert runner.most > 1
     assert [r.run_id for r in result.runs] == ["base__seed-1", "base__seed-2", "fast__seed-1", "fast__seed-2"]
-    results = json.loads((result.artifact_dir / "results.json").read_text())
+    results = json.loads((result.folder / "record" / "results.json").read_text())["runs"]
     assert [r["run_id"] for r in results] == [r.run_id for r in result.runs]
 
 

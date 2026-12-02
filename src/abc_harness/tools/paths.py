@@ -1,42 +1,74 @@
 """The paths the agent may read, shared by read_file and search_files.
 
-Two roots: `examples/` (example plans) and `task/` (this
-task's artifact directory); in a chat session also `previous/<task_id>/`, the
-artifact directory of an earlier task of the same session. Simulator source is
-read in the playground (tools/run_command.py). A path that
-resolves outside its root is refused.
+Roots: `examples/` (example plans); `task/`, this task; and in a chat session `previous/<task_id>/`, an earlier
+task of the same session. Under `task/` the agent reads its task folder once the task is kept (`report.md`,
+`figures/`, `record/`), and files the harness holds in memory and never saves: the transcript (`history.md`,
+`history-index.md`), paper texts (`papers/`) and playground logs (`commands/`). An earlier task offers its
+folder, if kept, and its transcript and report from memory. Simulator source is read in the playground
+(tools/run_command.py). A path that resolves outside its root is refused.
 """
 
 from __future__ import annotations
 
+import posixpath
+from dataclasses import dataclass, field
 from pathlib import Path
 
-from abc_harness.tools.base import ToolContext, ToolError
+from abc_harness.tools.base import PreviousTask, ToolContext, ToolError
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 ROOTS_HINT = ("path must start with examples/, task/, or previous/<task_id>/; read simulator source in the playground "
               "with run_command")
 
 
-def resolve(ctx: ToolContext, path: str) -> tuple[Path, Path, str]:
-    """Return (root, target, prefix) for an agent path; `prefix` turns a file under root back into one."""
+@dataclass
+class Location:
+    """Where an agent path points: `rel` under the root `prefix`, on disk under `root` (None before a task is
+    kept), and the root's files held in memory."""
+
+    prefix: str
+    rel: str
+    root: Path | None
+    memory: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def target(self) -> Path | None:
+        return (self.root / self.rel).resolve() if self.root is not None else None
+
+    def agent_path(self, rel: str) -> str:
+        return f"{self.prefix}/{rel}" if rel else self.prefix
+
+    def memory_under(self, rel: str) -> list[str]:
+        """The in-memory files under folder `rel` (all of them for the root), sorted."""
+        return sorted(name for name in self.memory if not rel or name.startswith(rel.rstrip("/") + "/"))
+
+
+def resolve(ctx: ToolContext, path: str) -> Location:
     head, _, rest = path.strip().rstrip("/").partition("/")
     if head == "examples":
-        root, prefix = (REPO_ROOT / "examples").resolve(), "examples"
+        location = Location("examples", rest, (REPO_ROOT / "examples").resolve())
     elif head == "task":
-        root, prefix = ctx.task.artifact_dir.resolve(), "task"
+        memory = {name: (text() if callable(text) else text) for name, text in ctx.task.memory_files.items()}
+        location = Location("task", rest, ctx.task.folder.resolve() if ctx.task.folder else None, memory)
     elif head == "previous":
         task_id, _, rest = rest.partition("/")
         if task_id not in ctx.previous_tasks:
-            known = ", ".join(ctx.previous_tasks) or "none in this conversation"
-            raise ToolError(f"previous/ holds the earlier tasks of this conversation: {known}")
-        root, prefix = ctx.previous_tasks[task_id].resolve(), f"previous/{task_id}"
+            known = ", ".join(ctx.previous_tasks) or "none in this chat session"
+            raise ToolError(f"previous/ holds the earlier tasks of this chat session: {known}")
+        earlier = ctx.previous_tasks[task_id]
+        if isinstance(earlier, Path):
+            earlier = PreviousTask(earlier)
+        location = Location(f"previous/{task_id}", rest, earlier.folder.resolve() if earlier.folder else None,
+                            dict(earlier.files))  # fmt: skip
     else:
         raise ToolError(ROOTS_HINT)
-    target = (root / (rest or ".")).resolve()
-    if not target.is_relative_to(root):
-        raise ToolError(f"{path} is outside {prefix}/")
-    return root, target, prefix
+    location.rel = "" if location.rel in ("", ".") else posixpath.normpath(location.rel)
+    target = location.target
+    if target is not None and location.root is not None and not target.is_relative_to(location.root):
+        raise ToolError(f"{path} is outside {location.prefix}/")
+    if location.rel.startswith(".."):
+        raise ToolError(f"{path} is outside {location.prefix}/")
+    return location
 
 
 def agent_path(root: Path, prefix: str, file: Path) -> str:

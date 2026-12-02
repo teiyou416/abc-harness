@@ -53,9 +53,10 @@ class ParseInfo:
 
 
 class PdfConvert(Protocol):
-    """Parse `pdf` into `out_dir` (which receives OUTPUT_FILE and `images/`). Raises PdfError."""
+    """Parse `pdf`; returns how, and the folder holding OUTPUT_FILE and `images/` (the parse cache's entry, to
+    read and never change). Raises PdfError."""
 
-    def __call__(self, pdf: Path, out_dir: Path) -> ParseInfo: ...
+    def __call__(self, pdf: Path) -> tuple[ParseInfo, Path]: ...
 
 
 @dataclass

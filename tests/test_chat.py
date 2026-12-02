@@ -68,21 +68,26 @@ def earlier_task_id(messages):
     return re.search(r"### Task 1: `([^`]+)`", messages[0]["content"]).group(1)
 
 
-def test_replies_are_removed_when_the_chat_ends_unless_kept(tmp_path):
+def test_replies_leave_only_their_answer_unless_kept(tmp_path):
     seen = []
 
     def run(*lines, keep_replies=False):
         model = ScriptedModel([text_turn("A plain answer.")])
         _, out, (session,) = chat(tmp_path / str(len(seen)), model, Inputs(*lines), keep_replies=keep_replies)
         reply = session.turns[0]
-        log = [json.loads(line) for line in (session.dir / "session.jsonl").read_text().splitlines()]
-        seen.append((reply.artifact_dir.exists(), log[0]["answer"], out))
+        text = (session.dir / "session.md").read_text()
+        seen.append((reply.folder is not None and reply.folder.is_dir(), "A plain answer." in text, out, session))
 
     run("What is selfish mining?", "/quit")
-    run("What is selfish mining?", "/keep", "/quit")
+    run("/keep", "What is selfish mining?", "/quit")
     run("What is selfish mining?", "/quit", keep_replies=True)
-    assert [s[:2] for s in seen] == [(False, "A plain answer."), (True, "A plain answer."), (True, "A plain answer.")]
-    assert any("replies will be kept" in line for line in seen[1][2])
+    assert [s[:2] for s in seen] == [(False, True), (True, True), (True, True)]
+    assert any("a reply's record is kept" in line for line in seen[1][2])
+    # Without a kept task, the session folder holds only session.md and the trace, named by the first question.
+    session = seen[0][3]
+    assert sorted(p.name for p in session.dir.iterdir()) == ["session.md", "trace.jsonl"]
+    assert session.dir.name.endswith("-what-is-selfish-mining")
+    assert seen[2][3].turns[0].folder.parent.name == "replies"
 
 
 def test_each_request_is_a_task_and_the_next_one_remembers_it(tmp_path):
@@ -92,11 +97,11 @@ def test_each_request_is_a_task_and_the_next_one_remembers_it(tmp_path):
     assert status == 0
     assert [t.status for t in session.turns] == ["completed", "not_executed"]
     first, second = session.turns
-    assert first.artifact_dir != second.artifact_dir and (second.artifact_dir / "report.md").exists()
-    # A task that ran a plan stays in runs/; a chat reply moves under its session, with all its files.
-    assert first.artifact_dir == tmp_path / "runs" / first.task_id and not first.is_reply
-    assert second.artifact_dir == session.dir / "replies" / second.task_id and second.is_reply
-    assert not (tmp_path / "runs" / second.task_id).exists() and (second.artifact_dir / "trace.jsonl").exists()
+    # A task that ran a plan gets a numbered folder in the session folder; a kept reply goes under replies/.
+    assert first.folder == session.dir / "01-delay-and-stale-rate" and not first.is_reply
+    assert second.folder == session.dir / "replies" / second.task_id and second.is_reply
+    assert (second.folder / "report.md").exists() and (session.dir / "trace.jsonl").exists()
+    assert session.dir.name.endswith("-delay-and-stale-rate")
 
     memory = first_message(model, 4)
     assert memory.startswith("Which configuration was lower?")
@@ -108,12 +113,14 @@ def test_each_request_is_a_task_and_the_next_one_remembers_it(tmp_path):
     assert "find a paper again with search_papers" in memory
     assert "To read a paper an earlier task read, call read_paper with its id again" in memory
 
-    manifest = json.loads((second.artifact_dir / "manifest.json").read_text())
+    manifest = json.loads((second.folder / "record" / "manifest.json").read_text())
     assert manifest["session_id"] == session.session_id and manifest["previous_tasks"] == [first.task_id]
-    log = [json.loads(line) for line in (session.dir / "session.jsonl").read_text().splitlines()]
-    assert [(e["turn"], e["task_id"]) for e in log] == [(1, first.task_id), (2, second.task_id)]
-    assert [e["reply"] for e in log] == [False, True] and log[1]["task_dir"] == str(second.artifact_dir)
-    assert log[1]["answer"] == "Base was lower."
+    text = (session.dir / "session.md").read_text()
+    assert text.index(f"Task `{first.task_id}`") < text.index(f"Task `{second.task_id}`")
+    assert "[01-delay-and-stale-rate/report.md](01-delay-and-stale-rate/report.md)" in text
+    assert "**Answer**\n\nBase was lower." in text
+    index = (tmp_path / "runs" / "README.md").read_text()
+    assert f"[{session.dir.name}]({session.dir.name}/session.md)" in index and "| 2 | 1 |" in index
     assert "The 60 s delay raised the stale rate." in [line.strip() for line in out]
     assert any("── Run statistics" in line for line in out)
 
@@ -131,7 +138,7 @@ def test_earlier_tasks_are_readable_under_previous_and_nothing_else_is(tmp_path)
     ])  # fmt: skip
     chat(tmp_path, model, Inputs("hello", "what did you say?", "/quit"))
     assert "# Task without an executed plan" in model.calls[2][-1]["content"][0]["content"]
-    assert "earlier tasks of this conversation" in model.calls[3][-1]["content"][0]["content"]
+    assert "earlier tasks of this chat session" in model.calls[3][-1]["content"][0]["content"]
     assert "is outside previous/" in model.calls[4][-1]["content"][0]["content"]
 
 
@@ -151,7 +158,7 @@ def test_slash_commands(tmp_path):
     status, out, sessions = chat(tmp_path, model, inputs)
     assert status == 0 and len(sessions) == 2
     joined = "\n".join(out)
-    assert HELP in out and "No task yet in this conversation." in out and "/paper" not in HELP
+    assert HELP in out and "No task yet in this chat session." in out and "/paper" not in HELP
     assert "unknown command /paper" in joined and "unknown command /bogus" in joined  # papers come from the library
     assert "1. " in joined and "reply (no run)  scripted-model  hello" in joined
     assert sessions[1].turns == []
@@ -169,7 +176,7 @@ def test_ctrl_c_during_a_task_stops_it_and_the_chat_continues(tmp_path):
     assert status == 0
     interrupted, after = session.turns
     assert interrupted.status == "failed" and "interrupted" in interrupted.stop_reason
-    assert (interrupted.artifact_dir / "report.md").exists() and runner.cleanups == [interrupted.task_id]
+    assert (interrupted.folder / "report.md").exists() and runner.cleanups == [interrupted.task_id]
     assert any("Stopped the task" in line for line in out)
     assert after.status == "not_executed" and f"`{interrupted.task_id}` (failed" in model.calls[-1][0]["content"]
 
@@ -258,10 +265,8 @@ def test_effort_command_sets_the_effort_for_following_tasks_and_records_it(tmp_p
     assert "! unknown effort 'extreme'" in joined
     assert "The following tasks use effort low." in joined
     assert f"{model.name} (low)  hello" in joined
-    task_dir = next((tmp_path / "runs" / "sessions").glob("*/replies/*"))
-    assert json.loads((task_dir / "manifest.json").read_text())["effort"] == "low"
-    session_log = next((tmp_path / "runs" / "sessions").glob("*/session.jsonl")).read_text()
-    assert json.loads(session_log.splitlines()[-1])["effort"] == "low"
+    task_dir = next((tmp_path / "runs").glob("*/replies/*"))
+    assert json.loads((task_dir / "record" / "manifest.json").read_text())["effort"] == "low"
 
 
 def test_status_command_shows_settings_tasks_and_cost(tmp_path):
@@ -278,7 +283,7 @@ def test_status_command_shows_settings_tasks_and_cost(tmp_path):
     inputs = Inputs("/status", "hello", "/status", "/quit")
     run_chat(lambda: ChatSession(tmp_path / "runs"), turn, inputs, out.append, models=models,
              limits=lambda: (7200.0, 500), spend=spend)  # fmt: skip
-    before, after = [line for line in out if line.startswith("Conversation ") and "\n" in line]
+    before, after = [line for line in out if line.startswith("Chat session ") and "\n" in line]
     assert "Model: claude-opus-5-5, effort medium (for the following tasks)" in before
     assert "Limits per task: 7200 s of active runtime, 500 LLM calls" in before
     assert "Tasks: none yet" in before and "Models this chat (since it started; /quit ends it): no model call yet" in before
@@ -405,7 +410,7 @@ def test_the_live_chat_cost_and_the_task_statistics_price_the_same_trace_alike(t
     spend = Spend()
     for e in events:
         spend(e)
-    totals, priced, unknown = estimated_cost(trace, "claude-opus-5-5")
+    totals, priced, unknown = estimated_cost(events, "claude-opus-5-5")
     assert spend.models == pytest.approx(totals) and spend.priced == priced and spend.unpriced == unknown == set()
     assert "+?" not in spend.short()
 

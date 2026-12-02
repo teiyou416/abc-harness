@@ -20,7 +20,8 @@ CONFIG = "task/sim/main/java/simblock/settings/SimulationConfiguration.java"  # 
 @pytest.fixture
 def ctx(tmp_path):
     task = Task(FakeRunner(), tmp_path / "runs")
-    shutil.copytree(SOURCE, task.artifact_dir / "sim")
+    task._keep("a plan")  # the task folder, as after the first approval
+    shutil.copytree(SOURCE, task.folder / "sim")
     return ToolContext(task, ask=lambda q: "", review=lambda plan: ("approve", ""))
 
 
@@ -60,13 +61,25 @@ def test_case_and_result_limits(ctx):
     assert "showing the first 3" in capped and len(capped.splitlines()) == 4
 
 
-def test_task_directory_and_binary_files(ctx):
-    papers = ctx.task.artifact_dir / "papers"
-    papers.mkdir()
-    (papers / "p.txt").write_text("intro\nThe stale rate was 0.41% at 12.6 s.\n")
-    (papers / "fig.png").write_bytes(b"\x89PNG\r\n\x1a\n\0\0stale rate")
+def test_files_held_in_memory_are_searched_with_those_on_disk_and_binary_files_are_not(ctx):
+    ctx.task.memory_files["papers/p.txt"] = "intro\nThe stale rate was 0.41% at 12.6 s.\n"
+    (ctx.task.folder / "papers").mkdir()
+    (ctx.task.folder / "papers" / "fig.png").write_bytes(b"\x89PNG\r\n\x1a\n\0\0stale rate")
     result = search(ctx, path="task/papers/", pattern="stale rate")
     assert result.splitlines()[1:] == ["task/papers/p.txt:2: The stale rate was 0.41% at 12.6 s."]
+    assert search(ctx, path="task/papers/p.txt", pattern="intro").splitlines()[1] == "task/papers/p.txt:1: intro"
+    listing = HANDLERS["read_file"](ctx, {"path": "task/papers"})
+    assert "fig.png (" in listing and "p.txt (" in listing and "in memory" in listing
+
+
+def test_before_approval_task_holds_only_what_is_in_memory(tmp_path):
+    task = Task(FakeRunner(), tmp_path / "runs")
+    task.memory_files["history.md"] = "# Transcript\nline two\n"
+    ctx = ToolContext(task, ask=lambda q: "", review=lambda plan: ("approve", ""))
+    assert HANDLERS["read_file"](ctx, {"path": "task"}).splitlines()[1] == "history.md (22 characters, in memory)"
+    assert "line two" in HANDLERS["read_file"](ctx, {"path": "task/history.md"})
+    with pytest.raises(ToolError, match="no folder yet"):
+        HANDLERS["read_file"](ctx, {"path": "task/report.md"})
 
 
 @pytest.mark.parametrize(("args", "message"), [
@@ -85,7 +98,7 @@ def test_refused_searches(ctx, args, message):
 def test_symlinks_out_of_a_root_are_not_followed(ctx, tmp_path):
     secret = tmp_path / "outside.txt"
     secret.write_text("TOP SECRET\n")
-    (ctx.task.artifact_dir / "link.txt").symlink_to(secret)
+    (ctx.task.folder / "link.txt").symlink_to(secret)
     assert "No line matches." in search(ctx, path="task/", pattern="TOP SECRET")
 
 

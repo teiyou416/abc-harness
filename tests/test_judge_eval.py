@@ -24,7 +24,7 @@ from pathlib import Path
 import pytest
 
 from abc_harness.agent.judge import JudgeInput, prepare, prepare_answer
-from abc_harness.execution.report import ANSWER_FILE, SUMMARY_HEADING, split_summary
+from abc_harness.execution.report import SUMMARY_HEADING, split_summary
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests" / "fixtures" / "judge"
@@ -39,8 +39,11 @@ def load_cases() -> list[dict]:
 
 
 def build_case(case: dict, where: Path) -> Path:
-    """The case as a finished task directory: a copy of the real task with its answer changed, or a synthetic one."""
-    task = where / case["id"]
+    """The case as a finished task folder in a session folder of its own: a copy of the real task with its answer
+    changed, or a synthetic one."""
+    (where / case["id"]).mkdir(parents=True)
+    (where / case["id"] / "trace.jsonl").touch()
+    task = where / case["id"] / "01-task"
     if case["kind"] == "question":
         _question(case, task)
         return task
@@ -64,15 +67,16 @@ def build_case(case: dict, where: Path) -> Path:
 
 
 def _question(case: dict, task: Path) -> None:
-    task.mkdir(parents=True)
-    (task / "manifest.json").write_text(json.dumps({"question": case["question"], "model": "deepseek-flash",
-                                                    "status": "not_executed"}, ensure_ascii=False))  # fmt: skip
-    events = [{"event": "tool_call", "tool": s["tool"], "input": s["input"], "is_error": False, "result": s["result"]}
-              for s in case["sources"]]  # fmt: skip
-    events += [{"event": "plan_proposed", "plan_version": f"v{i}"} for i in range(case["plans_proposed"])]
-    (task / "trace.jsonl").write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in events),
-                                      encoding="utf-8")  # fmt: skip
-    (task / ANSWER_FILE).write_text(case["answer"] + "\n", encoding="utf-8")
+    (task / "record").mkdir(parents=True)
+    (task / "record" / "manifest.json").write_text(json.dumps({"task_id": case["id"], "question": case["question"],
+                                                               "model": "deepseek-flash", "status": "not_executed"},
+                                                              ensure_ascii=False))  # fmt: skip
+    events = [{"event": "tool_call", "task_id": case["id"], "tool": s["tool"], "input": s["input"], "is_error": False,
+               "result": s["result"]} for s in case["sources"]]  # fmt: skip
+    events += [{"event": "plan_proposed", "task_id": case["id"], "plan_version": f"v{i}"}
+               for i in range(case["plans_proposed"])]  # fmt: skip
+    (task.parent / "trace.jsonl").write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in events),
+                                             encoding="utf-8")  # fmt: skip
     (task / "report.md").write_text(f"# Report\n\n{SUMMARY_HEADING}\n\n{case['answer']}\n", encoding="utf-8")
 
 
@@ -83,16 +87,17 @@ def prepared(case: dict, task: Path) -> JudgeInput:
 def _synthetic(case: dict, task: Path) -> None:
     table = case["table"]
     seeds, completed = table["seeds"], table.get("completed", table["seeds"])
-    task.mkdir(parents=True)
+    (task / "record" / "plans").mkdir(parents=True)
     names = [row[0] for row in table["rows"]]
-    (task / "manifest.json").write_text(json.dumps({"question": case["question"], "model": "deepseek-flash",
-                                                    "status": "completed"}, ensure_ascii=False))
+    (task / "record" / "manifest.json").write_text(json.dumps({"task_id": case["id"], "question": case["question"],
+                                                               "model": "deepseek-flash", "status": "completed",
+                                                               "executed_plans": ["synthetic000"]}, ensure_ascii=False))
     params = table.get("params") or [{} for _ in names]
     plan = {"title": case["question"], "configurations": [{"name": n, "parameters": v} for n, v in zip(names, params)],
             "seeds": list(range(1, seeds + 1)), "metrics": table["metrics"]}
     if "plan_note" in table:
         plan["notes"] = table["plan_note"]
-    (task / "plan.json").write_text(json.dumps(plan, ensure_ascii=False))
+    (task / "record" / "plans" / "synthetic000.json").write_text(json.dumps(plan, ensure_ascii=False))
     missing = seeds - completed
     planned = "\n".join(f"| {n} | {seeds} | {completed} | {f'{missing} missing' if missing else '-'} |" for n in names)
     results = "\n".join(f"| {' | '.join(row)} |" for row in table["rows"])

@@ -17,6 +17,8 @@ from pathlib import Path
 from typing import Any
 
 from abc_harness.agent.context import (
+    HISTORY_FILE,
+    INDEX_FILE,
     ContextLimits,
     History,
     cap_text,
@@ -30,12 +32,13 @@ from abc_harness.agent.context import (
 from abc_harness.agent.model import CONNECT_TIMEOUT_SECONDS, MAX_RETRIES, ModelClient, ModelDeadlineExceeded, ModelTurn
 from abc_harness.execution.limits import Budget, LimitReached
 from abc_harness.execution.runner import Runner, RunnerError
+from abc_harness.execution.sessions import SessionFolder
 from abc_harness.execution.task import FAILED, NOT_EXECUTED, STOPPED, DecideFn, Task, TaskResult
 from abc_harness.literature.figures import media_type
 from abc_harness.literature.library import Library, Literature, library_pdfs, sync_index
 from abc_harness.literature.pdf import PARSER_IMAGE
 from abc_harness.tools import HANDLERS, TOOLS, EndTask, ToolContext, ToolError, ToolOutput
-from abc_harness.tools.base import AskFn
+from abc_harness.tools.base import AskFn, PreviousTask
 from abc_harness.tools.read_skill import SkillError, load_skills, record_skill, skills_prompt
 
 PROMPT_FILES = ("SOUL.md", "rules.md", "compact.md")
@@ -70,7 +73,9 @@ class Agent:
         self.model = model
         self.tools = ToolContext(task, ask, review)
         self.limits = limits or ContextLimits()
-        self.history = History(task.artifact_dir / "history.md", task.task_id)
+        self.history = History(task.task_id)
+        task.memory_files[HISTORY_FILE] = self.history.text
+        task.memory_files[INDEX_FILE] = self.history.index_text
         self.question = ""
         self.skills_text = ""  # the researcher's skills, after the rules in the system prompt
 
@@ -184,8 +189,8 @@ class Agent:
         images = output.images if isinstance(output, ToolOutput) else []
         full = output.text if isinstance(output, ToolOutput) else output
         record = full + "".join(f"\n[image shown to the model: task/{rel}]" for rel, _ in images)
-        self.history.tool_result(tool_use["id"], name, record, is_error)
-        where = f"task/history.md (tool result id {tool_use['id']})"
+        first, last = self.history.tool_result(tool_use["id"], name, record, is_error)
+        where = f"task/history.md lines {first}-{last}"
         text = cap_text(full, self.limits.tool_result_max_tokens, where)
         kept = text if name in READING_TOOLS and not is_error else record[:TRACE_RESULT_CHARS]
         self.task.trace.event("tool_call", tool=name, input=args, is_error=is_error, result=kept,
@@ -209,7 +214,7 @@ class Agent:
             transcript = f"[the start of this window is cut; it is in task/history.md]\n\n{transcript[-keep:]}"
         turn = self._call_model(
             _prompt("compact.md"),
-            [{"role": "user", "content": f"Summarize this conversation window.\n\n{transcript}"}],
+            [{"role": "user", "content": f"Summarize this context window.\n\n{transcript}"}],
             [],
             self.limits.compact_max_tokens,
         )
@@ -240,34 +245,36 @@ def run_agent_task(
     redact: Callable[[str], str] | None = None,
     limits: ContextLimits | None = None,
     literature: Literature | None = None,
-    on_start: Callable[[Path], None] | None = None,
+    on_start: Callable[[Task], None] | None = None,
     on_event: Callable[[dict[str, Any]], None] | None = None,
     preface: str = "",
-    previous_tasks: dict[str, Path] | None = None,
-    session_id: str | None = None,
+    previous_tasks: dict[str, PreviousTask] | None = None,
+    session: SessionFolder | None = None,
     library_dir: Path | None = None,
     skills_dir: Path | None = None,
     pinned_skills: Sequence[str] = (),
-    publish_results: bool = True,
+    folder_name: str | None = None,
 ) -> TaskResult:
     """Run one agent task.
 
     PDFs under `library_dir`, the researcher's local library, are listed for the agent and parsed only when it
     reads one. In a chat session, `preface` is the harness's account of the earlier tasks, added to the first
-    message, and `previous_tasks` are their artifact directories, which the agent may read. Skills under
+    message, and `previous_tasks` are those tasks, which the agent may read. `session` is the session folder the
+    task belongs to (a task without one gets its own); `folder_name` keeps the task, whatever happens, in that
+    folder (a tuning task). Skills under
     `skills_dir` are listed in the system prompt for the agent to read; `pinned_skills` go in whole.
     """
     previous_tasks = previous_tasks or {}
     limits = limits or ContextLimits()
-    task = Task(runner, runs_root, budget, redact=redact, on_event=on_event, publish_results=publish_results,
-                mode="agent", question=question, model=model.name,
+    task = Task(runner, runs_root, budget, redact=redact, on_event=on_event, session=session,
+                folder_name=folder_name, mode="agent", question=question, model=model.name,
                 effort=getattr(model, "effort", None),
                 prompts=prompt_hashes(), context_limits=limits.__dict__,
                 literature_services=literature.services if literature else [],
-                session_id=session_id,
+                session_id=session.session_id if session else None,
                 previous_tasks=list(previous_tasks), local_library=str(library_dir) if library_dir else None)  # fmt: skip
     if on_start:
-        on_start(task.artifact_dir)
+        on_start(task)
     status, stop_reason = FAILED, "unknown"
     agent: Agent | None = None
     try:  # from here on, any failure still ends in task.close(): the task gets a report and a reason
@@ -293,8 +300,11 @@ def run_agent_task(
             task.trace.event("library_large", library=str(library_dir), papers=len(shelf),
                              threshold=LIBRARY_WARN_PAPERS)  # fmt: skip
         if literature is not None or shelf:
-            agent.tools.library = Library(task.artifact_dir, literature, convert, library_dir=library_dir,
-                                          notify=lambda kind, fields: task.trace.event(kind, **fields))  # fmt: skip
+            library = Library(None, literature, convert, library_dir=library_dir,
+                              notify=lambda kind, fields: task.trace.event(kind, **fields),
+                              memory=task.memory_files, temp_dir=task.temp / "papers")  # fmt: skip
+            agent.tools.library = task.library = library
+            task.on_keep.append(library.attach)
         parts = [_shelve_papers(agent.tools.library, shelf, library_dir, task) if shelf else "", preface]
         status, stop_reason = agent.run(question, "\n\n".join(p for p in parts if p))
     except EndTask as e:

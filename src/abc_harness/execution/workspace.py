@@ -1,13 +1,17 @@
 """The task workspace: the original simulator source, the host copy of the playground, and source snapshots.
 
-    workspace/original/<simulator>/      exported from the simulator's run image (through cached_export); never changed
-    workspace/playground/src/<simulator>/  the host copy of the playground's /work/src, changed only by copy-back
-    workspace/playground/analysis/       the host copy of /work/analysis: the agent's metric script
-    workspace/scratch/                   /work/scratch of the Docker playground (Modal keeps it in the sandbox)
-    workspace/snapshots/<sha256>/        a plan version's source snapshot: what its runs copy
-    workspace/runs/<run_id>/             one copy per simulation run, removed after its output is saved
+It is working state, never evidence, in a temporary folder outside every task folder
+(`runs/.cache/tmp/<task_id>/`), removed whole when the task ends:
 
-The playground's host copy and scratch/ are working state: they are removed when the task ends.
+    original/<simulator>/      exported from the simulator's run image (through cached_export); never changed
+    playground/src/<simulator>/  the host copy of the playground's /work/src, changed only by copy-back
+    playground/analysis/       the host copy of /work/analysis: the agent's metric script
+    scratch/                   /work/scratch of the Docker playground (Modal keeps it in the sandbox)
+    snapshots/<sha256>/        a plan version's source snapshot: what its runs copy
+    runs/<run_id>/             one copy per simulation run, removed after its output is saved
+
+A kept task keeps each approved snapshot as its diff and its changed files (`save_snapshot`), from which
+`rebuild_snapshot` makes it again on the original source, checked against its hash.
 
 The agent changes source only in its playground (docs/project-spec.md, "Playground"). At `propose_plan` the
 harness takes a source snapshot of the plan's simulator from the host copy; approval covers its hash, and every
@@ -18,8 +22,10 @@ from __future__ import annotations
 
 import difflib
 import hashlib
+import io
 import secrets
 import shutil
+import tarfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -28,7 +34,6 @@ from abc_harness.simulators import REPO_ROOT, get_simulator
 
 PLAYGROUND = "playground"
 SCRATCH = "scratch"
-WORKING_DIRS = (PLAYGROUND, SCRATCH)  # working state, removed when a kept task ends; never evidence
 SCRIPT = f"{PLAYGROUND}/analysis/metrics.py"  # the metric script's host copy, under the workspace
 EXAMPLE_METRICS = REPO_ROOT / "examples" / "metrics"  # copied to /work/analysis/examples/ for the agent to start from
 
@@ -50,8 +55,8 @@ class Snapshot:
 
 
 class Workspace:
-    def __init__(self, artifact_dir: Path, runner: Runner, export_cache: Path) -> None:
-        self.root = artifact_dir / "workspace"
+    def __init__(self, root: Path, runner: Runner, export_cache: Path) -> None:
+        self.root = root  # a temporary folder of the task's own
         self.runner = runner
         self.export_cache = export_cache  # files exported from images, shared by tasks (cached_export)
         self.images: dict[str, str] = {}  # simulator -> image ID its original source came from
@@ -80,11 +85,9 @@ class Workspace:
         self.images[simulator_name] = image
         return path
 
-    def remove_working_files(self) -> None:
-        """Remove the playground's host copy and the scratch files once the task has ended: the evidence is the
-        original source, the snapshots that ran, the kept metric scripts, and the sandbox logs."""
-        for name in WORKING_DIRS:
-            shutil.rmtree(self.root / name, ignore_errors=True)
+    def remove(self) -> None:
+        """Remove the whole workspace once the task has ended."""
+        shutil.rmtree(self.root, ignore_errors=True)
 
     def prepare_playground(self, images: dict[str, str]) -> None:
         """The host copy the playground opens from: every simulator's original source, on first use."""
@@ -206,6 +209,41 @@ def diff_text(before_root: Path, after_root: Path, files: list[str]) -> str:
             continue
         chunks.extend(difflib.unified_diff(before, after, a, b))
     return "".join(chunks)
+
+
+def save_snapshot(original: Path, snapshot: Path, files: list[str], dest: Path) -> None:
+    """Keep a snapshot as the files it changes: `files/<path>` for each changed or new file (with its mode), and
+    `deleted.txt` listing the original files it removes."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
+        deleted = []
+        for name in files:
+            if (snapshot / name).is_file():
+                tar.add(snapshot / name, arcname=f"files/{name}")
+            else:
+                deleted.append(name)
+        data = "".join(f"{name}\n" for name in deleted).encode()
+        info = tarfile.TarInfo("deleted.txt")
+        info.size = len(data)
+        tar.addfile(info, io.BytesIO(data))
+    dest.write_bytes(buffer.getvalue())
+
+
+def rebuild_snapshot(original: Path, saved: Path, dest: Path, sha256: str) -> None:
+    """Make a kept snapshot again at `dest`: the original source with the saved files applied. Raises
+    SnapshotError unless the result has the approved hash."""
+    shutil.copytree(original, dest, symlinks=True)
+    with tarfile.open(saved, "r:gz") as tar:
+        deleted = tar.extractfile("deleted.txt")
+        for name in (deleted.read().decode().splitlines() if deleted else []):
+            (dest / name).unlink(missing_ok=True)
+        members = [m for m in tar.getmembers() if m.name.startswith("files/") and m.isfile()]
+        for member in members:
+            member.name = member.name.removeprefix("files/")
+        tar.extractall(dest, members=members, filter="data")
+    if tree_sha256(dest) != sha256:
+        raise SnapshotError(f"the rebuilt source does not match the approved snapshot {sha256[:12]}")
 
 
 def write_diff(before_root: Path, after_root: Path, files: list[str], dest: Path) -> None:

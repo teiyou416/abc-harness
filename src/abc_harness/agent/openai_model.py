@@ -4,7 +4,7 @@ The agent loop, its tools, and the judge speak the Messages API format: content 
 thinking, tool_use and tool_result. This module translates a request into Responses API input items and the
 response back into those blocks, so nothing above it knows which provider answered.
 
-Requests are stateless (`store: false`): OpenAI keeps no conversation. Each reasoning item comes back with
+Requests are stateless (`store: false`): OpenAI keeps no state between requests. Each reasoning item comes back with
 its encrypted content and is kept, verbatim, in a thinking block's `openai_item`, which the next request
 sends back so the model can continue its reasoning after a tool call. The block's `thinking` text is the
 reasoning summary, which the trace and history.md show like Claude's.

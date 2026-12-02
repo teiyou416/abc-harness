@@ -1,0 +1,10 @@
+{
+  "task_id": "20261119-170953-ddb027",
+  "question": "BlockSimにおいて、ブロック伝播遅延が0.42秒から60秒に増加すると、ステールブロック（孤立ブロック）の割合はどのように変化しますか？",
+  "model": "claude-opus-5-5",
+  "status": "completed",
+  "plan_version": "bece1f7b71334a0e65df8db46d115da54c53a979854455ca369c75175df42508",
+  "executed_plans": [
+    "bece1f7b71334a0e65df8db46d115da54c53a979854455ca369c75175df42508"
+  ]
+}

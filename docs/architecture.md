@@ -46,11 +46,11 @@ table or stay within a layer. Planning and literature are peers. The
 | Entry | [`interfaces/terminal.py`](../src/abc_harness/interfaces/terminal.py) | How the terminal looks: color switch, palette by line kind, the animated status line, the chat's opening coin. Knows nothing about trace events. |
 | Entry | [`__init__.py`](../src/abc_harness/__init__.py) | CLI entry point. |
 | Agent | [`agent/loop.py`](../src/abc_harness/agent/loop.py) | The agent loop: call the model, run the requested tools, compress the context at the soft limit. |
-| Agent | [`agent/session.py`](../src/abc_harness/agent/session.py) | Per-request task lifecycle, previous-task context and chat reply storage. |
+| Agent | [`agent/session.py`](../src/abc_harness/agent/session.py) | Per-request task lifecycle, previous-task context, the session folder, `session.md`, and kept replies. |
 | Agent | [`agent/model.py`](../src/abc_harness/agent/model.py) | Model registry, provider capabilities, effort levels, prices and Messages API client. |
 | Agent | [`agent/openai_model.py`](../src/abc_harness/agent/openai_model.py) | Translate between loop messages and stateless OpenAI Responses requests. |
 | Agent | [`agent/judge.py`](../src/abc_harness/agent/judge.py) | Prepare saved evidence, apply the appropriate rubric and record verdicts. |
-| Agent | [`agent/context.py`](../src/abc_harness/agent/context.py) | Token estimates, `history.md`, and the message that starts a new window. |
+| Agent | [`agent/context.py`](../src/abc_harness/agent/context.py) | Token estimates, the in-memory task transcript and its index, and the message that starts a new window. |
 | Agent | [`agent/secrets.py`](../src/abc_harness/agent/secrets.py) | Reads API keys from `.env` (here, else `~/.abc/.env`), writes entries into it, and redacts keys from traces. |
 | Agent | [`agent/prompts/`](../src/abc_harness/agent/prompts/) | Identity, workflow, compaction instructions and both judge rubrics. |
 | Tools | [`tools/__init__.py`](../src/abc_harness/tools/__init__.py) | The explicit list of tools the agent can call. |
@@ -58,7 +58,7 @@ table or stay within a layer. Planning and literature are peers. The
 | Tools | [`tools/describe_simulator.py`](../src/abc_harness/tools/describe_simulator.py) | Returns a simulator's capability card. |
 | Tools | [`tools/search_papers.py`](../src/abc_harness/tools/search_papers.py) | Searches all venues and preprints, or only the venues the agent names (FC, AFT, ICBC can be named). |
 | Tools | [`tools/save_paper.py`](../src/abc_harness/tools/save_paper.py) | Keeps a paper the agent read in the local library, optionally in a folder, after checking the library index for the same file, arXiv id, DOI, or title. |
-| Tools | [`tools/read_paper.py`](../src/abc_harness/tools/read_paper.py) | Opens a paper's full text (arXiv HTML, or a PDF parsed by MinerU) in `papers/` and returns its source, outline, and figure and table list. |
+| Tools | [`tools/read_paper.py`](../src/abc_harness/tools/read_paper.py) | Opens a paper's full text (arXiv HTML, or a PDF parsed by MinerU) into memory and returns its source, outline, and figure and table list. |
 | Tools | [`tools/read_skill.py`](../src/abc_harness/tools/read_skill.py) | Discover, pin, load and hash researcher skills. |
 | Tools | [`tools/view_figure.py`](../src/abc_harness/tools/view_figure.py) | Shows the model one figure (or, for a PDF, a table) as an image and records that it was viewed. |
 | Tools | [`tools/read_file.py`](../src/abc_harness/tools/read_file.py) | Reads lines of a file, or lists a folder, under the roots in `tools/paths.py`, nothing else. |
@@ -74,15 +74,18 @@ table or stay within a layer. Planning and literature are peers. The
 | Execution | [`execution/modal_runner.py`](../src/abc_harness/execution/modal_runner.py) | Modal images, transfers, the kept playground, parallelism, spend estimation and cleanup. |
 | Execution | [`execution/runner.py`](../src/abc_harness/execution/runner.py) | Runner protocol, Docker builds, isolated containers and cleanup. |
 | Execution | [`execution/playground.py`](../src/abc_harness/execution/playground.py) | The playground's folders, its content scan, and the all-or-nothing copy-back to the host copy. |
-| Execution | [`execution/workspace.py`](../src/abc_harness/execution/workspace.py) | Original source, the host copy of the playground, source snapshots and their diffs, and the cache of files exported from images. |
+| Execution | [`execution/workspace.py`](../src/abc_harness/execution/workspace.py) | The temporary task workspace (original source, the host copy of the playground, source snapshots), snapshot diffs, keeping a snapshot as its changed files and rebuilding it, and the cache of files exported from images. |
+| Execution | [`execution/sessions.py`](../src/abc_harness/execution/sessions.py) | A session's folder: its trace, where kept tasks go, `session.md`, and its title when it ends. |
+| Execution | [`execution/record.py`](../src/abc_harness/execution/record.py) | Where a task folder's files are, and reading them back (manifest, results, plans, the task's trace events). |
+| Execution | [`execution/raw_archive.py`](../src/abc_harness/execution/raw_archive.py) | Pack a kept task's `record/raw/` into `raw.tar.gz` when it ends, and read files back from it. |
 | Execution | [`execution/figures.py`](../src/abc_harness/execution/figures.py) | Stage results and selected raw runs, execute figure scripts and archive images and logs. |
-| Execution | [`execution/cleanup.py`](../src/abc_harness/execution/cleanup.py) | List and remove what is not kept (working files, tasks that ran no plan, crash leftovers), or a named task or tuning run. |
+| Execution | [`execution/cleanup.py`](../src/abc_harness/execution/cleanup.py) | List and remove crash leftovers and kept replies of ended sessions, or a named task, session or tuning run. |
 | Execution | [`execution/export.py`](../src/abc_harness/execution/export.py) | `abc-harness export`: packages the source snapshot the latest batch ran with the plan, diff, and validation result. |
 | Execution | [`execution/money.py`](../src/abc_harness/execution/money.py) | Convert recorded costs to yen for display. |
 | Execution | [`execution/limits.py`](../src/abc_harness/execution/limits.py) | Track active time, model calls and estimated cloud spend. |
-| Execution | [`execution/trace.py`](../src/abc_harness/execution/trace.py) | Writes `trace.jsonl`, passes each redacted event to an optional listener (the live terminal output), and summarises it. |
+| Execution | [`execution/trace.py`](../src/abc_harness/execution/trace.py) | Writes the session's `trace.jsonl`, passes each redacted event to an optional listener (the live terminal output), and summarises it. |
 | Execution | [`execution/metrics.py`](../src/abc_harness/execution/metrics.py) | Snapshot metric scripts and measure saved raw output in the analysis environment. |
-| Execution | [`execution/results.py`](../src/abc_harness/execution/results.py) | Publish readable task copies and rebuild the results index. |
+| Execution | [`execution/results.py`](../src/abc_harness/execution/results.py) | Write `runs/README.md`, and rebuild it and a crashed session's `session.md` from the task manifests. |
 | Execution | [`execution/report.py`](../src/abc_harness/execution/report.py) | Write task artifacts and compute shared per-configuration statistics. |
 | Planning | [`planning/plan.py`](../src/abc_harness/planning/plan.py) | Plan format, validation, version hash, and the text the researcher reviews. |
 | Planning | [`planning/approval.py`](../src/abc_harness/planning/approval.py) | Records decisions in `approvals.jsonl` and refuses unapproved versions. |
@@ -127,8 +130,8 @@ the rewritten source files; a run's sandbox lives for its timeout plus time to m
 its files. On Modal a task reuses one playground sandbox, closed
 during human waits and reopened from the host copy (losing `/work/scratch`); Docker
 runs each playground command in a fresh container with `/work/scratch` persisted on
-the host. Playground commands start in `/work/scratch`. Both runners archive command
-logs under `sandbox/`, block network access,
+the host. Playground commands start in `/work/scratch`. Both runners record each command
+with its cut output in the trace, block network access,
 and tag resources by task for cleanup.
 PDF parsing ([Dockerfile](../docker/mineru/Dockerfile)) has a separate timeout and a cache keyed by image and PDF digest.
 Files the harness exports from an image (each simulator's original source, its revision, and the image's
@@ -142,43 +145,55 @@ See [limits](project-spec.md#limits) and the [verified image inventory](image-ve
 The loop estimates input size before each model call. At the soft limit a
 tool-free model call summarizes the window and counts against the call budget.
 The next window draws plan versions, decisions and run results from task records.
-Full text tool results remain in `history.md` when the window shows a truncated result.
+The task transcript is held in memory and served to the agent as `task/history.md`;
+full tool results remain there when the window shows a truncated result.
 The summary keeps the facts the agent established (source locations, formulas, chosen
-design), so the agent searches `history.md` for a specific passage instead of rereading it.
+design), so the agent looks up a specific passage instead of rereading the transcript.
+While adding to the transcript, the harness adds one line per entry to
+`task/history-index.md`: the entry's line range, its context window, and for a tool result
+the tool, one key argument (a path, the start of a command, a paper ID or a plan
+version), its length and whether it failed. The agent reads the index first, then only
+the lines it needs. The harness writes the index; no model call is involved. Neither is written to disk:
+the trace records the same model and tool calls.
 
 Each chat request has its own approval and limits. The session supplies earlier
-task context and read-only access to those tasks. A task that started no
-approved run moves under its session when it ends and is removed when the
-session ends; a kept task loses only its working files
-([what is kept](project-spec.md#what-each-task-saves)). The judge reads the saved
+task context and read-only access to those tasks. A task lives in memory until
+its first approval, when the harness creates its folder in the session folder;
+a task that started no approved run leaves its answer in `session.md` and its
+events in the session's trace ([what is kept](project-spec.md#what-each-task-saves)). The judge reads the saved
 answer and evidence. Tuning questions also supply reference points, reading-tool
-results and the number of proposed plans. See [what a task directory holds](#what-a-task-directory-holds).
+results and the number of proposed plans. See [what a task folder holds](#what-a-task-folder-holds).
 
-## What a task directory holds
+## What a task folder holds
 
-Start with `runs/<task_id>/report.md`. Match a configuration and seed to its entry
-in `results.json`, its raw files and the archived metric script named in the entry.
-To reproduce the measurement, run that script in the analysis environment with the raw run
-directory mounted read-only at `/data` and an empty writable directory at `/out`.
-Compare `/out/metrics.json` with that run's recorded values.
+A kept task's folder is `runs/<session folder>/<NN>-<plan title>/`
+([layout](project-spec.md#what-each-task-saves)). Start with its `report.md`. Match a
+configuration and seed to its entry in `record/results.json`, its raw files and the
+archived metric script named in the entry. To reproduce the measurement, unpack the
+run's folder from `record/raw.tar.gz` (`tar -xzf raw.tar.gz raw/<run_id>`), then run
+that script in the analysis environment with that folder mounted read-only at `/data`
+and an empty writable directory at `/out`. Compare `/out/metrics.json` with that run's
+recorded values.
 
 | Path | Contents |
 |---|---|
-| `plan.toml`, `plan.json` | the plan file as written (run mode), and the most recently executed plan's canonical form, whose SHA-256 is the plan version |
-| `plans/` | every plan version proposed in the task |
-| `approvals.jsonl` | every decision, bound to a plan version |
-| `trace.jsonl` | every event, with active and waiting time and the stop reason |
-| `history.md` | (agent tasks) every message of every context window, with full tool results |
-| `figures/` | (agent tasks) each figure the agent drew: PNG, optional SVG, the script that drew it, its output, and `index.json` with the captions; the report shows them |
-| `literature.json`, `papers/` | (agent tasks) searches, found and opened library papers, full texts, PDFs and their parser output, viewed figures |
-| `manifest.json` | simulator commit, image ID, command, limits, PDF parses, and task status; `images` names each image the task ran and its versions file |
-| `images/<name>.txt` | what each image the task ran holds: Python and system packages, simulator commit |
-| `results.json`, `report.md` | per-run status and metrics, and the readable report |
-| `answer.md` | the agent's final answer on its own (also in `report.md` under "Agent summary"); the judge reads it |
-| `raw/<run_id>/` | the simulator's own output: `stdout.txt`, `blockList.txt`, `static.json` from SimBlock; `result.xlsx` and one CSV per sheet from BlockSim |
-| `changes/<run_id>.diff`, `changes/code-*.diff` | the parameter and seed edits applied to each run's source, and the diff of each source snapshot that ran (older tasks: `edits*.diff`) |
-| `analysis/` | archived metric and validation scripts identified by content hash |
-| `validation.json` | latest recorded validation verdict and runs when a validation check was performed |
-| `judge.jsonl` | on-demand or tuning judgments: score, reason, faulted sentences, judge model, prompt hash, tokens, and estimated cost |
-| `sandbox/` | every playground command and its output |
-| `workspace/` | `original/` (the simulator source copied from the run image, never changed), `playground/` (the host copy of the playground's `src/` and `analysis/`) and `scratch/` (the Docker playground's builds and trials), both removed when the task ends, `snapshots/` (each plan version's source snapshot, which its runs and `export` use), and `runs/` (each simulation run's source copy, removed after its output is saved) |
+| `report.md` | the readable report: plans, per-run results, metrics, figures, citations, and the agent's final answer under "Agent summary", which the judge reads |
+| `figures/` | each figure the agent drew: PNG, optional SVG, the script that drew it, its output, and `index.json` with the captions |
+| `record/plans/` | every plan version proposed, as its canonical JSON named by version hash; a run-mode task also keeps the plan file as written |
+| `record/approvals.jsonl` | every decision, bound to a plan version |
+| `record/results.json` | per-run status, metrics and raw file paths, and the latest validation verdict with its runs |
+| `record/raw.tar.gz` | the simulator's own output, `raw/<run_id>/`: `stdout.txt`, `blockList.txt`, `static.json` from SimBlock; `result.xlsx` and one CSV per sheet from BlockSim. Plain files in `record/raw/` while the task runs |
+| `record/code/` | metric and validation scripts by content hash; `snapshot-<hash>.diff` and `snapshot-<hash>.tar.gz`, each approved snapshot's diff against the original source and its changed files; `runs.diff`, every run's parameter and seed edits |
+| `record/manifest.json` | simulator commit, image IDs with each image's versions (Python and system packages), command, limits, PDF parses, skills, and task status |
+| `record/literature.json` | (agent tasks) searches, found and opened papers, figure lists, viewed figures, and the source of each full text |
+| `record/judge.jsonl` | on-demand or tuning judgments: score, reason, faulted sentences, judge model, prompt hash, tokens, and estimated cost |
+
+The trace is the session's: `<session folder>/trace.jsonl`, each event naming its task.
+The transcript, playground logs and paper texts are held in memory. The source the
+containers need as files is the task workspace, `runs/.cache/tmp/<task_id>/` (under
+`runs/` because Docker mounts only shared folders), removed when the task ends:
+`original/` (the simulator source from the run image), `playground/` (the host copy of
+the playground's `src/` and `analysis/`), `scratch/` (the Docker playground's builds and
+trials), `snapshots/` (each plan version's source snapshot, which its runs use), and
+`runs/` (each simulation run's source copy). `export` rebuilds a snapshot from the
+original source and its changed files in `record/code/` and checks the hash.

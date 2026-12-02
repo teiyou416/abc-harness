@@ -327,9 +327,9 @@ def test_a_whole_task_runs_through_the_modal_runner(write_plan, tmp_path):
     api = FakeModal()
     result = run_task(write_plan(), runner(api), lambda plan: ("approve", ""), runs_root=tmp_path / "runs")
     assert result.status == "completed", result.stop_reason
-    manifest = json.loads((result.artifact_dir / "manifest.json").read_text())
+    manifest = json.loads((result.folder / "record" / "manifest.json").read_text())
     assert manifest["runner"] == "modal" and manifest["images"]["simblock"]["image_id"] == "im-simblock"
-    assert (result.artifact_dir / "images" / "simblock.txt").exists()
+    assert "## python" in manifest["images"]["simblock"]["versions"]
     assert all(r.status == "completed" for r in result.runs)
     assert api.sandboxes and all(s.terminated for s in api.sandboxes)
     # one sandbox per run and one per measurement of its metrics

@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tarfile
 from pathlib import Path
 
 import pytest
@@ -59,8 +60,14 @@ def test_timeout_removes_the_container(runner, tmp_path):
 
 
 def rerun_kept_script(result, raw, tmp_path):
-    """Run the task's kept metric script on the saved raw output with the host's Python, outside any container."""
-    script = result.artifact_dir / result.runs[0].metric_script
+    """Run the task's kept metric script on the saved raw output with the host's Python, outside any container,
+    after unpacking the run's folder from record/raw.tar.gz as the report says."""
+    record = result.folder / "record"
+    rel = raw.relative_to(record).as_posix()
+    with tarfile.open(record / "raw.tar.gz") as tar:
+        tar.extractall(tmp_path / "unpacked", members=[m for m in tar if m.name.startswith(rel + "/")], filter="data")
+    raw = tmp_path / "unpacked" / rel
+    script = record / result.runs[0].metric_script
     out = tmp_path / "recomputed"
     out.mkdir()
     code = script.read_text().replace('"/data"', repr(str(raw))).replace('"/out"', repr(str(out)))
@@ -93,9 +100,9 @@ name = "tiny"
     assert os.environ.get("ANTHROPIC_API_KEY") != SECRET
     result = run_task(plan, runner, lambda p: ("approve", ""), runs_root=tmp_path / "runs")
     assert result.status == "completed", result.stop_reason
-    raw = result.artifact_dir / "raw" / "tiny__seed-3"
+    raw = result.folder / "record" / "raw" / "tiny__seed-3"
     assert rerun_kept_script(result, raw, tmp_path) == result.runs[0].metrics
-    manifest = json.loads((result.artifact_dir / "manifest.json").read_text())
+    manifest = json.loads((result.folder / "record" / "manifest.json").read_text())
     assert manifest["simulator_revision"] == "8a1285aa37b832385b0be2ae6f804885a4a7031f"
     assert running_containers(result.task_id) == []
 
@@ -124,13 +131,14 @@ name = "tiny"
     )
     result = run_task(plan, runner, lambda p: ("approve", ""), runs_root=tmp_path / "runs")
     assert result.status == "completed", result.stop_reason
-    raw = result.artifact_dir / "raw" / "tiny__seed-4"
+    raw = result.folder / "record" / "raw" / "tiny__seed-4"
     assert rerun_kept_script(result, raw, tmp_path) == result.runs[0].metrics
-    manifest = json.loads((result.artifact_dir / "manifest.json").read_text())
+    manifest = json.loads((result.folder / "record" / "manifest.json").read_text())
     assert manifest["simulator_revision"] == SIMULATORS["blocksim"].commit
     assert manifest["image"] == SIMULATORS["blocksim"].image_tag
     assert manifest["image_id"] == runner.image_info(SIMULATORS["blocksim"].image_tag)["image_id"]
-    assert "execution_image" not in json.loads((result.artifact_dir / "plan.json").read_text())
+    plan_file = result.folder / "record" / "plans" / f"{manifest['plan_version'][:12]}.json"
+    assert "execution_image" not in json.loads(plan_file.read_text())
     assert running_containers(result.task_id) == []
 
 
@@ -238,7 +246,7 @@ def test_real_pdf_parser_reads_a_pdf_offline_and_is_cached(pdf_runner, tmp_path,
 
     monkeypatch.setenv("ANTHROPIC_API_KEY", SECRET)
     task = Task(pdf_runner, tmp_path / "runs")
-    library = Library(task.artifact_dir, None, task.convert_pdf)
+    library = Library(None, None, task.convert_pdf, temp_dir=task.temp / "papers")
     pdf = ROOT / "tests" / "fixtures" / "pdf" / "handwritten.pdf"
     paper = library.shelve(pdf, "papers/handwritten.pdf")
     library.read(paper.id, time_left=900)
@@ -246,10 +254,10 @@ def test_real_pdf_parser_reads_a_pdf_offline_and_is_cached(pdf_runner, tmp_path,
     assert library.locate(paper.id, "Selfish mining lets a pool earn more than its fair share of the blocks.")
     assert task.pdf_parses[0]["revision"].startswith("mineru 4.2.3; models MinerU-4_models_onnx@")
     assert running_containers(task.task_id) == []
-    log = (task.artifact_dir / "papers" / "local-handwritten" / "pdf" / "parser.log").read_text()
+    log = (library.parse_dirs["papers/local-handwritten/pdf"] / "parser.log").read_text()  # in the parse cache
     assert SECRET not in log
     again = Task(pdf_runner, tmp_path / "runs")
-    second = Library(again.artifact_dir, None, again.convert_pdf)
+    second = Library(None, None, again.convert_pdf, temp_dir=again.temp / "papers")
     second.read(second.shelve(pdf, "papers/handwritten.pdf").id, time_left=900)
     assert again.pdf_parses[0]["cached"] is True
 
@@ -279,12 +287,13 @@ def _task_with_results(runner, tmp_path):
     from abc_harness.execution.task import RunRecord, Task
 
     task = Task(runner, tmp_path / "runs")
+    task._keep("figures")  # a task folder, as after an approval
     plan = {"configurations": [{"name": "base"}, {"name": "slow", "params": {"delay": 60}}], "baseline": {"delay": 1},
             "metrics": metrics("stale_rate")}  # fmt: skip
-    (task.artifact_dir / "plan.json").write_text(json.dumps(plan))
     records = [RunRecord(f"{c}__seed-{s}", c, s, {}, status="completed", metrics={"stale_rate": v})
                for c, s, v in [("base", 1, 0.01), ("base", 2, 0.012), ("slow", 1, 0.05), ("slow", 2, 0.058)]]  # fmt: skip
-    task.executions = [SimpleNamespace(plan=SimpleNamespace(simulator="simblock"), records=records, validation_records=[], validation=None)]
+    task.executions = [SimpleNamespace(plan=SimpleNamespace(simulator="simblock", data=plan), records=records,
+                                       validation_records=[], validation=None)]  # fmt: skip
     return task
 
 
@@ -313,7 +322,7 @@ abcplot.save(fig)
     assert "n=2)" in drawn.output and "same True True" in drawn.output and "wide [6.5, 3.0] 2" in drawn.output
     width, _ = image_size(drawn.png_bytes)
     assert 600 <= width <= 700  # 3.25 in at 200 dpi, tight bounding box
-    assert (task.artifact_dir / "figures" / "stale-rate.svg").read_text().startswith("<?xml")
+    assert (task.folder / "figures" / "stale-rate.svg").read_text().startswith("<?xml")
     assert running_containers(task.task_id) == []
 
 
@@ -338,4 +347,4 @@ print("sealed")
     task = _task_with_results(plot_runner, tmp_path)
     with pytest.raises(FigureError, match="wrote no /out/figure.png"):
         draw(task, "probe", script, "probe")
-    assert (task.artifact_dir / "figures" / "probe.log").read_text().strip() == "sealed"
+    assert (task.folder / "figures" / "probe.log").read_text().strip() == "sealed"

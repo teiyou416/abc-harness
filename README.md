@@ -51,7 +51,7 @@ launcher. It keeps your credentials in `~/.abc/.env`, research folders and uv.
 
 ## Use
 
-Make a folder for your research and start a conversation there:
+Make a folder for your research and start a chat session there:
 
 ```bash
 mkdir my-research && cd my-research
@@ -79,15 +79,17 @@ type `revise` to say what should change, or `reject` to stop. After the runs,
 it answers in the chat. Type `/help` for the chat commands, and `/exit` or
 Ctrl-D to leave.
 
-Each task that ran is saved under `runs/` in your folder. Open
-`runs/<task_id>/report.md` to read its results.
+Each chat (or `ask`) gets a folder under `runs/`, named by date and topic.
+Its `session.md` lists every question with its answer; each experiment that
+ran has a folder in it with `report.md` (the results), `figures/`, and
+`record/` (the evidence). `runs/README.md` lists all sessions.
 
 | Command | What it does |
 |---|---|
-| `abc chat` | a conversation; one task per request |
+| `abc chat` | a chat session; one task per request |
 | `abc ask "<question>"` | one question, then exit |
-| `abc results` | copy the results of every task to `results/`, with an index |
-| `abc export runs/<task_id>` | package a task to send to someone |
+| `abc results` | rebuild the list of sessions in `runs/README.md` |
+| `abc export runs/<session>/<task>` | package a task's simulator source to send to someone |
 | `abc clean` | list files you can delete; add `--yes` to delete them |
 | `abc update` | update the harness |
 

@@ -45,7 +45,7 @@ def run(ctx: ToolContext, args: dict[str, Any]) -> ToolOutput:
         raise ToolError(f"could not fetch the figure: {e}") from e
     if not images:
         raise ToolError(f"{figure.label} cannot be shown: " + "; ".join(skipped) + ". Use its caption instead.")
-    text = [f"[{paper_id} {figure.label}, {len(images)} image(s), saved as "
+    text = [f"[{paper_id} {figure.label}, {len(images)} image(s): "
             + ", ".join(f"task/{rel}" for rel, _ in images) + "]",
             f"Caption (task/{ctx.library.full_texts[paper_id]} line {figure.line}): {figure.caption}"]  # fmt: skip
     if skipped:

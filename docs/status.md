@@ -51,7 +51,9 @@ history.
   (`deepseek-flash` default; `ABC_HARNESS_MODEL` and `ABC_HARNESS_EFFORT` in
   `.env`; missing keys fall back read-only to the host environment). In a
   terminal, `ask`, `chat` and `run` ask for the keys they lack (model key,
-  Modal token) and save them to `.env`; the keys are not tested on entry.
+  Modal token) and save them to `.env`; when the model key is missing and no
+  model is set, `ask` and `chat` first offer the model list and save the
+  choice as `ABC_HARNESS_MODEL`; the keys are not tested on entry.
   `install.sh` installs into `~/.abc` with an `abc` command (`abc update`);
   without a local `.env` the harness uses `~/.abc/.env`. `uninstall.sh` removes
   the checkout and the launcher, keeps `~/.abc/.env`, and refuses if the

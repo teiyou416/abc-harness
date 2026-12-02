@@ -185,3 +185,38 @@ def test_install_script_is_valid_sh():
 
     script = Path(__file__).resolve().parents[1] / "install.sh"
     subprocess.run(["sh", "-n", str(script)], check=True)
+
+
+def test_first_run_asks_for_the_model_before_its_key(tmp_path, no_host_keys, monkeypatch):
+    from abc_harness.interfaces import key_setup
+
+    shown: list[str] = []
+    choose, ask = key_setup.choose_model, key_setup.ask_for_keys
+    monkeypatch.setattr(key_setup, "choose_model", lambda models, default: choose(
+        models, default, read=lambda prompt: "kimi-k3", show=shown.append))
+    monkeypatch.setattr(key_setup, "ask_for_keys", lambda names, env, settings: ask(
+        names, env, read_secret=lambda prompt: "sk-kimi-key", show=shown.append, settings=settings))
+    cli.offer_key_setup(_args(tmp_path, "chat", "--runner", "docker"), interactive=True)
+    assert parse_env_file(tmp_path / ".env") == {"ABC_HARNESS_MODEL": "kimi-k3", "MOONSHOT_API_KEY": "sk-kimi-key"}
+    assert any("deepseek-flash" in line and "(default)" in line for line in shown)
+
+
+def test_choose_model_takes_a_number_enter_or_nothing_off_the_list():
+    from abc_harness.interfaces.key_setup import choose_model
+
+    models = [("deepseek-flash", "DeepSeek"), ("claude-sonnet-5-5", "Anthropic")]
+    pick = lambda answer: choose_model(models, "deepseek-flash", read=lambda p: answer, show=lambda line: None)
+    assert pick("2") == "claude-sonnet-5-5"
+    assert pick("") == "deepseek-flash"
+    assert pick("9") is None and pick("gpt-9") is None
+
+
+def test_no_model_choice_when_one_is_set(tmp_path, no_host_keys, monkeypatch):
+    from abc_harness.interfaces import key_setup
+
+    asked: list[list[str]] = []
+    monkeypatch.setattr(key_setup, "choose_model", lambda models, default: pytest.fail("asked for a model"))
+    monkeypatch.setattr(key_setup, "ask_for_keys", lambda names, env, settings=None: asked.append(names))
+    cli.offer_key_setup(_args(tmp_path, "chat", "--runner", "docker", "--model", "claude-sonnet-5-5"),
+                        interactive=True)  # fmt: skip
+    assert asked == [["ANTHROPIC_API_KEY"]]

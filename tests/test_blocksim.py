@@ -26,7 +26,7 @@ def source(tmp_path: Path) -> Path:
 
 
 def test_apply_params_edits_only_the_bitcoin_block(source):
-    params = {"simTime": 3600, "HASH_POWERS": [70, 30], "Bdelay": 60, "Ttechnique": "Full", "hasTrans": False}
+    params = {"simTime": 3600, "HASH_POWERS": [70, 30], "Bdelay": 60, "Ttechnique": "Light", "hasTrans": False}
     changed = ENTRYPOINT.apply(source, params, seed=9)
     config = (source / CONFIG_FILE).read_text()
     assert changed == [CONFIG_FILE, MAIN_FILE]
@@ -35,7 +35,7 @@ def test_apply_params_edits_only_the_bitcoin_block(source):
     assert "        NODES = [Node(id=0, hashPower=70), Node(id=1, hashPower=30)]" in config
     assert "        Nn = 2  # the total number of nodes" in config
     assert "        simTime = 3600  # the simulation length" in config
-    assert "        Ttechnique = 'Full'  # Full/Light" in config
+    assert "        Ttechnique = 'Light'  # Full/Light" in config
     assert "        hasTrans = False  # True/False" in config
     bitcoin = config.split("if model == 1:")[1].split("if model == 2:")[0]
     assert "        Runs = 1  # Number of simulation runs" in bitcoin
@@ -66,7 +66,8 @@ def test_apply_params_refuses_when_upstream_source_changed(source):
         {**BASE, "Ttechnique": "Medium"},
         {**BASE, "Bdelay": -1},
         {**BASE, "Bdelay": 0},
-        {**BASE, "Tdelay": 0},
+        {**BASE, "Ttechnique": "Full"},
+        {**BASE, "Tdelay": 5.1},
         {**BASE, "Tfee": 0},
         {**BASE, "simTime": "86400"},
     ],

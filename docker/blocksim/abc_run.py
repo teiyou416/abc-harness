@@ -7,6 +7,9 @@ Run from the run directory, which holds `src/` (the BlockSim source, original or
 in `Main.py`, runs BlockSim, and leaves the outputs to keep in `out/`: stdout.txt, stderr.txt, result.xlsx,
 and one CSV per sheet. A bad parameter exits with code 2 and says why on the last line of out/stderr.txt.
 The Ethereum model is not offered: it fits a 39-component mixture model on every run.
+Neither is the Full transaction technique: upstream calls copy.deepcopy and Network.tx_prop_delay in
+Models/Transaction.py without importing either, so every Full run with transactions fails
+(https://github.com/maher243/BlockSim/issues/8). Tdelay matters only to Full, so it is not a parameter.
 """
 
 from __future__ import annotations
@@ -27,13 +30,12 @@ PARAMS: dict[str, tuple[str, Any, Any]] = {
     "simTime": (NUMBER, 60, 10**7),
     "HASH_POWERS": (HASH_LIST, 2, 100),
     "Binterval": (NUMBER, 1, 10**5),
-    "Bdelay": (NUMBER, 0.001, 10**5),  # BlockSim divides by it
+    "Bdelay": (NUMBER, 0.001, 10**5),  # BlockSim divides by it, and by Tfee and Tsize
     "Bsize": (NUMBER, 0.001, 1000),
     "Breward": (NUMBER, 0, 10**6),
     "hasTrans": (BOOL, None, None),
-    "Ttechnique": (CHOICE, ("Light", "Full"), None),
+    "Ttechnique": (CHOICE, ("Light",), None),
     "Tn": (NUMBER, 0, 10**5),
-    "Tdelay": (NUMBER, 0.001, 10**5),  # and by these two
     "Tfee": (NUMBER, 1e-9, 10**6),
     "Tsize": (NUMBER, 1e-9, 1000),
 }

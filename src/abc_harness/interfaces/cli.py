@@ -555,7 +555,8 @@ def main(argv: list[str] | None = None) -> int:
                           secrets.redact)  # fmt: skip
 
     if args.command == "clean":
-        return clean_runs(args.runs_dir, confirm=lambda: args.yes, dry_run_hint="Run again with --yes to remove them.",
+        hint = f"Run again with --yes to {'pack' if args.pack_raw else 'remove'} them."
+        return clean_runs(args.runs_dir, confirm=lambda: args.yes, dry_run_hint=hint,
                           task=args.task, tuning=args.tuning, pack_raw=args.pack_raw)  # fmt: skip
 
     if args.command == "results":

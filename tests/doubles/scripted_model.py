@@ -1,7 +1,7 @@
 """ScriptedModel replaces the Claude API in agent tests.
 
 It replays a fixed list of turns. A turn is either a ModelTurn or a function
-that builds one from the conversation so far, which lets a script use the
+that builds one from the messages so far, which lets a script use the
 plan_version that an earlier propose_plan call returned.
 """
 

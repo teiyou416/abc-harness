@@ -209,7 +209,7 @@ class Agent:
             transcript = f"[the start of this window is cut; it is in task/history.md]\n\n{transcript[-keep:]}"
         turn = self._call_model(
             _prompt("compact.md"),
-            [{"role": "user", "content": f"Summarize this conversation window.\n\n{transcript}"}],
+            [{"role": "user", "content": f"Summarize this context window.\n\n{transcript}"}],
             [],
             self.limits.compact_max_tokens,
         )

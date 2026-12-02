@@ -25,7 +25,7 @@ SKIP_DIRS = {".git", "__pycache__", ".gradle", "node_modules", ".venv"}
 SPEC: dict[str, Any] = {
     "name": "search_files",
     "description": "Search the files read_file can read: example plans (`examples/`), this task's directory "
-    "(`task/`, including saved paper texts and history.md), and earlier tasks of the conversation "
+    "(`task/`, including saved paper texts and history.md), and earlier tasks of the chat session "
     "(`previous/<task_id>/`); search simulator source in your playground with run_command (grep). With `pattern`, returns matching lines as `path:line: text`; without it, lists files whose names "
     "match `glob`. Use it to find where something is defined or used, then read that part with read_file "
     "and an offset, instead of paging through whole folders.",

@@ -7,7 +7,7 @@ English; use any one. The agent answers in the language you write in.
 
 The first request reproduces only L-stubborn under two fork-choice rules, so
 it fits in one task. The follow-up extends it to the other two attacks in a
-new task of the same conversation.
+new task of the same chat session.
 
 ## Before a live demo
 
@@ -122,7 +122,7 @@ Requirements:
 
 If time is short: use α of 0.2 and 0.4 and 3 seeds.
 
-Follow-up (in the same conversation):
+Follow-up (in the same chat session):
 
 ```text
 Now run F-stubborn and T1-stubborn the same way, with the same two rules, α values, and seeds, and draw a three-panel comparison figure with one panel per attack.

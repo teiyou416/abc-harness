@@ -131,7 +131,7 @@ def test_earlier_tasks_are_readable_under_previous_and_nothing_else_is(tmp_path)
     ])  # fmt: skip
     chat(tmp_path, model, Inputs("hello", "what did you say?", "/quit"))
     assert "# Task without an executed plan" in model.calls[2][-1]["content"][0]["content"]
-    assert "earlier tasks of this conversation" in model.calls[3][-1]["content"][0]["content"]
+    assert "earlier tasks of this chat session" in model.calls[3][-1]["content"][0]["content"]
     assert "is outside previous/" in model.calls[4][-1]["content"][0]["content"]
 
 
@@ -151,7 +151,7 @@ def test_slash_commands(tmp_path):
     status, out, sessions = chat(tmp_path, model, inputs)
     assert status == 0 and len(sessions) == 2
     joined = "\n".join(out)
-    assert HELP in out and "No task yet in this conversation." in out and "/paper" not in HELP
+    assert HELP in out and "No task yet in this chat session." in out and "/paper" not in HELP
     assert "unknown command /paper" in joined and "unknown command /bogus" in joined  # papers come from the library
     assert "1. " in joined and "reply (no run)  scripted-model  hello" in joined
     assert sessions[1].turns == []
@@ -278,7 +278,7 @@ def test_status_command_shows_settings_tasks_and_cost(tmp_path):
     inputs = Inputs("/status", "hello", "/status", "/quit")
     run_chat(lambda: ChatSession(tmp_path / "runs"), turn, inputs, out.append, models=models,
              limits=lambda: (7200.0, 500), spend=spend)  # fmt: skip
-    before, after = [line for line in out if line.startswith("Conversation ") and "\n" in line]
+    before, after = [line for line in out if line.startswith("Chat session ") and "\n" in line]
     assert "Model: claude-opus-5-5, effort medium (for the following tasks)" in before
     assert "Limits per task: 7200 s of active runtime, 500 LLM calls" in before
     assert "Tasks: none yet" in before and "Models this chat (since it started; /quit ends it): no model call yet" in before

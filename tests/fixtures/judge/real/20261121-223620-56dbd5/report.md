@@ -108,13 +108,13 @@ Custom metrics, defined by this plan and computed by the agent-written code (eac
 
 ## Code changes and validation
 
-The agent changed `main/java/simblock/block/Block.java`, `main/java/simblock/node/Node.java`, `main/java/simblock/settings/SimulationConfiguration.java`, `main/java/simblock/simulator/Main.java`, `main/java/simblock/task/BlockMessageTask.java`. Full diff against the pinned revision: [changes/edits.diff](changes/edits.diff). Export the source with `uv run abc-harness export runs/20261121-223620-56dbd5`.
+The agent changed `main/java/simblock/block/Block.java`, `main/java/simblock/node/Node.java`, `main/java/simblock/settings/SimulationConfiguration.java`, `main/java/simblock/simulator/Main.java`, `main/java/simblock/task/BlockMessageTask.java`. Full diff against the pinned revision: [changes/edits.diff](record/code/runs.diff). Export the source with `uv run abc-harness export runs/20261121-223620-56dbd5`.
 
 Validation check: 已知答案的检查：攻击类型为“不攻击”（CBR_USAGE_RATE=0.0，攻击者节点完全按诚实规则参与）时，攻击者收益占比的期望值等于它的算力占比 α=0.20；攻击者 0 延迟带来的传播优势预期只使其略高（约 +0.005）。α=0.20 时单次运行标准误约 0.011，3 个种子均值约 0.0065，容差 0.02 约 3 个标准误，能发现“收益恒为 0/1”或“算力分配错误”这类实现错误。
 
-Mean attacker_revenue_share over 3 of 3 validation runs: 0.2060; required 0.2 ± 0.02: **passed**. Runs and raw output: [validation.json](validation.json).
+Mean attacker_revenue_share over 3 of 3 validation runs: 0.2060; required 0.2 ± 0.02: **passed**. Runs and raw output: [validation.json](record/results.json).
 
-The agent ran 9 sandbox commands to build and test its code ([sandbox/](sandbox/)); their output is not a result. Its test files are in [workspace/scratch/](workspace/scratch/).
+The agent ran 9 sandbox commands to build and test its code ([sandbox/](record/plans/)); their output is not a result. Its test files are in [workspace/scratch/](workspace/scratch/).
 
 ## Agent summary
 

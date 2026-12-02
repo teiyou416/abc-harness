@@ -11,7 +11,7 @@ from test_literature import blocksim_plan
 
 from abc_harness.agent.loop import run_agent_task
 from abc_harness.execution.task import run_task
-from abc_harness.execution.trace import Trace
+from abc_harness.execution.trace import Trace, read_trace
 from abc_harness.interfaces import console
 
 SECRET = "sk-ant-console-secret"
@@ -48,7 +48,7 @@ def test_a_status_line_shows_the_current_action_and_milestones_stay(tmp_path):
     assert states[:2] == ["Thinking", "Using describe_simulator blocksim"]
     assert "Using propose_plan blocksim" in states and "Running simulation 1/4" in states and "Running simulation 4/4" in states
     assert screen.endswith("\r\033[K")  # removed when the task ends
-    trace = (result.artifact_dir / "trace.jsonl").read_text()
+    trace = result.trace_path.read_text()
     for detail in ("BlockSim models block intervals directly", "Checking BlockSim first.", "stale_rate"):
         assert detail not in screen + "\n".join(lines) and detail in trace
 
@@ -126,19 +126,20 @@ def test_the_listener_sees_events_after_redaction(tmp_path):
 
 def test_summary_lists_run_statistics_not_results(tmp_path, write_plan):
     result = run_task(write_plan(), FakeRunner(), lambda plan: ("approve", ""), runs_root=tmp_path)
-    summary = "\n".join(console.task_summary(result.artifact_dir))
+    summary = "\n".join(console.folder_summary(result.folder))
     assert "── Run statistics of task" in summary and "Status: completed" in summary
     assert "Time: " in summary and "waiting for you" in summary
     runs = len(result.runs)
-    assert f"Simulation runs: {runs} of {runs} completed" in summary and "Results: " in summary
-    assert "(answer, report, figures, code); full record in" in summary
-    plan = json.loads((result.artifact_dir / "plan.json").read_text())
+    assert f"Simulation runs: {runs} of {runs} completed" in summary
+    assert f"Report: {result.folder / 'report.md'} (evidence in {result.folder / 'record'}/)" in summary
+    plan = json.loads((result.folder / "record" / "plans" / f"{result.manifest['plan_version'][:12]}.json").read_text())
     assert not any(m["name"] in summary for m in plan["metrics"])  # results stay in report.md
 
 
 def test_agent_summary_counts_model_calls_tokens_and_tools(tmp_path):
     result, _, _ = run_watched(tmp_path, [tool_turn("describe_simulator", {"simulator": "blocksim"}), text_turn("Done.")])
-    summary = "\n".join(console.task_summary(result.artifact_dir))
+    summary = "\n".join(console.task_summary(result.manifest, result.events, [], result.folder))
+    assert "Not kept" in summary
     assert "Model: 2 calls of 500" in summary and "tokens 200 in" in summary
     assert "Tools: describe_simulator 1; 0 refused or failed" in summary
 
@@ -160,9 +161,10 @@ def test_estimated_cost_prices_each_call_from_its_usage(tmp_path):
     trace.event("compaction", usage={"input_tokens": 10_000, "output_tokens": 1_000})  # priced as the task's model
     trace.close()
     # 0.05*4 + 0.03*20 + 0.5*0.20 + 0.02*5 = 1.00; the summary call: 0.01*4 + 0.001*20 = 0.06
-    totals, priced, unknown = console.estimated_cost(tmp_path / "trace.jsonl", "claude-opus-5-5")
+    events = read_trace(tmp_path / "trace.jsonl")
+    totals, priced, unknown = console.estimated_cost(events, "claude-opus-5-5")
     assert round(totals["USD"], 6) == 1.06 and priced == {"claude-opus-5-5"} and unknown == set()
-    line = console.estimated_cost_line(tmp_path / "trace.jsonl", "claude-opus-5-5")
+    line = console.cost_line(*console.estimated_cost(events, "claude-opus-5-5"))
     assert line == "Estimated cost: JPY 169 at list prices for claude-opus-5-5 (an estimate, not a bill)"  # $1.06
 
 
@@ -175,15 +177,16 @@ def test_cny_and_usd_prices_are_summed_apart(tmp_path):
     trace.event("model_call", model="kimi-k3.1-pro",
                 usage={"input_tokens": 100_000, "cache_read_input_tokens": 1_000_000, "output_tokens": 100_000})
     trace.close()
-    totals, _, _ = console.estimated_cost(tmp_path / "trace.jsonl")
+    events = read_trace(tmp_path / "trace.jsonl")
+    totals, _, _ = console.estimated_cost(events)
     assert round(totals["USD"], 6) == 4.0 and round(totals["CNY"], 6) == 9.4
     # one total in yen: $4.00 / 0.006281 + CNY 9.40 / 0.04186 = 636.8 + 224.6
-    assert console.estimated_cost_line(tmp_path / "trace.jsonl").startswith("Estimated cost: JPY 861 at")
+    assert console.cost_line(*console.estimated_cost(events)).startswith("Estimated cost: JPY 861 at")
 
 
 def test_unknown_models_are_named_not_guessed(tmp_path):
     result, _, _ = run_watched(tmp_path, [text_turn("Done.")])
-    summary = "\n".join(console.task_summary(result.artifact_dir))
+    summary = "\n".join(console.task_summary(result.manifest, result.events, [], result.folder))
     assert "Estimated cost: unknown (no list price for scripted)" in summary
 
 
@@ -211,12 +214,12 @@ def test_prices_cover_the_listed_models_haiku_tiers_and_deepseek_hours():
 
 
 def test_token_totals_include_the_calls_that_summarized_the_context(tmp_path):
-    from abc_harness.execution.trace import Trace, summarize_trace
+    from abc_harness.execution.trace import Trace, summarize_events
 
     trace = Trace(tmp_path / "trace.jsonl")
     trace.event("model_call", usage={"input_tokens": 100, "output_tokens": 10})
     trace.event("compaction", usage={"input_tokens": 1_000, "output_tokens": 50})
     trace.close()
-    summary = summarize_trace(tmp_path / "trace.jsonl")
+    summary = summarize_events(read_trace(tmp_path / "trace.jsonl"))
     assert summary["model_calls"] == 2 and summary["compactions"] == 1
     assert summary["tokens"] == {"input_tokens": 1_100, "output_tokens": 60}

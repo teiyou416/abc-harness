@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import re
 import shutil
 from types import SimpleNamespace
@@ -19,7 +18,6 @@ from abc_harness.agent.loop import TOOLS, prompt_hashes, run_agent_task, system_
 from abc_harness.agent.model import AnthropicModel, ModelDeadlineExceeded
 from abc_harness.execution.limits import Budget
 from abc_harness.execution.task import Task
-from abc_harness.execution.trace import read_trace
 from abc_harness.planning.plan import validate_plan
 from abc_harness.tools import ToolContext, read_file
 
@@ -69,14 +67,14 @@ def test_soft_limit_compresses_into_a_new_window(tmp_path):
                  "orphan_rate 0.99", "## Latest tool results", "SimBlock capability card", "task/history.md"):  # fmt: skip
         assert part in text
 
-    history = (result.artifact_dir / "history.md").read_text()
+    history = result.memory["history.md"]
     assert "## Window 1" in history and "## Window 2" in history
     assert "Revision: SimBlock" in history
-    trace = read_trace(result.artifact_dir / "trace.jsonl")
+    trace = result.events
     events = [e["event"] for e in trace]
     assert events.count("compaction") == 1
     assert next(e for e in trace if e["event"] == "compaction")["model"]  # priced by the model that answered
-    manifest = json.loads((result.artifact_dir / "manifest.json").read_text())
+    manifest = result.manifest
     assert manifest["context_windows"] == 2
     assert manifest["llm_calls"] == 3
 
@@ -105,7 +103,7 @@ def test_long_tool_results_are_cut_but_kept_in_history(tmp_path):
     result = run(model, tmp_path, small_limits(soft_limit=10**6, tool_result_max_tokens=200))
     sent = model.calls[1][-1]["content"][0]["content"]
     assert len(sent) <= 200 * 3
-    lines = (result.artifact_dir / "history.md").read_text().splitlines()
+    lines = result.memory["history.md"].splitlines()
     first, last = map(int, re.search(r"the full text is in task/history.md lines (\d+)-(\d+)", sent).groups())
     assert lines[first - 1].startswith("### tool result: `describe_simulator`")
     assert any("Revision: SimBlock" in line for line in lines[first - 1:last])
@@ -118,8 +116,8 @@ def test_the_index_gives_each_entry_s_line_range_in_history(tmp_path):
         text_turn("Done."),
     ])  # fmt: skip
     result = run(model, tmp_path, small_limits(soft_limit=10**6))
-    lines = (result.artifact_dir / "history.md").read_text().splitlines()
-    index = (result.artifact_dir / "history-index.md").read_text().splitlines()[2:]
+    lines = result.memory["history.md"].splitlines()
+    index = result.memory["history-index.md"].splitlines()[2:]
     assert [e.split("  ", 2)[2] for e in index][:2] == ["window 1 starts: The task starts.", "user"]
     assert any(e.endswith(" w1  read_file task/nothing.txt (error, 1 lines)") for e in index)
     for entry in index:
@@ -150,7 +148,7 @@ def test_summary_calls_count_toward_the_call_limit(tmp_path):
 
 def test_read_file_pages_through_lines(tmp_path):
     task = Task(FakeRunner(), tmp_path / "runs", Budget())
-    (task.artifact_dir / "notes.txt").write_text("\n".join(f"line {i}" for i in range(1, 11)))
+    task.memory_files["notes.txt"] = "\n".join(f"line {i}" for i in range(1, 11))  # read back from memory
     ctx = ToolContext(task, lambda q: "", lambda p: ("reject", ""))
     page = read_file.run(ctx, {"path": "task/notes.txt", "offset": 3, "limit": 2})
     assert page.splitlines() == ["[task/notes.txt: lines 3-4 of 10] [more: use offset 5]", "line 3", "line 4"]
@@ -160,7 +158,7 @@ def test_read_file_pages_through_lines(tmp_path):
 def test_prompt_hashes_follow_prompt_content(tmp_path, monkeypatch):
     model = ScriptedModel([text_turn("ok")])
     result = run(model, tmp_path, small_limits(soft_limit=10**6))
-    manifest = json.loads((result.artifact_dir / "manifest.json").read_text())
+    manifest = result.manifest
     assert set(manifest["prompts"]) == {"SOUL.md", "rules.md", "compact.md"}
     assert model.requests[0]["system"].startswith("# Who you are")
 

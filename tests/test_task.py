@@ -13,7 +13,6 @@ from abc_harness.execution import runner as runner_module
 from abc_harness.execution.limits import Budget
 from abc_harness.execution.runner import RunnerError
 from abc_harness.execution.task import run_task
-from abc_harness.execution.trace import read_trace
 from abc_harness.interfaces import cli
 from abc_harness.planning.approval import NotApproved, read_decisions, require_approval
 from abc_harness.planning.plan import load_plan
@@ -33,29 +32,41 @@ def test_rejecting_starts_nothing(write_plan, tmp_path):
     result = run_task(write_plan(), runner, reject, runs_root=tmp_path / "runs")
     assert result.status == "rejected"
     assert runner.runs == [] and runner.exports == []
-    assert not (result.artifact_dir / "workspace").exists()
-    assert read_decisions(result.artifact_dir)[0].decision == "reject"
+    # Nothing ran, so the task has no folder: its report and answer live in session.md only.
+    assert result.folder is None and "Task without an executed plan" in result.report
+    assert next(e for e in result.events if e["event"] == "plan_decision")["decision"] == "reject"
     assert all(r.status == "missing" for r in result.runs)
-    assert (result.artifact_dir / "report.md").exists()
+    assert not (tmp_path / "runs" / ".cache" / "tmp").exists() or not any((tmp_path / "runs" / ".cache" / "tmp").iterdir())
+    session = result.trace_path.parent
+    assert (session / "session.md").is_file() and [p.name for p in session.iterdir() if p.is_dir()] == []
 
 
 def test_approving_runs_every_planned_run_and_writes_artifacts(write_plan, tmp_path):
     runner = FakeRunner()
     result = run_task(write_plan(), runner, approve, runs_root=tmp_path / "runs")
-    d = result.artifact_dir
+    d, rec = result.folder, result.folder / "record"
     assert result.status == "completed"
     assert runner.runs == ["base__seed-1", "base__seed-2", "fast__seed-1", "fast__seed-2"]
     assert runner.cleanups == [result.task_id]
     assert result.runs[0].metrics == {"t90_ms": 440.0, "orphan_rate": 0.25}
-    assert "raw/fast__seed-2/stdout.txt" in raw_archive.members(d) and not (d / "raw").exists()
-    assert "in [raw.tar.gz](raw.tar.gz)" in (d / "report.md").read_text()
-    assert "tar -xzf raw.tar.gz raw/<run_id>" in (d / "report.md").read_text()
-    assert "+  public static Random random = new Random(2L);" in (d / "changes" / "fast__seed-2.diff").read_text()
-    manifest = json.loads((d / "manifest.json").read_text())
+    assert "raw/fast__seed-2/stdout.txt" in raw_archive.members(rec) and not (rec / "raw").exists()
+    assert "in [record/raw.tar.gz](record/raw.tar.gz)" in (d / "report.md").read_text()
+    assert "tar -xzf record/raw.tar.gz -C record raw/<run_id>" in (d / "report.md").read_text()
+    runs_diff = (rec / "code" / "runs.diff").read_text()
+    assert "### fast__seed-2\n" in runs_diff and "+  public static Random random = new Random(2L);" in runs_diff
+    manifest = json.loads((rec / "manifest.json").read_text())
     assert manifest["simulator_revision"] == "fixture-revision"
     assert manifest["test_double"] is True
     assert "test double" in (d / "report.md").read_text()
-    assert read_trace(d / "trace.jsonl")[-1]["event"] == "task_finished"
+    assert result.events[-1]["event"] == "task_finished"
+    # The task folder holds only what was kept; the working files went with the task.
+    assert sorted(p.name for p in d.iterdir()) == ["record", "report.md"]
+    assert sorted(p.name for p in rec.iterdir()) == ["approvals.jsonl", "code", "manifest.json", "plans",
+                                                     "raw.tar.gz", "results.json"]
+    # The session folder is named by its start time and, once it ends, the first approved plan's title.
+    assert d.name.startswith("01-") and d.parent.name.endswith(d.name.removeprefix("01-"))
+    assert (d.parent / "session.md").is_file() and (d.parent / "trace.jsonl").is_file()
+    assert not any((tmp_path / "runs" / ".cache" / "tmp").iterdir())
 
 
 def test_approval_covers_only_the_approved_version(write_plan, tmp_path):
@@ -63,9 +74,11 @@ def test_approval_covers_only_the_approved_version(write_plan, tmp_path):
     result = run_task(write_plan(interval=30000, name="v1.toml"), runner, approve, runs_root=tmp_path / "runs")
     v1 = load_plan(write_plan(interval=30000, name="v1.toml")).version
     v2 = load_plan(write_plan(interval=60000, name="v2.toml")).version
-    require_approval(result.artifact_dir, v1)
+    require_approval(result.folder / "record", v1)
     with pytest.raises(NotApproved):
-        require_approval(result.artifact_dir, v2)
+        require_approval(result.folder / "record", v2)
+    with pytest.raises(NotApproved):
+        require_approval(None, v1)  # a task without a folder has no approval
 
 
 def test_failed_and_unparsable_runs_make_a_partial_task(write_plan, tmp_path):
@@ -75,7 +88,7 @@ def test_failed_and_unparsable_runs_make_a_partial_task(write_plan, tmp_path):
     assert result.status == "partial"
     assert statuses == {"base__seed-1": "failed", "base__seed-2": "completed", "fast__seed-1": "failed",
                         "fast__seed-2": "completed"}  # fmt: skip
-    report = (result.artifact_dir / "report.md").read_text()
+    report = (result.folder / "report.md").read_text()
     assert "base__seed-1 (failed)" in report
 
 
@@ -88,7 +101,7 @@ def test_a_run_whose_sandbox_is_lost_fails_alone_and_the_rest_run(write_plan, tm
                         "fast__seed-2": "completed"}  # fmt: skip
     lost = next(r for r in result.runs if r.run_id == "base__seed-2")
     assert lost.error.startswith("the run's sandbox stopped before the run finished") and "SandboxTimeoutError" in lost.error
-    assert not (result.artifact_dir / "workspace" / "runs" / "base__seed-2").exists()
+    assert not (tmp_path / "runs" / ".cache" / "tmp" / result.task_id).exists()
 
 
 def test_time_limit_stops_the_task_and_reports_missing_runs(write_plan, tmp_path):
@@ -100,9 +113,9 @@ def test_time_limit_stops_the_task_and_reports_missing_runs(write_plan, tmp_path
     assert result.status == "stopped_by_limit"
     assert statuses == ["completed", "completed", "timeout", "missing"]
     assert result.task_id in runner.cleanups
-    events = [e["event"] for e in read_trace(result.artifact_dir / "trace.jsonl")]
+    events = [e["event"] for e in result.events]
     assert "limit_reached" in events
-    assert "fast__seed-2 (missing)" in (result.artifact_dir / "report.md").read_text()
+    assert "fast__seed-2 (missing)" in (result.folder / "report.md").read_text()
 
 
 @pytest.mark.parametrize("limited", [False, True])
@@ -111,14 +124,14 @@ def test_failed_cleanup_still_writes_results_and_report(write_plan, tmp_path, li
     runner = FakeRunner(cleanup_error="Cannot connect to the Docker daemon", clock=clock, seconds_per_run=4)
     budget = Budget(time_limit_seconds=10 if limited else 1800, clock=clock)
     result = run_task(write_plan(), runner, approve, runs_root=tmp_path / "runs", budget=budget)
-    d = result.artifact_dir
+    d = result.folder
     assert result.status == ("stopped_by_limit" if limited else "completed")
-    manifest = json.loads((d / "manifest.json").read_text())
+    manifest = json.loads((d / "record" / "manifest.json").read_text())
     assert manifest["status"] == result.status
     assert "Cannot connect to the Docker daemon" in manifest["cleanup_error"]
-    assert json.loads((d / "results.json").read_text())[0]["status"] == "completed"
+    assert json.loads((d / "record" / "results.json").read_text())["runs"][0]["status"] == "completed"
     assert "Container cleanup failed" in (d / "report.md").read_text()
-    events = [e["event"] for e in read_trace(d / "trace.jsonl")]
+    events = [e["event"] for e in result.events]
     assert "cleanup_failed" in events and events[-1] == "task_finished"
 
 
@@ -141,7 +154,7 @@ def test_time_spent_waiting_for_the_researcher_does_not_count(write_plan, tmp_pa
     budget = Budget(time_limit_seconds=10, clock=clock)
     result = run_task(write_plan(), FakeRunner(clock=clock), slow_approve, runs_root=tmp_path / "runs", budget=budget)
     assert result.status == "completed"
-    manifest = json.loads((result.artifact_dir / "manifest.json").read_text())
+    manifest = json.loads((result.folder / "record" / "manifest.json").read_text())
     assert manifest["waiting_seconds"] == 3600
     assert manifest["active_seconds"] == 4
 
@@ -172,19 +185,21 @@ def test_cli_rejection_starts_no_container(write_plan, tmp_path, monkeypatch, ca
     code = cli.main(["run", str(write_plan()), "--runs-dir", str(tmp_path / "runs"), "--runner", "docker"])
     out = capsys.readouterr().out
     assert code == 0
-    # A rejected plan ran nothing, so the task is not kept.
-    assert "No plan ran, so the task is not kept" in out and "Artifacts: " not in out
-    assert not any(p.is_dir() and not p.name.startswith(".") for p in (tmp_path / "runs").iterdir())
+    # A rejected plan ran nothing, so the task is not kept: its session folder holds only session.md and the trace.
+    assert "Not kept" in out
+    sessions = [p for p in (tmp_path / "runs").iterdir() if p.is_dir() and not p.name.startswith(".")]
+    assert len(sessions) == 1 and sorted(p.name for p in sessions[0].iterdir()) == ["session.md", "trace.jsonl"]
+    assert (tmp_path / "runs" / "README.md").is_file()
 
 
 def test_the_task_keeps_the_versions_file_of_each_image_it_ran(write_plan, tmp_path):
     runner = FakeRunner()
     result = run_task(write_plan(), runner, approve, runs_root=tmp_path / "runs")
-    images = json.loads((result.artifact_dir / "manifest.json").read_text())["images"]
-    # the metric script ran in the analysis environment of the same run image
-    assert images == {"simblock": {"image_id": runner.image_info(SIMULATORS["simblock"].image_tag)["image_id"],
-                                   "versions": "images/simblock.txt"}}  # fmt: skip
-    assert "## python" in (result.artifact_dir / "images" / "simblock.txt").read_text()
+    images = json.loads((result.folder / "record" / "manifest.json").read_text())["images"]
+    # the metric script ran in the analysis environment of the same run image; the manifest keeps the versions file
+    assert list(images) == ["simblock"]
+    assert images["simblock"]["image_id"] == runner.image_info(SIMULATORS["simblock"].image_tag)["image_id"]
+    assert "## python" in images["simblock"]["versions"]
 
 
 def test_a_second_task_takes_image_exports_from_the_cache(write_plan, tmp_path):
@@ -195,8 +210,8 @@ def test_a_second_task_takes_image_exports_from_the_cache(write_plan, tmp_path):
     second = run_task(write_plan(), runner, approve, runs_root=tmp_path / "runs")
     assert exported and runner.exports == []
     assert second.status == "completed"
-    for name in ("simulator_revision.txt", "images/simblock.txt"):
-        assert (second.artifact_dir / name).read_text() == (first.artifact_dir / name).read_text()
+    assert second.manifest["simulator_revision"] == first.manifest["simulator_revision"]
+    assert second.manifest["images"] == first.manifest["images"]
 
 
 def test_the_first_sandbox_command_of_a_later_task_exports_nothing(tmp_path):
@@ -226,7 +241,7 @@ def test_an_image_without_a_versions_file_is_noted_not_fatal(write_plan, tmp_pat
 
     result = run_task(write_plan(), OldImages(), approve, runs_root=tmp_path / "runs")
     assert result.status == "completed"
-    assert json.loads((result.artifact_dir / "manifest.json").read_text())["images"]["simblock"]["versions"] is None
+    assert json.loads((result.folder / "record" / "manifest.json").read_text())["images"]["simblock"]["versions"] is None
 
 
 def test_a_plan_pins_no_image_and_the_manifest_records_the_one_used(write_plan, tmp_path):
@@ -237,9 +252,10 @@ def test_a_plan_pins_no_image_and_the_manifest_records_the_one_used(write_plan, 
     image_id = runner.image_info(SIMULATORS["simblock"].image_tag)["image_id"]
     assert result.status == "completed"
     assert "Execution image" not in shown[0]
-    assert "execution_image" not in json.loads((result.artifact_dir / "plan.json").read_text())
+    plan_file = result.folder / "record" / "plans" / f"{result.manifest['plan_version'][:12]}.json"
+    assert "execution_image" not in json.loads(plan_file.read_text())
     assert set(runner.images) == {image_id}
-    assert json.loads((result.artifact_dir / "manifest.json").read_text())["image_id"] == image_id
+    assert json.loads((result.folder / "record" / "manifest.json").read_text())["image_id"] == image_id
 
 
 def test_rebuilding_the_image_keeps_the_plan_version(write_plan, tmp_path):
@@ -247,7 +263,7 @@ def test_rebuilding_the_image_keeps_the_plan_version(write_plan, tmp_path):
     first = run_task(write_plan(), runner, approve, runs_root=tmp_path / "runs")
     runner.rebuild(SIMULATORS["simblock"].image_tag)
     second = run_task(write_plan(), runner, approve, runs_root=tmp_path / "runs")
-    v1, v2 = (read_decisions(r.artifact_dir)[0].plan_version for r in (first, second))
+    v1, v2 = (read_decisions(r.folder / "record")[0].plan_version for r in (first, second))
     assert v1 == v2
 
 
@@ -269,8 +285,9 @@ def test_rerunning_a_saved_plan_keeps_its_version_and_uses_the_current_image(wri
     first = run_task(write_plan(), runner, approve, runs_root=tmp_path / "runs")
     runner.rebuild(SIMULATORS["simblock"].image_tag)
     current_id = runner.image_info(SIMULATORS["simblock"].image_tag)["image_id"]
-    again = run_task(first.artifact_dir / "plan.json", runner, approve, runs_root=tmp_path / "runs")
-    assert read_decisions(again.artifact_dir)[0].plan_version == read_decisions(first.artifact_dir)[0].plan_version
+    saved = first.folder / "record" / "plans" / f"{first.manifest['plan_version'][:12]}.json"
+    again = run_task(saved, runner, approve, runs_root=tmp_path / "runs")
+    assert read_decisions(again.folder / "record")[0].plan_version == read_decisions(first.folder / "record")[0].plan_version
     assert runner.images[-1] == current_id
 
 

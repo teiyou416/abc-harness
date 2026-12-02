@@ -49,7 +49,7 @@ as defined there, and add a term there before using a new one.
    researcher turns on) approve without a review, and their records and
    reports say so ([tuning](docs/test/tuning.md)).
 4. **Enforce limits in code.** The agent's commands run only in its playground;
-   on the host, write only inside the task workspace. A run uses exactly the
+   on the host, its tools write only the task's own records. A run uses exactly the
    approved source snapshot, checked by hash. The harness itself
    may save a paper the agent read to the local library through `save_paper`;
    the agent never writes there.
@@ -65,9 +65,9 @@ as defined there, and add a term there before using a new one.
    through `os.environ`. Keep keys out of containers, traces, artifacts, and
    version control.
 6. **Report what actually ran.** Keep the approved plan, simulator revision, configuration,
-   code changes, raw output, and `trace.jsonl` of each task that started an
-   approved run until the researcher deletes it, and no other task
-   ([kept](docs/project-spec.md#what-each-task-saves)). Every measurement links
+   code changes, raw output, and session `trace.jsonl` of each task that started an
+   approved run until the researcher deletes it; other tasks leave their answer in
+   `session.md` and their events in the trace ([kept](docs/project-spec.md#what-each-task-saves)). Every measurement links
    to its source. Label missing runs, test doubles, and unverified results.
 7. **Run commands only inside the execution image.** Simulations go through the
    runner, and the agent's own commands go through its playground. Do
@@ -97,4 +97,4 @@ touches the runner or the model client.
 
 `make check` (lint + offline tests) · `make test` · `make test-docker` · `make test-modal` · `make test-live` · `make eval-judge` · `make lint` · `make fmt`
 `make image` (build every image) · `uv run abc-harness image versions` (refresh docs/image-versions.md) · `make example` / `make example-blocksim` (review and run an example plan)
-`uv run abc-harness ask "<question>"` (agent drafts a plan; `--skill <name>` pins a skill) · `uv run abc-harness chat` (chat session, one task per request) · `uv run abc-harness trace summary runs/<task_id>` · `uv run abc-harness export runs/<task_id>` · `uv run abc-harness tune --note "<change>"` (unattended tuning run) · `uv run abc-harness results` (rebuild `results/`) · `uv run abc-harness clean` (list what is not kept; `--task <id>` deletes a task; `--pack-raw` packs raw output; `--yes` removes) · `uv run abc-harness judge runs/<task_id>`
+`uv run abc-harness ask "<question>"` (agent drafts a plan; `--skill <name>` pins a skill) · `uv run abc-harness chat` (chat session, one task per request) · `uv run abc-harness trace summary <task folder>` · `uv run abc-harness export <task folder>` · `uv run abc-harness tune --note "<change>"` (unattended tuning run) · `uv run abc-harness results` (rebuild `runs/README.md`) · `uv run abc-harness clean` (list what may go; `--task`/`--session <folder>` deletes one; `--yes` removes) · `uv run abc-harness judge <task folder>`

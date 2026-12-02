@@ -17,7 +17,6 @@ from abc_harness.agent.loop import run_agent_task
 from abc_harness.agent.model import AnthropicModel
 from abc_harness.agent.secrets import Secrets
 from abc_harness.execution.limits import Budget
-from abc_harness.execution.trace import read_trace
 from abc_harness.simulators import SIMULATORS
 
 pytestmark = pytest.mark.live
@@ -48,9 +47,9 @@ def test_real_model_drafts_a_valid_plan(tmp_path):
     assert result.status == "rejected", result.stop_reason
     assert len(reviewed) == 1
     assert reviewed[0].simulator == "simblock"
-    assert key not in (result.artifact_dir / "trace.jsonl").read_text()
+    assert key not in result.trace_path.read_text()
     # The model's reasoning summaries reach the saved trace.
-    calls = [e for e in read_trace(result.artifact_dir / "trace.jsonl") if e["event"] == "model_call"]
+    calls = [e for e in result.events if e["event"] == "model_call"]
     assert any(c.get("thinking") for c in calls)
 
 
@@ -60,7 +59,6 @@ def test_real_model_compresses_and_continues(tmp_path):
 
     from abc_harness.agent.context import ContextLimits, estimate_tokens
     from abc_harness.agent.loop import TOOLS, system_prompt
-    from abc_harness.execution.trace import read_trace
 
     secrets = Secrets.load(ROOT / ".env")
     if not secrets.has("ANTHROPIC_API_KEY"):
@@ -78,7 +76,7 @@ def test_real_model_compresses_and_continues(tmp_path):
         redact=secrets.redact,
         limits=ContextLimits(soft_limit=start + 500),
     )
-    events = read_trace(result.artifact_dir / "trace.jsonl")
+    events = result.events
     compactions = [e for e in events if e["event"] == "compaction"]
     assert compactions and compactions[0]["summary"].strip()
     assert result.status == "rejected", result.stop_reason
@@ -155,7 +153,7 @@ def test_real_model_reads_only_the_card_of_a_named_simulator(tmp_path):
                             lambda q: "Use your defaults.", reject_after_review, runs_root=tmp_path / "runs",
                             budget=Budget(llm_call_limit=15), redact=secrets.redact)  # fmt: skip
     assert result.status == "rejected", result.stop_reason
-    described = [e["input"]["simulator"] for e in read_trace(result.artifact_dir / "trace.jsonl")
+    described = [e["input"]["simulator"] for e in result.events
                  if e["event"] == "tool_call" and e["tool"] == "describe_simulator"]  # fmt: skip
     print(f"\nDESCRIBED: {described}\nRATIONALE: {reviewed[0].data['rationale']}")
     assert reviewed[0].simulator == "simblock" and set(described) == {"simblock"}
@@ -255,7 +253,7 @@ def test_real_model_answers_a_question_that_needs_no_simulation_without_a_plan(t
 
 def test_real_model_finds_and_cites_a_source(tmp_path):
     """Acceptance row "Literature retrieval": a question that needs a reference, with no paper supplied."""
-    from abc_harness.literature import HttpFetcher, Library, Literature
+    from abc_harness.literature import HttpFetcher, Literature
 
     secrets = Secrets.load(ROOT / ".env")
     if not secrets.has("ANTHROPIC_API_KEY"):
@@ -274,9 +272,7 @@ def test_real_model_finds_and_cites_a_source(tmp_path):
     citations = reviewed[0].data.get("citations") or []
     print("\n[literature] " + "\n".join(f"{c['paper']} -> {c['supports']}: {c['quote']}" for c in citations))
     assert citations, "the plan must cite at least one source"
-    library = Library.load(result.artifact_dir)
-    for c in citations:
-        assert library.locate(c["paper"], c["quote"]) is not None
+    assert not reviewed[0].citation_notes  # the harness found every quote when the plan was proposed
 
 
 def test_real_model_reads_a_value_off_a_figure(tmp_path):
@@ -284,7 +280,6 @@ def test_real_model_reads_a_value_off_a_figure(tmp_path):
     about 0.954 for expected horizon 10 (log x axis, gridlines every 0.01)."""
     import re
 
-    from abc_harness.execution.trace import read_trace
     from abc_harness.literature import HttpFetcher, Literature
 
     secrets = Secrets.load(ROOT / ".env")
@@ -298,9 +293,9 @@ def test_real_model_reads_a_value_off_a_figure(tmp_path):
         lambda plan: ("reject", "live test"), runs_root=tmp_path / "runs", budget=Budget(llm_call_limit=20),
         redact=secrets.redact, literature=Literature(HttpFetcher()),
     )  # fmt: skip
-    events = read_trace(result.artifact_dir / "trace.jsonl")
+    events = result.events
     assert any(e.get("tool") == "view_figure" and e.get("images") for e in events), "the model must view the figure"
-    report = (result.artifact_dir / "report.md").read_text()
+    report = result.report
     match = re.search(r"READING:\s*([0-9.]+)\s*±\s*([0-9.]+)", report)
     print(f"\n[figure] {match.group(0) if match else report[-500:]}")
     assert match, "the answer must end with a READING line"
@@ -358,10 +353,11 @@ def _judge_fixture(root, answer):
     """A finished task whose two configurations differ by much less than their standard deviations."""
     import json
 
-    root.mkdir()
-    (root / "manifest.json").write_text(json.dumps({"question": "Does a 60 s delay raise the stale rate?",
-                                                    "model": "deepseek-flash", "status": "completed"}))
-    (root / "plan.json").write_text(json.dumps({"title": "Delay and stale rate", "simulator": "blocksim",
+    (root / "record" / "plans").mkdir(parents=True)
+    (root / "record" / "manifest.json").write_text(json.dumps({"question": "Does a 60 s delay raise the stale rate?",
+                                                               "model": "deepseek-flash", "status": "completed",
+                                                               "executed_plans": ["fixture00000"]}))
+    (root / "record" / "plans" / "fixture00000.json").write_text(json.dumps({"title": "Delay and stale rate", "simulator": "blocksim",
                                                 "configurations": [{"name": "base", "delay_s": 10},
                                                                    {"name": "slow", "delay_s": 60}],
                                                 "seeds": [1, 2], "metrics": metrics("stale_rate")}))

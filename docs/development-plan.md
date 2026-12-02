@@ -8,9 +8,9 @@ formats and measurements describe those revisions. For current usage see the
 
 **Acceptance (passed)**
 
-- Approving the plan runs the simulation and prints the artifact directory.
+- Approving the plan runs the simulation and prints the task directory (since then, a task folder in a session folder).
 - Rejecting the plan exits without starting a container.
-- Following the README reproduces the example (since trimmed to install and use; the steps to reproduce a measurement are in [architecture](architecture.md#what-a-task-directory-holds)), and the recalculation script reproduces a run's metrics from saved raw output.
+- Following the README reproduces the example (since trimmed to install and use; the steps to reproduce a measurement are in [architecture](architecture.md#what-a-task-folder-holds)), and the recalculation script reproduces a run's metrics from saved raw output.
 - `make check` and `make test-docker` pass.
 
 ## M2: Agent loop plans a SimBlock experiment (done 2026-11-19)

@@ -35,13 +35,13 @@ Custom metrics, defined by this plan and computed by the agent-written code (eac
 
 ## Code changes and validation
 
-The agent changed `Event.py`, `Models/Bitcoin/BlockCommit.py`, `Models/Bitcoin/Strategy.py`, `Statistics.py`. Full diff against the pinned revision: [changes/edits.diff](changes/edits.diff). Export the source with `uv run abc-harness export runs/20261119-225238-2fe4d9`.
+The agent changed `Event.py`, `Models/Bitcoin/BlockCommit.py`, `Models/Bitcoin/Strategy.py`, `Statistics.py`. Full diff against the pinned revision: [changes/edits.diff](record/code/runs.diff). Export the source with `uv run abc-harness export runs/20261119-225238-2fe4d9`.
 
 Validation check: 攻撃なし（hasTrans=false、全員正直）で最後のマイナーがハッシュパワーの 40% を持つ場合、そのマイナーのメインチェーン占有率は閉形式の 0.4 になるはず（論文：“an honest miner’s revenue is proportional to its hash power”）。ブロック生成、10 秒伝播、同深度フォークの選択（規則にマイナー id の系統的偏りがないこと）、コンセンサスチェーン復元、custom metric をまとめて検証する。1200 ではなく 3000 ブロック/実行（simTime=1800000）で精度を上げ、5 シード平均の標準誤差を約 0.004 にし、許容差 0.02 を約 5σ にする。
 
-Mean attacker_revenue_share over 5 of 5 validation runs: 0.4003; required 0.4 ± 0.02: **passed**. Runs and raw output: [validation.json](validation.json).
+Mean attacker_revenue_share over 5 of 5 validation runs: 0.4003; required 0.4 ± 0.02: **passed**. Runs and raw output: [validation.json](record/results.json).
 
-The agent ran 10 sandbox commands to build and test its code ([sandbox/](sandbox/)); their output is not a result. Its test files are in [workspace/scratch/](workspace/scratch/).
+The agent ran 10 sandbox commands to build and test its code ([sandbox/](record/plans/)); their output is not a result. Its test files are in [workspace/scratch/](workspace/scratch/).
 
 ## Agent summary
 

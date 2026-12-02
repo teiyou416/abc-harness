@@ -9,7 +9,6 @@ import pytest
 from doubles.fake_runner import FakeRunner
 
 from abc_harness.execution.task import run_task
-from abc_harness.execution.trace import read_trace
 from abc_harness.interfaces.tuning import (
     DECIDED_BY,
     load_tasks,
@@ -24,27 +23,30 @@ from abc_harness.planning.approval import read_decisions
 def test_the_script_approval_names_the_tuning_script_in_the_record_trace_and_report(write_plan, tmp_path):
     result = run_task(write_plan(), FakeRunner(), tuning_approver(), runs_root=tmp_path / "runs")
     assert result.status == "completed"
-    assert read_decisions(result.artifact_dir)[-1].decided_by == DECIDED_BY
-    decisions = [e for e in read_trace(result.artifact_dir / "trace.jsonl") if e["event"] == "plan_decision"]
+    assert read_decisions(result.folder / "record")[-1].decided_by == DECIDED_BY
+    decisions = [e for e in result.events if e["event"] == "plan_decision"]
     assert decisions[-1]["decided_by"] == DECIDED_BY
-    assert f"Approved by {DECIDED_BY}, not by the researcher" in (result.artifact_dir / "report.md").read_text()
+    assert f"Approved by {DECIDED_BY}, not by the researcher" in (result.folder / "report.md").read_text()
 
 
 def test_a_researcher_approval_adds_no_approver_line(write_plan, tmp_path):
     result = run_task(write_plan(), FakeRunner(), lambda plan: ("approve", ""), runs_root=tmp_path / "runs")
-    assert read_decisions(result.artifact_dir)[-1].decided_by == "researcher"
-    assert "Approved by" not in (result.artifact_dir / "report.md").read_text()
+    assert read_decisions(result.folder / "record")[-1].decided_by == "researcher"
+    assert "Approved by" not in (result.folder / "report.md").read_text()
 
 
 def _task_dir(root, name, calls):
+    """A tuning task's folder in its run's session folder, which holds the run's trace."""
     task_dir = root / name
-    task_dir.mkdir(parents=True)
+    (task_dir / "record").mkdir(parents=True)
+    (task_dir / "record" / "manifest.json").write_text(json.dumps({"task_id": name}))
     events = [{"event": "model_call", "model": "claude-sonnet-5-5",
                "usage": {"input_tokens": 100, "cache_read_input_tokens": 900, "output_tokens": 50}}] * calls
     events.append({"event": "compaction", "usage": {"input_tokens": 10, "output_tokens": 5}})
     events.append({"event": "tool_call", "tool": "make_figure", "is_error": True})
     events.append({"event": "task_finished", "status": "completed", "stop_reason": "done", "active_seconds": 120.0})
-    (task_dir / "trace.jsonl").write_text("".join(json.dumps(e) + "\n" for e in events))
+    with (root / "trace.jsonl").open("a") as f:
+        f.write("".join(json.dumps({**e, "task_id": name}) + "\n" for e in events))
     return task_dir
 
 
@@ -53,7 +55,7 @@ def test_run_tuning_scores_an_unjudged_task_as_zero_and_keeps_every_row(tmp_path
     dirs = {"a": _task_dir(tmp_path, "t1", 2), "b": _task_dir(tmp_path, "t2", 3)}
     judgments = {"t1": ({"status": "scored", "score": 8}, ""), "t2": (None, "this task executed no plan")}
     out = tmp_path / "tuning" / "run"
-    rows = run_tuning(tasks, dirs.__getitem__, lambda _t, d: judgments[d.name], out,
+    rows = run_tuning(tasks, lambda t: dirs[t["request"]], lambda _t, d: judgments[d.name], out,
                       {"run_id": "run", "model": "claude-sonnet-5-5"},
                       write=lambda line: None)  # fmt: skip
     assert [(r["score"], r["scored"]) for r in rows] == [(8, True), (0, False)]
@@ -96,8 +98,8 @@ def test_the_tuning_tasks_file_loads():
 def test_a_cny_priced_model_costs_yen_in_the_tuning_summary_not_zero(tmp_path):
     tasks = [{"id": "a", "request": "q"}]
     task_dir = _task_dir(tmp_path, "t1", 2)
-    lines = (task_dir / "trace.jsonl").read_text().splitlines()
-    (task_dir / "trace.jsonl").write_text("\n".join(line.replace("claude-sonnet-5-5", "deepseek-v4-pro")
+    lines = (tmp_path / "trace.jsonl").read_text().splitlines()
+    (tmp_path / "trace.jsonl").write_text("\n".join(line.replace("claude-sonnet-5-5", "deepseek-v4-pro")
                                                     for line in lines) + "\n")
     rows = run_tuning(tasks, lambda _r: task_dir, lambda _t, d: ({"status": "scored", "score": 7}, ""),
                       tmp_path / "out", {"run_id": "run", "model": "deepseek-v4-pro"}, write=lambda line: None)

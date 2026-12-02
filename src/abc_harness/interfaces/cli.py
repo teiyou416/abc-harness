@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import argparse
 import json
-import shutil
 import sys
 import tempfile
 from collections.abc import Callable
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -31,8 +31,9 @@ from abc_harness.execution.limits import (
     Budget,
 )
 from abc_harness.execution.runner import DockerRunner, RunnerError, build_image
-from abc_harness.execution.task import EXAMPLE_METRICS, TaskResult, ran_a_plan, run_task
-from abc_harness.execution.trace import summarize_trace
+from abc_harness.execution.sessions import SESSION_FILE, SessionFolder
+from abc_harness.execution.task import EXAMPLE_METRICS, TaskResult, run_task
+from abc_harness.execution.trace import summarize_events
 from abc_harness.interfaces.chat import ModelControl, SkillControl, clean_runs, judge_task, run_chat, terminal_reader
 from abc_harness.interfaces.console import Console, Spend, task_summary
 from abc_harness.literature.pdf import PARSER_IMAGE
@@ -129,7 +130,7 @@ def build_parser() -> argparse.ArgumentParser:
     versions.add_argument("--out", type=Path, default=IMAGE_VERSIONS_DOC)
 
     def task_options(p: argparse.ArgumentParser) -> None:
-        p.add_argument("--runs-dir", type=Path, default=Path("runs"), help="where artifact directories go")
+        p.add_argument("--runs-dir", type=Path, default=Path("runs"), help="where session folders go")
         p.add_argument("--time-limit-seconds", type=float, default=DEFAULT_TIME_LIMIT_SECONDS,
                        help="active runtime limit per task (default: 7200)")  # fmt: skip
         p.add_argument("--quiet", action="store_true",
@@ -192,32 +193,34 @@ def build_parser() -> argparse.ArgumentParser:
     agent_options(tune, fixed=TUNE_AGENT)  # tuning runs compare with each other, so .env does not move them
     tune.set_defaults(quiet=False)
 
-    results = sub.add_parser("results", help="rebuild results/: a readable copy of each executed task's answer, "
-                                             "report, results, and figures")  # fmt: skip
+    results = sub.add_parser("results", help="rebuild runs/README.md, and session.md for sessions a crash left "
+                                             "without one")  # fmt: skip
     results.add_argument("--runs-dir", type=Path, default=Path("runs"))
 
     trace = sub.add_parser("trace", help="inspect task traces")
     trace_sub = trace.add_subparsers(dest="trace_command", required=True)
     judge = sub.add_parser("judge", help="ask a model whether a finished task's answer follows from its results")
-    judge.add_argument("task", help="runs/<task_id>, or a task ID under --runs-dir")
+    judge.add_argument("task", help="a task folder: runs/<session folder>/<task folder>")
     judge.add_argument("--runs-dir", type=Path, default=Path("runs"))
     judge.add_argument("--model", help="the judge model (default: the first one with a key that is not the task's own)")
     judge.add_argument("--env-file", type=Path, help=ENV_FILE_HELP)
     judge.add_argument("--yes", action="store_true", help="judge without asking after the cost estimate")
-    clean = sub.add_parser("clean", help="free disk space in runs/: working files and tasks that ran no plan, or a "
-                                         "kept task or tuning run you name")  # fmt: skip
+    clean = sub.add_parser("clean", help="free disk space in runs/: working files a crash left and kept replies of "
+                                         "ended sessions, or a task, session or tuning run you name")  # fmt: skip
     clean.add_argument("--runs-dir", type=Path, default=Path("runs"))
     named = clean.add_mutually_exclusive_group()
-    named.add_argument("--task", metavar="TASK_ID", help="delete this kept task and its evidence")
+    named.add_argument("--task", metavar="FOLDER", help="delete this task folder and its evidence")
+    named.add_argument("--session", metavar="FOLDER", help="delete this session folder: its tasks, session.md, trace")
     named.add_argument("--tuning", metavar="RUN_ID", help="delete the tasks of this tuning run (its summary stays)")
-    named.add_argument("--pack-raw", action="store_true",
-                       help="pack the raw output of ended tasks not yet packed into raw.tar.gz (nothing is deleted)")
     clean.add_argument("--yes", action="store_true", help="remove without asking; without it, only list")
     export = sub.add_parser("export", help="package a task's modified simulator source")
-    export.add_argument("task", help="runs/<task_id>, or a task ID under --runs-dir")
+    export.add_argument("task", type=Path, help="a task folder: runs/<session folder>/<task folder>")
     export.add_argument("--runs-dir", type=Path, default=Path("runs"))
+    export.add_argument("--runner", choices=RUNNERS,
+                        help=f"where to get the original source if it is not cached (default: {RUNNER_SETTING} in .env)")
+    export.add_argument("--env-file", type=Path, help=ENV_FILE_HELP)
     summary = trace_sub.add_parser("summary", help="summarize model calls, tokens, tools, and errors")
-    summary.add_argument("task_dir", type=Path, help="runs/<task_id>")
+    summary.add_argument("task_dir", type=Path, help="a task folder: runs/<session folder>/<task folder>")
     return parser
 
 
@@ -337,19 +340,20 @@ def _tune(
           f"{judge_name}. Every plan is approved by the script, and every question gets a fixed reply.")
 
     out_dir = args.runs_dir / "tuning" / run_id
+    # A tuning run is one session: its trace, and every task it ran in a folder named by the task's ID.
+    session = SessionFolder(args.runs_dir, path=out_dir, index=False)
 
-    def run_one(request: str) -> Path:
+    def run_one(task: dict[str, str]) -> Path:
         result = run_agent_task(
-            request, model, runner, lambda question: NO_RESEARCHER_REPLY, tuning_approver(),
-            runs_root=args.runs_dir, publish_results=False,
+            task["request"], model, runner, lambda question: NO_RESEARCHER_REPLY, tuning_approver(),
+            runs_root=args.runs_dir, session=session, folder_name=task["id"],
             budget=Budget(time_limit_seconds=args.time_limit_seconds, llm_call_limit=args.llm_call_limit,
                                  cloud_limit_usd=args.cloud_limit_usd),
             redact=redact, literature=literature, on_start=_announce, library_dir=args.library,
             on_event=None if args.quiet else Console(),
         )  # fmt: skip
-        # A tuning run keeps all its tasks together, out of results/; the shared caches stay under runs/.
-        out_dir.mkdir(parents=True, exist_ok=True)
-        return Path(shutil.move(str(result.artifact_dir), str(out_dir / result.artifact_dir.name)))
+        assert result.folder is not None
+        return result.folder
 
     def judge_one(task: dict[str, str], task_dir: Path) -> tuple[dict[str, Any] | None, str]:
         try:
@@ -360,7 +364,10 @@ def _tune(
             return None, str(e)
         return record, ""
 
-    run_tuning(tasks, run_one, judge_one, out_dir, meta)
+    try:
+        run_tuning(tasks, run_one, judge_one, out_dir, meta)
+    finally:
+        session.close()
     return 0
 
 
@@ -514,20 +521,16 @@ def _confirm_yes(read: Read) -> bool:
         return False
 
 
-def _announce(artifact_dir: Path) -> None:
-    print(f"Task directory: {artifact_dir} (paths shown during review are relative to it)")
+def _announce(task: Any) -> None:
+    print(f"Task {task.task_id} in session folder {task.session.dir} (a folder of its own once a plan is approved)")
 
 
-def _print_result(result: TaskResult, keep: bool = False) -> int:
-    """Print the run statistics, then remove the task if it ran no plan and `keep` is off: only a task that
-    started an approved run is kept (docs/project-spec.md, "What each task saves")."""
-    for line in task_summary(result.artifact_dir):
+def _print_result(result: TaskResult, session: SessionFolder) -> int:
+    """Print the run statistics and where the task and its session ended up (docs/project-spec.md, "What each
+    task saves")."""
+    for line in task_summary(result.manifest, result.events, [asdict(r) for r in result.runs], result.folder):
         print(line)
-    if ran_a_plan(result.artifact_dir) or keep:
-        print(f"Artifacts: {result.artifact_dir}")
-    else:
-        shutil.rmtree(result.artifact_dir, ignore_errors=True)
-        print("No plan ran, so the task is not kept (--keep-replies keeps it).")
+    print(f"Session: {session.dir / SESSION_FILE}")
     return 0 if result.status in ("completed", "rejected", "not_executed") else 1
 
 
@@ -555,29 +558,31 @@ def main(argv: list[str] | None = None) -> int:
                           secrets.redact)  # fmt: skip
 
     if args.command == "clean":
-        hint = f"Run again with --yes to {'pack' if args.pack_raw else 'remove'} them."
-        return clean_runs(args.runs_dir, confirm=lambda: args.yes, dry_run_hint=hint,
-                          task=args.task, tuning=args.tuning, pack_raw=args.pack_raw)  # fmt: skip
+        return clean_runs(args.runs_dir, confirm=lambda: args.yes, dry_run_hint="Run again with --yes to remove them.",
+                          task=args.task, session=args.session, tuning=args.tuning)  # fmt: skip
 
     if args.command == "results":
-        from abc_harness.execution.results import publish_all, results_root
+        from abc_harness.execution.results import INDEX_FILE, rebuild
 
-        folders = publish_all(args.runs_dir)
-        print(f"Copied {len(folders)} executed tasks to {results_root(args.runs_dir)}/ (index: README.md).")
+        written = rebuild(args.runs_dir)
+        print(f"Wrote {args.runs_dir / INDEX_FILE}" + (f" and session.md for {len(written)} sessions a crash left "
+                                                        "without one" if written else "") + ".")  # fmt: skip
         return 0
 
     if args.command == "export":
-        task_dir = Path(args.task) if Path(args.task).is_dir() else args.runs_dir / args.task
         try:
-            archive = export_task(task_dir)
-        except ExportError as e:
+            runner = make_runner(args)
+            archive = export_task(args.task, runner, args.runs_dir / ".cache" / "export")
+        except (ExportError, RunnerError, ValueError) as e:
             print(f"error: {e}", file=sys.stderr)
             return 2
         print(f"Exported: {archive}")
         return 0
 
     if args.command == "trace":
-        print(json.dumps(summarize_trace(args.task_dir / "trace.jsonl"), indent=2, ensure_ascii=False))
+        from abc_harness.execution import record
+
+        print(json.dumps(summarize_events(record.task_events(args.task_dir)), indent=2, ensure_ascii=False))
         return 0
 
     if args.command in ("ask", "chat", "tune"):
@@ -612,6 +617,7 @@ def main(argv: list[str] | None = None) -> int:
         if unknown:
             print(f"error: no skill named {', '.join(unknown)} in {args.skills_dir}/", file=sys.stderr)
             return 2
+        session = SessionFolder(args.runs_dir, keep_replies=args.keep_replies)
         result = run_agent_task(
             args.question,
             model,
@@ -619,6 +625,7 @@ def main(argv: list[str] | None = None) -> int:
             prompt_answer,
             AutoApprove(AUTO_MODE, show=print) if args.auto else lambda plan: prompt_decision(plan, allow_revise=True),
             runs_root=args.runs_dir,
+            session=session,
             budget=Budget(time_limit_seconds=args.time_limit_seconds, llm_call_limit=args.llm_call_limit,
                                  cloud_limit_usd=args.cloud_limit_usd),
             redact=secrets.redact,
@@ -629,10 +636,12 @@ def main(argv: list[str] | None = None) -> int:
             pinned_skills=pinned,
             on_event=None if args.quiet else Console(),
         )
-        summary = (result.artifact_dir / "report.md").read_text(encoding="utf-8")
-        if args.quiet and "## Agent summary" in summary:  # otherwise the live output showed it already
-            print("\n" + summary.split("## Agent summary", 1)[1].split("\n## ", 1)[0].strip())
-        return _print_result(result, keep=args.keep_replies)
+        session.close()
+        if args.quiet and result.summary:  # otherwise the live output showed it already
+            print("\n" + result.summary.strip())
+        result.folder = session.entries[-1].folder
+        result.trace_path = session.dir / "trace.jsonl"
+        return _print_result(result, session)
 
     offer_key_setup(args)
     try:
@@ -645,6 +654,7 @@ def main(argv: list[str] | None = None) -> int:
     except (PlanError, SimulatorError, OSError, RunnerError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
+    session = SessionFolder(args.runs_dir)
     result = run_task(
         args.plan,
         runner,
@@ -652,8 +662,12 @@ def main(argv: list[str] | None = None) -> int:
         metric_script=metrics,
         runs_root=args.runs_dir,
         budget=Budget(time_limit_seconds=args.time_limit_seconds, cloud_limit_usd=args.cloud_limit_usd),
-        on_start=_announce,
+        on_start=lambda folder: print(f"Session folder: {folder}"),
         on_event=None if args.quiet else Console(),
+        session=session,
     )
-    return _print_result(result)
+    session.close()
+    result.folder = session.entries[-1].folder
+    result.trace_path = session.dir / "trace.jsonl"
+    return _print_result(result, session)
 

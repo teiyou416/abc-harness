@@ -86,7 +86,7 @@ def test_example_plan_runs_in_the_blocksim_image(tmp_path):
     assert set(runner.images) == {runner.image_info(BLOCKSIM.image_tag)["image_id"]}
     assert len(runner.runs) == 10
     assert result.runs[0].metrics == {"stale_rate": 0.2, "node0_block_share": 0.625}
-    assert "raw/delay-60s__seed-5/Chain.csv" in raw_archive.members(result.artifact_dir)
+    assert "raw/delay-60s__seed-5/Chain.csv" in raw_archive.members(result.folder / "record")
 
 
 def test_capability_card_lists_every_parameter():

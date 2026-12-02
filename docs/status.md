@@ -5,7 +5,7 @@ append to it. Demonstration numbers and acceptance runs belong to their
 milestone in [development-plan.md](development-plan.md), and git records the
 history.
 
-**Last updated:** 2026-11-29
+**Last updated:** 2026-12-02
 
 ## What works
 
@@ -14,8 +14,8 @@ history.
   (`--runner docker`, `ABC_HARNESS_RUNNER=docker`). [M1, M3, M5.4]
 - `abc-harness ask` and `chat` run the agent: it reads capability cards, asks
   clarifications together, and proposes versioned plans; long tasks compress
-  into `history.md`, whose index `history-index.md` gives each entry's line
-  range, and questions needing no simulation get a sourced direct
+  into a transcript held in memory (`task/history.md`, with an index of each
+  entry's line range), and questions needing no simulation get a sourced direct
   answer without a plan. [M2, M2.5, M3]
 - Auto mode (`--auto`, `/auto on`) approves every plan without a review;
   records and reports name it, and `tune` uses the same approver.
@@ -37,12 +37,16 @@ history.
 - Researcher skills (`skills/<name>/SKILL.md`, [guide](../skills/README.md))
   are listed for `read_skill` or pinned to one request (`ask --skill`,
   `/skills <name>`), and recorded with their SHA-256.
-- Only tasks that started an approved run are kept in `runs/<task_id>/` and
-  copied to `results/` (`abc-harness results` rebuilds it); unrun tasks are
-  removed unless `--keep-replies` or `/keep` is set (`ask` and `chat`), and
-  `abc-harness clean` frees space ([retention](project-spec.md#what-each-task-saves)).
-  A kept task's `raw/` is packed into `raw.tar.gz` when it ends; `clean
-  --pack-raw` packs older ones.
+- Each session (a chat, one `ask` or `run`, a tuning run) has a folder in
+  `runs/` with `session.md` (every request and its answer), one `trace.jsonl`,
+  and a numbered task folder (`report.md`, `figures/`, `record/`) for each task
+  that started an approved run; `runs/README.md` lists the sessions
+  ([layout](project-spec.md#what-each-task-saves)). A task stays in memory
+  until its first approval; its workspace is a temporary folder removed when it
+  ends, and its raw output is packed into `record/raw.tar.gz`. `--keep-replies`
+  or `/keep` also keeps replies' records; `abc-harness clean` frees space, and
+  `clean --task`/`--session` deletes evidence by name. The 19 tasks saved before
+  this layout were moved with `scripts/migrate_layout.py`.
 - Fourteen models in the [model registry](../src/abc_harness/agent/model.py)
   (`deepseek-flash` default; `ABC_HARNESS_MODEL` and `ABC_HARNESS_EFFORT` in
   `.env`; missing keys fall back read-only to the host environment). In a

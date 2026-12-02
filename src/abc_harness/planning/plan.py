@@ -211,7 +211,7 @@ class Plan:
                 else:
                     lines.append(f"  [figure] {c['paper']} {c['figure']} supports {c['supports']}: {c['reading']} "
                                  "(read off the figure by the model; approximate)")  # fmt: skip
-                    lines.append(f"           image: {figure_image_glob(c['paper'], c['figure'])} in the task directory")
+                    lines.append(f"           image: task/{figure_image_glob(c['paper'], c['figure'])}, viewed in this task")
             lines += ["", "Citation check by the harness:"]
             lines += [f"  ! {note}" for note in self.citation_notes] or ["  every quote and figure reading was found"]
         return "\n".join(lines)
@@ -222,7 +222,7 @@ def canonical_json(data: Any) -> str:
 
 
 def load_plan(path: Path) -> Plan:
-    """Load a plan from TOML (hand-written) or JSON (plan.json in an artifact directory). A legacy plan.json loads
+    """Load a plan from TOML (hand-written) or JSON (a plan version kept in a task's record/plans/). A legacy plan.json loads
     unchecked, for reading only."""
     text = path.read_text(encoding="utf-8")
     try:
@@ -350,6 +350,6 @@ def _validate_edits(data: dict[str, Any]) -> None:
 
 
 def figure_image_glob(paper_id: str, label: str) -> str:
-    """Where the harness saves a viewed figure, relative to the task's artifact directory."""
+    """How a viewed figure is named under task/ (held in memory while the task runs)."""
     stem = paper_id.removeprefix("arxiv:").replace("/", "_")
     return f"papers/{stem}/figures/{slug(label)}-*"

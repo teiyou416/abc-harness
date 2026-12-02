@@ -30,13 +30,13 @@ Each value is the mean over completed runs, with the sample standard deviation a
 
 ## Code changes and validation
 
-The agent changed `main/java/simblock/block/Block.java`, `main/java/simblock/node/ForkChoice.java`, `main/java/simblock/node/StubbornAttacker.java`, `main/java/simblock/simulator/Main.java`, `main/java/simblock/task/DeliverBlockTask.java`. Full diff against the pinned revision: [changes/edits.diff](changes/edits.diff). Export the source with `uv run abc-harness export runs/20261119-215322-b7fa2b`.
+The agent changed `main/java/simblock/block/Block.java`, `main/java/simblock/node/ForkChoice.java`, `main/java/simblock/node/StubbornAttacker.java`, `main/java/simblock/simulator/Main.java`, `main/java/simblock/task/DeliverBlockTask.java`. Full diff against the pinned revision: [changes/edits.diff](record/code/runs.diff). Export the source with `uv run abc-harness export runs/20261119-215322-b7fa2b`.
 
 Validation check: Known answer: with honest mining every miner earns revenue proportional to its hash power, so a pool with alpha=0.3 (mode 1: Smallest-Hash, pool behaves honestly, same 10 s delay as everyone) should have main-chain revenue share about 0.30 (paper Eq.1 and 'Ideally, an honest miner's revenue is proportional to its hash power'). The metric orphan_rate here is the redefined attacker revenue share.
 
-Mean orphan_rate over 0 of 3 validation runs: no data; required 0.3 ± 0.005: **failed; no configuration was run**. Runs and raw output: [validation.json](validation.json).
+Mean orphan_rate over 0 of 3 validation runs: no data; required 0.3 ± 0.005: **failed; no configuration was run**. Runs and raw output: [validation.json](record/results.json).
 
-The agent ran 5 sandbox commands to build and test its code ([sandbox/](sandbox/)); their output is not a result. Its test files are in [workspace/scratch/](workspace/scratch/).
+The agent ran 5 sandbox commands to build and test its code ([sandbox/](record/plans/)); their output is not a result. Its test files are in [workspace/scratch/](workspace/scratch/).
 
 ## Agent summary
 

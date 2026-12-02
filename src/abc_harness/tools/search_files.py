@@ -13,8 +13,9 @@ from pathlib import Path
 from typing import Any
 
 from abc_harness.execution import raw_archive
+from abc_harness.execution.record import RECORD
 from abc_harness.tools.base import ToolContext, ToolError
-from abc_harness.tools.paths import agent_path, resolve
+from abc_harness.tools.paths import resolve
 
 DEFAULT_RESULTS = 50
 MAX_RESULTS = 200
@@ -25,8 +26,9 @@ SKIP_DIRS = {".git", "__pycache__", ".gradle", "node_modules", ".venv"}
 
 SPEC: dict[str, Any] = {
     "name": "search_files",
-    "description": "Search the files read_file can read: example plans (`examples/`), this task's directory "
-    "(`task/`, including saved paper texts and history.md), and earlier tasks of the chat session "
+    "description": "Search the files read_file can read: example plans (`examples/`), this task (`task/`: "
+    "history.md, papers/, commands/, and once a plan is approved report.md, figures/ and record/), and earlier "
+    "tasks of the chat session "
     "(`previous/<task_id>/`); search simulator source in your playground with run_command (grep). With `pattern`, returns matching lines as `path:line: text`; without it, lists files whose names "
     "match `glob`. Use it to find where something is defined or used, then read that part with read_file "
     "and an offset, instead of paging through whole folders.",
@@ -62,31 +64,41 @@ def run(ctx: ToolContext, args: dict[str, Any]) -> str:
             regex = re.compile(str(pattern), re.IGNORECASE if args.get("ignore_case") else 0)
         except re.error as e:
             raise ToolError(f"invalid regular expression: {e}") from e
-    root, target, prefix = resolve(ctx, path)
-    if not target.exists():
-        rel = target.relative_to(root).as_posix()
-        if raw_archive.packed(root) and (rel == raw_archive.RAW_DIR or rel.startswith(raw_archive.RAW_DIR + "/")):
+    where = resolve(ctx, path)
+    target = where.target
+    memory = [n for n in ([where.rel] if where.rel in where.memory else where.memory_under(where.rel))
+              if fnmatch(n.rpartition("/")[2], glob)]  # fmt: skip
+    on_disk = target is not None and target.exists()
+    if not on_disk and not memory:
+        record, rel = (where.root / RECORD if where.root else None), where.rel.removeprefix(f"{RECORD}/")
+        if (record is not None and where.rel.startswith(f"{RECORD}/") and raw_archive.packed(record)
+                and (rel == raw_archive.RAW_DIR or rel.startswith(raw_archive.RAW_DIR + "/"))):  # fmt: skip
+            archive = f"{where.prefix}/{RECORD}/{raw_archive.ARCHIVE}"
             if regex is not None:
-                raise ToolError(f"this task's raw output is packed in {prefix}/{raw_archive.ARCHIVE}, so its text "
+                raise ToolError(f"this task's raw output is packed in {archive}, so its text "
                                 "cannot be searched; list its files without a pattern and read one with read_file")  # fmt: skip
-            names = [n for n in raw_archive.members(root, rel) if fnmatch(n.rpartition("/")[2], glob)]
-            shown = [f"{prefix}/{n}" for n in names[:limit]]
-            return (f"[{len(names)} files matching {glob!r} in {prefix}/{raw_archive.ARCHIVE} under {path}]\n"
+            names = [n for n in raw_archive.members(record, rel) if fnmatch(n.rpartition("/")[2], glob)]
+            shown = [f"{where.prefix}/{RECORD}/{n}" for n in names[:limit]]
+            return (f"[{len(names)} files matching {glob!r} in {archive} under {path}]\n"
                     + ("\n".join(shown) or "No file matches."))  # fmt: skip
         raise ToolError(f"nothing at {path}")
-    files = [target] if target.is_file() else _files(target, glob)
+    disk = ([] if not on_disk else [target] if target.is_file() else _files(target, glob))  # type: ignore[union-attr]
+    root = where.root
+    named = [(where.agent_path(n), where.memory[n].encode()) for n in memory]
+    named += [(where.agent_path(f.relative_to(root).as_posix()), f) for f in disk]  # type: ignore[arg-type]
+    files = sorted(named, key=lambda item: item[0])
     if regex is None:
-        shown = [agent_path(root, prefix, f) for f in files[:limit]]
+        shown = [name for name, _ in files[:limit]]
         header = f"[{len(files)} files matching {glob!r} under {path}" + (f"; showing {limit}]" if len(files) > limit else "]")
         return header + ("\n" + "\n".join(shown) if shown else "\nNo file matches.")
 
     hits: list[str] = []
     matched_files, total, skipped = 0, 0, 0
-    for file in files:
-        if file.stat().st_size > MAX_FILE_BYTES:
+    for name, file in files:
+        if isinstance(file, Path) and file.stat().st_size > MAX_FILE_BYTES:
             skipped += 1
             continue
-        data = file.read_bytes()
+        data = file.read_bytes() if isinstance(file, Path) else file
         if b"\0" in data[:8192]:
             continue  # binary
         found = False
@@ -97,7 +109,7 @@ def run(ctx: ToolContext, args: dict[str, Any]) -> str:
                 if len(hits) < limit:
                     text = line.strip()
                     text = text if len(text) <= MAX_LINE_CHARS else text[: MAX_LINE_CHARS - 1] + "…"
-                    hits.append(f"{agent_path(root, prefix, file)}:{number}: {text}")
+                    hits.append(f"{name}:{number}: {text}")
         matched_files += found
     header = f"[{total} matching lines in {matched_files} files under {path}"
     if total > len(hits):

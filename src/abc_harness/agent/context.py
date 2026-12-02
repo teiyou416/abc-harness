@@ -5,7 +5,8 @@ the current window's messages. Before every model call the harness estimates
 the next input. Past the soft limit it compresses: the model summarizes the
 window, and a new window starts from the original question, a task-state block
 the harness writes from its own records, that summary, and the latest tool
-results. `history.md` keeps every message verbatim across windows.
+results. The task transcript keeps every message verbatim across windows; it is
+held in memory and read back by the agent as `task/history.md`.
 
 Numbers that matter (plan versions, decisions, measurements) never pass
 through the summary; they come from the task-state block, which is generated
@@ -17,7 +18,6 @@ from __future__ import annotations
 import base64
 import json
 from dataclasses import dataclass
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from abc_harness.literature.figures import image_tokens
@@ -99,21 +99,28 @@ INDEX_FILE = "history-index.md"
 KEY_ARGS = ("path", "paper", "command", "plan_version", "query", "pattern", "simulator", "name", "skill", "question")
 
 
-class History:
-    """Appends every message of every window to `history.md`, with full tool results, and one line per entry to
-    `history-index.md`: its line range, window, and for a tool result the tool, one key argument, length and error.
-    The agent reads the index to find an earlier passage, then only those lines."""
+HISTORY_FILE = "history.md"
 
-    def __init__(self, path: Path, task_id: str) -> None:
-        self.path = path
-        self.index = path.with_name(INDEX_FILE)
+
+class History:
+    """The task transcript, in memory: every message of every window, with full tool results, read back as
+    `task/history.md`; and its index, `task/history-index.md`, one line per entry: its line range, window, and for a
+    tool result the tool, one key argument, length and error. The agent reads the index to find an earlier
+    passage, then only those lines. Neither is saved: the trace records the same calls."""
+
+    def __init__(self, task_id: str) -> None:
         self.window = 0
         self.lines = 0
         self.calls: dict[str, tuple[str, Any]] = {}  # tool_use id -> (tool, input), until its result is written
-        path.write_text("", encoding="utf-8")
-        self.index.write_text(f"# Index of history.md (task {task_id}): line range, window, entry\n\n",
-                              encoding="utf-8")  # fmt: skip
+        self._text: list[str] = []
+        self._index: list[str] = [f"# Index of history.md (task {task_id}): line range, window, entry\n\n"]
         self._append(f"# Transcript of task {task_id}\n")
+
+    def text(self) -> str:
+        return "".join(self._text)
+
+    def index_text(self) -> str:
+        return "".join(self._index)
 
     def start_window(self, reason: str) -> None:
         self.window += 1
@@ -150,11 +157,9 @@ class History:
         """Append `text`; returns the line range of its content (after its leading blank lines)."""
         start = self.lines + 1 + len(text) - len(text.lstrip("\n"))
         self.lines += text.count("\n")
-        with self.path.open("a", encoding="utf-8") as f:
-            f.write(text)
+        self._text.append(text)
         if entry is not None:
-            with self.index.open("a", encoding="utf-8") as f:
-                f.write(f"L{start}-L{self.lines}  w{self.window}  {entry}\n")
+            self._index.append(f"L{start}-L{self.lines}  w{self.window}  {entry}\n")
         return start, self.lines
 
 
@@ -202,8 +207,6 @@ def limits_note(budget: Budget) -> str:
 
 def task_state(task: Task, clarifications: list[tuple[str, str]], library: Library | None = None) -> str:
     """The facts the next window must have exactly, written from the harness's own records."""
-    from abc_harness.planning.approval import read_decisions
-
     lines = ["## Task state (written by the harness from its records; trust this over the summary)", ""]
     if task.plans:
         lines.append("Plan versions proposed:")
@@ -212,7 +215,7 @@ def task_state(task: Task, clarifications: list[tuple[str, str]], library: Libra
             lines.append(f"- `{version}`: {plan.data['title']} (configurations: {configs}; seeds: {plan.data['seeds']})")
     else:
         lines.append("No plan has been proposed yet.")
-    decisions = read_decisions(task.artifact_dir)
+    decisions = task.decisions
     if decisions:
         lines += ["", "Researcher decisions, oldest first:"]
         lines += [f"- {d.decision} `{d.plan_version}`" + (f": {d.comment}" if d.comment else "") for d in decisions]
@@ -243,7 +246,7 @@ def task_state(task: Task, clarifications: list[tuple[str, str]], library: Libra
         lines += ["", "No plan has been executed yet."]
     from abc_harness.execution.figures import load_index
 
-    drawn = load_index(task.artifact_dir)
+    drawn = load_index(task.folder) if task.folder is not None else {}
     if drawn:
         lines += ["", "Figures drawn with make_figure (redraw one by reusing its name):"]
         lines += [f"- `{name}`: task/{f['png']}, script task/{f['script']}" for name, f in drawn.items()]

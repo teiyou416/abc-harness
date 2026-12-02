@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from types import SimpleNamespace
 
@@ -104,8 +105,30 @@ def test_long_tool_results_are_cut_but_kept_in_history(tmp_path):
     result = run(model, tmp_path, small_limits(soft_limit=10**6, tool_result_max_tokens=200))
     sent = model.calls[1][-1]["content"][0]["content"]
     assert len(sent) <= 200 * 3
-    assert "the full text is in task/history.md (tool result id" in sent
-    assert "Revision: SimBlock" in (result.artifact_dir / "history.md").read_text()
+    lines = (result.artifact_dir / "history.md").read_text().splitlines()
+    first, last = map(int, re.search(r"the full text is in task/history.md lines (\d+)-(\d+)", sent).groups())
+    assert lines[first - 1].startswith("### tool result: `describe_simulator`")
+    assert any("Revision: SimBlock" in line for line in lines[first - 1:last])
+
+
+def test_the_index_gives_each_entry_s_line_range_in_history(tmp_path):
+    model = ScriptedModel([
+        tool_turn("describe_simulator", {"simulator": "simblock"}),
+        tool_turn("read_file", {"path": "task/nothing.txt"}),
+        text_turn("Done."),
+    ])  # fmt: skip
+    result = run(model, tmp_path, small_limits(soft_limit=10**6))
+    lines = (result.artifact_dir / "history.md").read_text().splitlines()
+    index = (result.artifact_dir / "history-index.md").read_text().splitlines()[2:]
+    assert [e.split("  ", 2)[2] for e in index][:2] == ["window 1 starts: The task starts.", "user"]
+    assert any(e.endswith(" w1  read_file task/nothing.txt (error, 1 lines)") for e in index)
+    for entry in index:
+        first, last = map(int, re.match(r"L(\d+)-L(\d+)", entry).groups())
+        heading = lines[first - 1]
+        assert heading.startswith(("## Window", "### ")) and first <= last <= len(lines), entry
+        if "describe_simulator simblock" in entry:
+            assert heading == "### tool result: `describe_simulator` (id `" + heading.split("`")[3] + "`)"
+            assert lines[last - 1] == "```"
 
 
 def test_hard_limit_stops_when_compression_cannot_make_room(tmp_path):

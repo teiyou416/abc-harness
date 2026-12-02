@@ -50,7 +50,7 @@ table or stay within a layer. Planning and literature are peers. The
 | Agent | [`agent/model.py`](../src/abc_harness/agent/model.py) | Model registry, provider capabilities, effort levels, prices and Messages API client. |
 | Agent | [`agent/openai_model.py`](../src/abc_harness/agent/openai_model.py) | Translate between loop messages and stateless OpenAI Responses requests. |
 | Agent | [`agent/judge.py`](../src/abc_harness/agent/judge.py) | Prepare saved evidence, apply the appropriate rubric and record verdicts. |
-| Agent | [`agent/context.py`](../src/abc_harness/agent/context.py) | Token estimates, `history.md`, and the message that starts a new window. |
+| Agent | [`agent/context.py`](../src/abc_harness/agent/context.py) | Token estimates, `history.md` and its index, and the message that starts a new window. |
 | Agent | [`agent/secrets.py`](../src/abc_harness/agent/secrets.py) | Reads API keys from `.env` (here, else `~/.abc/.env`), writes entries into it, and redacts keys from traces. |
 | Agent | [`agent/prompts/`](../src/abc_harness/agent/prompts/) | Identity, workflow, compaction instructions and both judge rubrics. |
 | Tools | [`tools/__init__.py`](../src/abc_harness/tools/__init__.py) | The explicit list of tools the agent can call. |
@@ -144,7 +144,12 @@ tool-free model call summarizes the window and counts against the call budget.
 The next window draws plan versions, decisions and run results from task records.
 Full text tool results remain in `history.md` when the window shows a truncated result.
 The summary keeps the facts the agent established (source locations, formulas, chosen
-design), so the agent searches `history.md` for a specific passage instead of rereading it.
+design), so the agent looks up a specific passage instead of rereading the transcript.
+While writing `history.md`, the harness appends one line per entry to
+`history-index.md`: the entry's line range, its context window, and for a tool result
+the tool, one key argument (a path, the start of a command, a paper ID or a plan
+version), its length and whether it failed. The agent reads the index first, then only
+the lines it needs. The harness writes the index; no model call is involved.
 
 Each chat request has its own approval and limits. The session supplies earlier
 task context and read-only access to those tasks. A task that started no
@@ -169,6 +174,7 @@ Compare `/out/metrics.json` with that run's recorded values.
 | `approvals.jsonl` | every decision, bound to a plan version |
 | `trace.jsonl` | every event, with active and waiting time and the stop reason |
 | `history.md` | (agent tasks) every message of every context window, with full tool results |
+| `history-index.md` | (agent tasks) one line per entry of `history.md`: line range, context window, tool, key argument, length, error |
 | `figures/` | (agent tasks) each figure the agent drew: PNG, optional SVG, the script that drew it, its output, and `index.json` with the captions; the report shows them |
 | `literature.json`, `papers/` | (agent tasks) searches, found and opened library papers, full texts, PDFs and their parser output, viewed figures |
 | `manifest.json` | simulator commit, image ID, command, limits, PDF parses, and task status; `images` names each image the task ran and its versions file |

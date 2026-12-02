@@ -14,7 +14,8 @@ history.
   (`--runner docker`, `ABC_HARNESS_RUNNER=docker`). [M1, M3, M5.4]
 - `abc-harness ask` and `chat` run the agent: it reads capability cards, asks
   clarifications together, and proposes versioned plans; long tasks compress
-  into `history.md`, and questions needing no simulation get a sourced direct
+  into `history.md`, whose index `history-index.md` gives each entry's line
+  range, and questions needing no simulation get a sourced direct
   answer without a plan. [M2, M2.5, M3]
 - Auto mode (`--auto`, `/auto on`) approves every plan without a review;
   records and reports name it, and `tune` uses the same approver.

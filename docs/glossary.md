@@ -55,7 +55,7 @@ The messages the model sees in one call of a task. When the next call would pass
 _Avoid_: conversation, context (alone)
 
 **Task transcript**:
-Every message of every context window of one task, verbatim, with full tool results, in `history.md`. The agent searches it for an earlier passage; the judge and later analysis read it.
+Every message of every context window of one task, verbatim, with full tool results, in `history.md`. `history-index.md`, written by the harness, gives each entry's line range, so the agent finds an earlier passage there and reads only those lines; the judge and later analysis read the transcript.
 _Avoid_: conversation history, chat log, memory
 
 **Compaction summary**:

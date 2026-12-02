@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from abc_harness.execution.task import RunRecord
 
+from abc_harness.execution import raw_archive
 from abc_harness.execution.figures import load_index
 from abc_harness.execution.money import usd_in_jpy
 from abc_harness.literature.library import Library
@@ -148,12 +149,15 @@ def write_report(
     lines += _figures(artifact_dir)
     lines += _code_changes(artifact_dir, plan, manifest)
     lines += _citations(artifact_dir, plan)
+    packed = raw_archive.packed(artifact_dir)
     lines += ["", "## Simulation runs", "", "| Run | Status | " + " | ".join(metrics) + " | Raw output | Changes |"]
     lines.append("|---|---|" + "---|" * len(metrics) + "---|---|")
     for r in records:
         metric_cells = [format_value(r.metrics[m]) if m in r.metrics else "-" for m in metrics]
         status = r.status if not r.error else f"{r.status}: {r.error}"
-        raw = ", ".join(f"[{Path(f).name}]({f})" for f in r.raw_files) or "-"
+        names = ", ".join(Path(f).name for f in r.raw_files)
+        raw = (f"{names} in [{raw_archive.ARCHIVE}]({raw_archive.ARCHIVE})" if packed and names
+               else ", ".join(f"[{Path(f).name}]({f})" for f in r.raw_files) or "-")
         diff = f"[diff]({r.diff_file})" if r.diff_file else "-"
         lines.append(f"| {r.run_id} | {status} | " + " | ".join(metric_cells) + f" | {raw} | {diff} |")
 
@@ -172,7 +176,8 @@ def write_report(
         "```",
         "",
         ("Recalculate a run's metrics: run the metric script named in its row of `results.json` in the plot image, "
-         "with `raw/<run_id>/` at /data and an empty /out; it writes /out/metrics.json."),
+         "with `raw/<run_id>/` at /data and an empty /out; it writes /out/metrics.json."
+         + (f" Unpack that folder first: `tar -xzf {raw_archive.ARCHIVE} raw/<run_id>`." if packed else "")),
         "",
     ]
     (artifact_dir / "report.md").write_text("\n".join(lines), encoding="utf-8")

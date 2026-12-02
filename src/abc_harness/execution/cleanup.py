@@ -12,7 +12,9 @@ the harness may remove without being told which task, all of it from tasks that 
 
 The researcher deletes kept evidence by name: `plan_task_removal` for one task, `plan_tuning_removal` for the
 tasks of one tuning run (its `summary.md` and `results.jsonl` stay). A deleted task's copy in `results/`
-stays; the index marks its source as deleted. Callers show the list and ask before `apply_cleanup`.
+stays; the index marks its source as deleted. `plan_raw_packing` lists the ended kept and tuning tasks whose
+`raw/` is not yet packed into `raw.tar.gz` (from before packing, or left by a crash); packing keeps the evidence.
+Callers show the list and ask before `apply_cleanup`.
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from abc_harness.execution import raw_archive
 from abc_harness.execution.task import ran_a_plan
 from abc_harness.execution.workspace import WORKING_DIRS
 
@@ -41,7 +44,7 @@ class CleanupError(Exception):
 class Removal:
     path: Path
     size: int
-    what: str  # "working", "unrun", "leftover", "task", or "tuning"
+    what: str  # "working", "unrun", "leftover", "task", "tuning", or "pack" (size: the raw/ folder)
     detail: str
 
 
@@ -86,11 +89,23 @@ def plan_tuning_removal(runs_root: Path, run_id: str) -> list[Removal]:
     return [Removal(p, dir_size(p), "tuning", f"task of {run_id}") for p in tasks]
 
 
+def plan_raw_packing(runs_root: Path) -> list[Removal]:
+    """The ended kept and tuning tasks whose raw output is still a plain `raw/` folder."""
+    tuning = runs_root / "tuning"
+    tasks = kept_tasks(runs_root) + sorted(t for run in (tuning.iterdir() if tuning.is_dir() else []) if run.is_dir()
+                                           for t in run.iterdir() if t.is_dir())  # fmt: skip
+    return [Removal(t, raw_archive.folder_bytes(t / raw_archive.RAW_DIR), "pack", "raw/ to raw.tar.gz")
+            for t in tasks if (t / raw_archive.RAW_DIR).is_dir() and _status(t) is not None]
+
+
 def apply_cleanup(removals: list[Removal]) -> int:
-    """Remove what a plan listed. Returns the bytes freed."""
+    """Remove (or, for "pack", pack) what a plan listed. Returns the bytes freed."""
     freed = 0
     for r in removals:
         if not r.path.exists():
+            continue
+        if r.what == "pack":
+            freed += raw_archive.pack(r.path)
             continue
         if r.what == "working":
             for name in WORKING_DIRS:
@@ -104,7 +119,7 @@ def apply_cleanup(removals: list[Removal]) -> int:
 def describe(removals: list[Removal], runs_root: Path) -> list[str]:
     """One line per removal and a total, for the preview."""
     kinds = {"working": "working files in", "unrun": "task that ran no plan", "leftover": "unfinished task",
-             "task": "kept task", "tuning": "tuning task"}  # fmt: skip
+             "task": "kept task", "tuning": "tuning task", "pack": "raw output to pack in"}  # fmt: skip
     lines = []
     for r in removals:
         path = r.path.relative_to(runs_root) if r.path.is_relative_to(runs_root) else r.path

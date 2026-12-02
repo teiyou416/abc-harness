@@ -144,3 +144,23 @@ def test_sizes_are_shown_in_the_largest_fitting_unit():
 
     assert [human_size(n) for n in (512, 2048, 5 * 1024**2, 3 * 1024**3, 2048 * 1024**3)] == [
         "512 B", "2.0 KB", "5.0 MB", "3.0 GB", "2048.0 GB"]  # fmt: skip
+
+
+def test_pack_raw_lists_then_packs_ended_kept_and_tuning_tasks(tmp_path, capsys):
+    runs = tmp_path / "runs"
+    kept = make_task(runs, "20261120-100000-aaaaaa", "completed")
+    running = make_task(runs, "20261120-110000-bbbbbb", None)
+    tuned = make_task(runs / "tuning" / "tune-20261120-100000", "20261120-100000-cccccc", "partial")
+    assert cli.main(["clean", "--runs-dir", str(runs), "--pack-raw"]) == 0
+    out = capsys.readouterr().out
+    assert "raw output to pack in 20261120-100000-aaaaaa" in out and "--yes" in out
+    assert "tune-20261120-100000/20261120-100000-cccccc" in out and "bbbbbb" not in out
+    assert (kept / "raw").is_dir()
+
+    assert cli.main(["clean", "--runs-dir", str(runs), "--pack-raw", "--yes"]) == 0
+    assert "Packed 2 tasks" in capsys.readouterr().out
+    for task in (kept, tuned):
+        assert (task / "raw.tar.gz").is_file() and not (task / "raw").exists()
+    assert (running / "raw").is_dir()  # a task without an end record may still be running
+    assert cli.main(["clean", "--runs-dir", str(runs), "--pack-raw"]) == 0
+    assert "already packed" in capsys.readouterr().out

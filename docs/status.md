@@ -41,6 +41,8 @@ history.
   copied to `results/` (`abc-harness results` rebuilds it); unrun tasks are
   removed unless `--keep-replies` or `/keep` is set (`ask` and `chat`), and
   `abc-harness clean` frees space ([retention](project-spec.md#what-each-task-saves)).
+  A kept task's `raw/` is packed into `raw.tar.gz` when it ends; `clean
+  --pack-raw` packs older ones.
 - Fourteen models in the [model registry](../src/abc_harness/agent/model.py)
   (`deepseek-flash` default; `ABC_HARNESS_MODEL` and `ABC_HARNESS_EFFORT` in
   `.env`; missing keys fall back read-only to the host environment). In a

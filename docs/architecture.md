@@ -75,6 +75,7 @@ table or stay within a layer. Planning and literature are peers. The
 | Execution | [`execution/runner.py`](../src/abc_harness/execution/runner.py) | Runner protocol, Docker builds, isolated containers and cleanup. |
 | Execution | [`execution/playground.py`](../src/abc_harness/execution/playground.py) | The playground's folders, its content scan, and the all-or-nothing copy-back to the host copy. |
 | Execution | [`execution/workspace.py`](../src/abc_harness/execution/workspace.py) | Original source, the host copy of the playground, source snapshots and their diffs, and the cache of files exported from images. |
+| Execution | [`execution/raw_archive.py`](../src/abc_harness/execution/raw_archive.py) | Pack a kept task's `raw/` into `raw.tar.gz` when it ends, and read files back from it. |
 | Execution | [`execution/figures.py`](../src/abc_harness/execution/figures.py) | Stage results and selected raw runs, execute figure scripts and archive images and logs. |
 | Execution | [`execution/cleanup.py`](../src/abc_harness/execution/cleanup.py) | List and remove what is not kept (working files, tasks that ran no plan, crash leftovers), or a named task or tuning run. |
 | Execution | [`execution/export.py`](../src/abc_harness/execution/export.py) | `abc-harness export`: packages the source snapshot the latest batch ran with the plan, diff, and validation result. |
@@ -163,8 +164,9 @@ results and the number of proposed plans. See [what a task directory holds](#wha
 
 Start with `runs/<task_id>/report.md`. Match a configuration and seed to its entry
 in `results.json`, its raw files and the archived metric script named in the entry.
-To reproduce the measurement, run that script in the analysis environment with the raw run
-directory mounted read-only at `/data` and an empty writable directory at `/out`.
+To reproduce the measurement, unpack the run's folder from `raw.tar.gz`
+(`tar -xzf raw.tar.gz raw/<run_id>`), then run that script in the analysis environment
+with that folder mounted read-only at `/data` and an empty writable directory at `/out`.
 Compare `/out/metrics.json` with that run's recorded values.
 
 | Path | Contents |
@@ -181,7 +183,7 @@ Compare `/out/metrics.json` with that run's recorded values.
 | `images/<name>.txt` | what each image the task ran holds: Python and system packages, simulator commit |
 | `results.json`, `report.md` | per-run status and metrics, and the readable report |
 | `answer.md` | the agent's final answer on its own (also in `report.md` under "Agent summary"); the judge reads it |
-| `raw/<run_id>/` | the simulator's own output: `stdout.txt`, `blockList.txt`, `static.json` from SimBlock; `result.xlsx` and one CSV per sheet from BlockSim |
+| `raw/<run_id>/`, `raw.tar.gz` | the simulator's own output: `stdout.txt`, `blockList.txt`, `static.json` from SimBlock; `result.xlsx` and one CSV per sheet from BlockSim. Once a kept task ends, the whole `raw/` folder is packed into `raw.tar.gz` |
 | `changes/<run_id>.diff`, `changes/code-*.diff` | the parameter and seed edits applied to each run's source, and the diff of each source snapshot that ran (older tasks: `edits*.diff`) |
 | `analysis/` | archived metric and validation scripts identified by content hash |
 | `validation.json` | latest recorded validation verdict and runs when a validation check was performed |

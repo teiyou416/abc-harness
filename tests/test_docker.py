@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tarfile
 from pathlib import Path
 
 import pytest
@@ -59,7 +60,12 @@ def test_timeout_removes_the_container(runner, tmp_path):
 
 
 def rerun_kept_script(result, raw, tmp_path):
-    """Run the task's kept metric script on the saved raw output with the host's Python, outside any container."""
+    """Run the task's kept metric script on the saved raw output with the host's Python, outside any container,
+    after unpacking the run's folder from raw.tar.gz as the report says."""
+    rel = raw.relative_to(result.artifact_dir).as_posix()
+    with tarfile.open(result.artifact_dir / "raw.tar.gz") as tar:
+        tar.extractall(tmp_path / "unpacked", members=[m for m in tar if m.name.startswith(rel + "/")], filter="data")
+    raw = tmp_path / "unpacked" / rel
     script = result.artifact_dir / result.runs[0].metric_script
     out = tmp_path / "recomputed"
     out.mkdir()

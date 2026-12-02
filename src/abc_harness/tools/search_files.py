@@ -12,6 +12,7 @@ from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any
 
+from abc_harness.execution import raw_archive
 from abc_harness.tools.base import ToolContext, ToolError
 from abc_harness.tools.paths import agent_path, resolve
 
@@ -63,6 +64,15 @@ def run(ctx: ToolContext, args: dict[str, Any]) -> str:
             raise ToolError(f"invalid regular expression: {e}") from e
     root, target, prefix = resolve(ctx, path)
     if not target.exists():
+        rel = target.relative_to(root).as_posix()
+        if raw_archive.packed(root) and (rel == raw_archive.RAW_DIR or rel.startswith(raw_archive.RAW_DIR + "/")):
+            if regex is not None:
+                raise ToolError(f"this task's raw output is packed in {prefix}/{raw_archive.ARCHIVE}, so its text "
+                                "cannot be searched; list its files without a pattern and read one with read_file")  # fmt: skip
+            names = [n for n in raw_archive.members(root, rel) if fnmatch(n.rpartition("/")[2], glob)]
+            shown = [f"{prefix}/{n}" for n in names[:limit]]
+            return (f"[{len(names)} files matching {glob!r} in {prefix}/{raw_archive.ARCHIVE} under {path}]\n"
+                    + ("\n".join(shown) or "No file matches."))  # fmt: skip
         raise ToolError(f"nothing at {path}")
     files = [target] if target.is_file() else _files(target, glob)
     if regex is None:

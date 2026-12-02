@@ -23,6 +23,7 @@ from doubles.scripted_model import (
 )
 from test_edits import STRATEGY, coding_steps, edit_plan, filled, run
 
+from abc_harness.execution import raw_archive
 from abc_harness.planning.plan import PlanError, load_plan, validate_plan
 from abc_harness.tools.run_plan import run_summary
 
@@ -155,7 +156,8 @@ def test_values_name_the_kept_script_that_computed_them(tmp_path):
         by_config.setdefault(r["configuration"], []).append(r["metrics"])
     assert all(m == {"stale_rate": 0.2, "pool_share": 0.301} for m in by_config["selfish"])
     assert all(m == {"stale_rate": 0.2} for m in by_config["honest"])  # null: does not apply to the original
-    assert all((d / "raw" / r["run_id"] / "params.json").exists() for r in rows)
+    packed = raw_archive.members(d)
+    assert all(f"raw/{r['run_id']}/params.json" in packed for r in rows) and not (d / "raw").exists()
     report = (d / "report.md").read_text()
     assert f"- `pool_share`: {SHARE['definition']}" in report
     assert "| honest | 0.2000 ± 0.0000 (n=2) | no data |" in report

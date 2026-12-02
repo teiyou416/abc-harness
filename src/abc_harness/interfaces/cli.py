@@ -210,6 +210,8 @@ def build_parser() -> argparse.ArgumentParser:
     named = clean.add_mutually_exclusive_group()
     named.add_argument("--task", metavar="TASK_ID", help="delete this kept task and its evidence")
     named.add_argument("--tuning", metavar="RUN_ID", help="delete the tasks of this tuning run (its summary stays)")
+    named.add_argument("--pack-raw", action="store_true",
+                       help="pack the raw output of ended tasks not yet packed into raw.tar.gz (nothing is deleted)")
     clean.add_argument("--yes", action="store_true", help="remove without asking; without it, only list")
     export = sub.add_parser("export", help="package a task's modified simulator source")
     export.add_argument("task", help="runs/<task_id>, or a task ID under --runs-dir")
@@ -554,7 +556,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "clean":
         return clean_runs(args.runs_dir, confirm=lambda: args.yes, dry_run_hint="Run again with --yes to remove them.",
-                          task=args.task, tuning=args.tuning)  # fmt: skip
+                          task=args.task, tuning=args.tuning, pack_raw=args.pack_raw)  # fmt: skip
 
     if args.command == "results":
         from abc_harness.execution.results import publish_all, results_root

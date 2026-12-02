@@ -8,6 +8,7 @@ import subprocess
 import pytest
 from doubles.fake_runner import FakeClock, FakeRunner
 
+from abc_harness.execution import raw_archive
 from abc_harness.execution import runner as runner_module
 from abc_harness.execution.limits import Budget
 from abc_harness.execution.runner import RunnerError
@@ -46,7 +47,9 @@ def test_approving_runs_every_planned_run_and_writes_artifacts(write_plan, tmp_p
     assert runner.runs == ["base__seed-1", "base__seed-2", "fast__seed-1", "fast__seed-2"]
     assert runner.cleanups == [result.task_id]
     assert result.runs[0].metrics == {"t90_ms": 440.0, "orphan_rate": 0.25}
-    assert (d / "raw" / "fast__seed-2" / "stdout.txt").exists()
+    assert "raw/fast__seed-2/stdout.txt" in raw_archive.members(d) and not (d / "raw").exists()
+    assert "in [raw.tar.gz](raw.tar.gz)" in (d / "report.md").read_text()
+    assert "tar -xzf raw.tar.gz raw/<run_id>" in (d / "report.md").read_text()
     assert "+  public static Random random = new Random(2L);" in (d / "changes" / "fast__seed-2.diff").read_text()
     manifest = json.loads((d / "manifest.json").read_text())
     assert manifest["simulator_revision"] == "fixture-revision"

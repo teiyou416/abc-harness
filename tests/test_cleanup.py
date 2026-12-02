@@ -155,6 +155,7 @@ def test_pack_raw_lists_then_packs_ended_kept_and_tuning_tasks(tmp_path, capsys)
     out = capsys.readouterr().out
     assert "raw output to pack in 20261120-100000-aaaaaa" in out and "--yes" in out
     assert "tune-20261120-100000/20261120-100000-cccccc" in out and "bbbbbb" not in out
+    assert "Run again with --yes to pack them." in out
     assert (kept / "raw").is_dir()
 
     assert cli.main(["clean", "--runs-dir", str(runs), "--pack-raw", "--yes"]) == 0

@@ -5,6 +5,9 @@
 # system Python keeps pandas 1.5.3, and with it Python 3.11 for every execution image. xlsx_to_csv.py turns that
 # Excel file into one CSV per sheet. The playground image (docker/playground) holds the same versions.
 #
+# The source drops Models/Ethereum/Distribution/Data_sets.xlsx (11 MB): only the Ethereum model reads it, and the
+# harness runs the Bitcoin model, so every task's copy of the original source stays small.
+#
 # Build context: docker/. Build with `uv run abc-harness image build --simulator blocksim`.
 
 # python:3.11-slim, pinned by digest: the base of every execution image.
@@ -22,6 +25,7 @@ RUN mkdir -p /opt/blocksim/src \
  && tar -xzf /tmp/blocksim.tar.gz -C /opt/blocksim/src --strip-components=1 \
  && rm /tmp/blocksim.tar.gz \
  && find /opt/blocksim/src -name '*.pyc' -delete \
+ && rm /opt/blocksim/src/Models/Ethereum/Distribution/Data_sets.xlsx \
  && echo "${BLOCKSIM_COMMIT}" > /opt/blocksim/REVISION
 
 COPY blocksim/xlsx_to_csv.py /opt/abc/xlsx_to_csv.py

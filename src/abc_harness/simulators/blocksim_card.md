@@ -55,9 +55,8 @@ Every configuration needs `simTime` and `HASH_POWERS`. Other parameters in the t
 | Bsize | block size in MB | 0.001 to 1000 | 1.0 |
 | Breward | reward for mining a block | 0 to 1e+06 | 12.5 |
 | hasTrans | model transactions and fees | true or false | True |
-| Ttechnique | transaction model | "Light" or "Full" | Light |
+| Ttechnique | transaction model; "Full" is not offered, because upstream BlockSim fails on every Full run with transactions ([issue 8](https://github.com/maher243/BlockSim/issues/8)) | "Light" | Light |
 | Tn | transactions created per second | 0 to 100000 | 10 |
-| Tdelay | mean transaction propagation delay in seconds (Full model) | 0.001 to 100000 | 5.1 |
 | Tfee | mean transaction fee | 1e-09 to 1e+06 | 0.000062 |
 | Tsize | mean transaction size in MB | 1e-09 to 1000 | 0.000546 |
 

@@ -31,13 +31,13 @@ Custom metrics, defined by this plan and computed by the agent-written code (eac
 
 ## Code changes and validation
 
-The agent changed `main/java/simblock/node/Node.java`, `main/java/simblock/simulator/Main.java`, `main/java/simblock/task/SelfishMiningTask.java`. Full diff against the pinned revision: [changes/edits.diff](changes/edits.diff). Export the source with `uv run abc-harness export runs/20261121-233655-dc17ae`.
+The agent changed `main/java/simblock/node/Node.java`, `main/java/simblock/simulator/Main.java`, `main/java/simblock/task/SelfishMiningTask.java`. Full diff against the pinned revision: [changes/edits.diff](record/code/runs.diff). Export the source with `uv run abc-harness export runs/20261121-233655-dc17ae`.
 
 Validation check: Known-answer check on the withholding strategy itself, at γ = 0: for α = 0.4 the optimal withholding policy earns a revenue ratio of 0.48866 (Table 1 of arXiv:2007.05614, γ = 0 row α = 0.4). Honest mining would give 0.40, which is 0.089 away, so the check fails both if the attacker never withholds and if it withholds wrongly; 5 seeds of 1500 blocks give a standard error near 0.005, well inside the tolerance.
 
-Mean attacker_revenue_share over 5 of 5 validation runs: 0.4807; required 0.48866 ± 0.05: **passed**. Runs and raw output: [validation.json](validation.json).
+Mean attacker_revenue_share over 5 of 5 validation runs: 0.4807; required 0.48866 ± 0.05: **passed**. Runs and raw output: [validation.json](record/results.json).
 
-The agent ran 15 sandbox commands to build and test its code ([sandbox/](sandbox/)); their output is not a result. Its test files are in [workspace/scratch/](workspace/scratch/).
+The agent ran 15 sandbox commands to build and test its code ([sandbox/](record/plans/)); their output is not a result. Its test files are in [workspace/scratch/](workspace/scratch/).
 
 ## Agent summary
 

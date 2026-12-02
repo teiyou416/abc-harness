@@ -1,0 +1,182 @@
+"""A session's folder: its kept tasks, `session.md`, and the session's trace (docs/project-spec.md, "What each
+task saves").
+
+A chat session, one `abc-harness ask`, one `abc-harness run`, and one tuning run are each a session. The folder
+is created when the session starts, named by its start time, and holds `trace.jsonl` from the first event on.
+A task gets a folder in it only when it is kept (`place`). When the session ends, `close` writes `session.md`
+(every request with its full answer), adds a title to the folder name, and rebuilds `runs/README.md`.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import secrets
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from abc_harness.execution.trace import TRACE_FILE, Trace, TraceFile
+
+SESSION_FILE = "session.md"
+ACTIVE_FILE = "active.pid"  # in a running session's folder: the process ID that owns it
+REPLIES = "replies"
+SLUG_CHARS = 48
+
+
+def slug(text: str, fallback: str = "task") -> str:
+    """Lowercase ASCII letters, digits and hyphens: 'Selfish mining (γ=0) vs honest' -> 'selfish-mining-0-vs-honest'."""
+    words = re.findall(r"[a-z0-9]+", text.lower())
+    out = ""
+    for word in words:
+        candidate = f"{out}-{word}" if out else word
+        if len(candidate) > SLUG_CHARS:
+            break
+        out = candidate
+    return out or fallback
+
+
+def mark_active(folder: Path) -> None:
+    (folder / ACTIVE_FILE).write_text(str(os.getpid()), encoding="utf-8")
+
+
+def is_active(folder: Path) -> bool:
+    """Whether a running harness owns the session: its process is alive."""
+    try:
+        pid = int((folder / ACTIVE_FILE).read_text(encoding="utf-8").strip())
+        os.kill(pid, 0)
+    except (OSError, ValueError):
+        return False
+    return True
+
+
+@dataclass
+class Entry:
+    """One request of the session, as session.md lists it."""
+
+    task_id: str
+    question: str
+    answer: str | None
+    status: str
+    stop_reason: str
+    folder: Path | None  # the task folder, if the task was kept (or its reply kept)
+    model: str = ""
+    started: str = ""  # local time, HH:MM
+
+
+class SessionFolder:
+    """`path` puts the session in a given folder (a tuning run's) and keeps that name; tasks placed with a `name`
+    get that folder name instead of a number and their plan title."""
+
+    def __init__(self, runs_root: Path, path: Path | None = None, keep_replies: bool = False,
+                 index: bool = True) -> None:  # fmt: skip
+        self.runs_root = runs_root
+        self.started = datetime.now().astimezone()
+        self.session_id = f"{self.started:%Y%m%d-%H%M%S}-{secrets.token_hex(3)}"
+        self.fixed_name = path is not None
+        self.dir = path if path is not None else _unique(runs_root / f"{self.started:%Y-%m-%d-%H%M}")
+        self.dir.mkdir(parents=True, exist_ok=True)
+        mark_active(self.dir)
+        self.trace_file = TraceFile(self.dir / TRACE_FILE)
+        self.keep_replies = keep_replies
+        self.index = index  # rebuild runs/README.md when the session ends
+        self.entries: list[Entry] = []
+        self.kept = 0
+        self.title: str | None = None  # the first approved plan's title
+        self.closed = False
+
+    def trace(self, task_id: str, redact: Callable[[str], str] | None = None,
+              listener: Callable[[dict[str, Any]], None] | None = None) -> Trace:  # fmt: skip
+        return Trace(self.trace_file, redact, listener, task_id)
+
+    def place(self, task_id: str, title: str, reply: bool = False, name: str | None = None) -> Path:
+        """Create a task's folder: `<NN>-<title>` for a kept task, `replies/<task_id>` for a kept reply, or
+        `name` as given."""
+        if reply:
+            folder = self.dir / REPLIES / task_id
+        elif name is not None:
+            folder = _unique(self.dir / slug(name))
+        else:
+            self.kept += 1
+            folder = _unique(self.dir / f"{self.kept:02d}-{slug(title)}")
+            if self.title is None:
+                self.title = title
+        folder.mkdir(parents=True)
+        return folder
+
+    def add(self, entry: Entry) -> None:
+        self.entries.append(entry)
+
+    def close(self) -> Path:
+        """End the session: write session.md, name the folder by its title, and rebuild the runs index. Returns
+        the folder's final path. Safe to call twice."""
+        if self.closed:
+            return self.dir
+        self.closed = True
+        self.trace_file.close()
+        write_session_file(self.dir, self.entries, self.started, datetime.now().astimezone())
+        (self.dir / ACTIVE_FILE).unlink(missing_ok=True)
+        if not self.fixed_name:
+            title = self.title or _question_title(self.entries)
+            target = _unique(self.dir.with_name(f"{self.dir.name}-{slug(title, 'chat')}"))
+            try:
+                self.dir.rename(target)
+                for entry in self.entries:
+                    if entry.folder is not None and entry.folder.is_relative_to(self.dir):
+                        entry.folder = target / entry.folder.relative_to(self.dir)
+                self.dir = target
+            except OSError:
+                pass  # the folder keeps its start-time name
+        if self.index:
+            from abc_harness.execution.results import write_index
+
+            try:
+                write_index(self.runs_root)
+            except OSError:
+                pass  # `abc-harness results` rebuilds it
+        return self.dir
+
+
+def write_session_file(folder: Path, entries: list[Entry], started: datetime | None, ended: datetime | None,
+                       note: str = "") -> None:  # fmt: skip
+    """`session.md`: every request of the session, its outcome, its full answer, and its task folder."""
+    kept = sum(1 for e in entries if e.folder is not None and e.folder.parent == folder)
+    when = f"{started:%Y-%m-%d %H:%M}" if started else folder.name[:15]
+    lines = [f"# Session {when}", ""]
+    span = f"Started {started:%Y-%m-%d %H:%M:%S}" if started else "Start time unknown"
+    if ended:
+        span += f", ended {ended:%H:%M:%S}"
+    lines += [f"{span}. {len(entries)} requests, {kept} kept tasks. Every event: [trace.jsonl]({TRACE_FILE}).", ""]
+    if note:
+        lines += [note, ""]
+    for number, e in enumerate(entries, start=1):
+        first = " ".join(e.question.split())
+        heading = first if len(first) <= 80 else first[:79] + "…"
+        lines += [f"## {number}. {e.started + ' ' if e.started else ''}{heading}", ""]
+        if e.folder is not None:
+            rel = e.folder.relative_to(folder).as_posix() if e.folder.is_relative_to(folder) else str(e.folder)
+            outcome = f"{e.status} ({e.stop_reason}): [{rel}/report.md]({rel}/report.md)"
+        elif e.status == "not_executed":
+            outcome = "answered without a simulation run"
+        else:
+            outcome = f"{e.status} ({e.stop_reason}); not kept, no simulation run started"
+        model = f", model {e.model}" if e.model else ""
+        lines += [f"Task `{e.task_id}`{model}. Outcome: {outcome}.", "", "**Question**", "", e.question.strip(), ""]
+        lines += ["**Answer**", "", (e.answer or "(no answer)").strip(), ""]
+    (folder / SESSION_FILE).write_text("\n".join(lines), encoding="utf-8")
+
+
+def _question_title(entries: list[Entry]) -> str:
+    """The first ASCII words of the first question, for a session that kept no task."""
+    return " ".join(re.findall(r"[A-Za-z0-9]+", entries[0].question)[:6]) if entries else ""
+
+
+def _unique(path: Path) -> Path:
+    if not path.exists():
+        return path
+    n = 2
+    while path.with_name(f"{path.name}-{n}").exists():
+        n += 1
+    return path.with_name(f"{path.name}-{n}")

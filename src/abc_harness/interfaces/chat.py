@@ -17,7 +17,7 @@ import sys
 from bisect import bisect_left
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from functools import cache
 from pathlib import Path
 from time import monotonic
@@ -34,15 +34,16 @@ from abc_harness.execution.cleanup import (
     human_size,
     kept_tasks,
     plan_cleanup,
-    plan_raw_packing,
+    plan_session_removal,
     plan_task_removal,
     plan_tuning_removal,
 )
 from abc_harness.execution.money import jpy, to_jpy
-from abc_harness.execution.results import results_root, write_index
+from abc_harness.execution.results import write_index
 from abc_harness.interfaces.console import (
     Spend,
     Write,
+    folder_summary,
     judgment_lines,
     task_summary,
 )
@@ -61,9 +62,9 @@ Type @ in a request to choose a local paper. Filter by title or path, then press
   /auto [on|off]  approve every plan without asking (auto mode), or ask again; shows the mode without an argument
   /status         show the model, effort, limits, tasks, estimated cost, and disk use
   /judge [n]      ask a model whether task n's answer (default: the latest with a plan) follows from its results
-  /clean          free disk space: list what can go, then ask; /clean --task <id> or --tuning <id> deletes one;
-                  /clean --pack-raw packs older tasks' raw output into raw.tar.gz
-  /keep           keep this chat session's replies (tasks that ran no plan) when it ends
+  /clean          free disk space: list what can go, then ask; /clean --task <folder>, --session <folder>,
+                  or --tuning <id> deletes one
+  /keep           also keep the records of this chat session's replies (tasks that ran no plan)
   /new            start a new chat session; the agent forgets the earlier tasks
   /help           show this help
   /quit           leave (or Ctrl-D)
@@ -113,13 +114,13 @@ def run_chat(
     """Run the chat session until the researcher leaves. Returns the exit status.
 
     `auto["on"]` is auto mode: the turn approves every plan without asking. /auto switches it.
-    Each session is closed when it ends (/quit, /new, or an error), which removes its replies unless kept.
+    Each session is closed when it ends (/quit, /new, or an error): it writes session.md and names its folder.
 
     `show_answers` prints each final answer after its task; leave it off when the live output already shows it.
     `limits` returns the active runtime limit in seconds and the LLM call limit that each following task gets.
     """
     session = new_session()
-    write(f"Chat session {session.session_id} (log: {session.dir / 'session.jsonl'}). /help lists the commands.")
+    write(f"Chat session {session.session_id} (folder: {session.dir}). /help lists the commands.")
     size = dir_size(session.runs_root)
     if size > LARGE_RUNS_BYTES:
         write(_disk_note(session.runs_root, size))
@@ -163,7 +164,7 @@ def _converse(
                 _clean_command(session.runs_root, argument.strip(), read, write)
             elif command == "/keep":
                 session.keep_replies = True
-                write(f"This chat session's replies will be kept in {session.dir / 'replies'}/ when it ends.")
+                write(f"From now on, a reply's record is kept in {session.dir / 'replies'}/.")
             elif command == "/new":
                 session.close()
                 session = current[0] = new_session()
@@ -185,14 +186,17 @@ def _converse(
             if skills is not None:
                 skills.pinned.clear()  # a pinned skill applies to one request, stopped or not
             last = session.turns[-1] if session.turns else None
-            where = f" Its report: {last.artifact_dir / 'report.md'}" if last else ""
+            where = f" Its report: {last.folder / 'report.md'}" if last and last.folder else ""
             write(f"\n! Stopped the task; its containers were removed.{where}")
             continue
         if skills is not None:
             skills.pinned.clear()  # a pinned skill applies to one request; pin it again for the next
         if show_answers and turn.summary:
             write(f"\n{turn.summary.strip()}")
-        for out in task_summary(turn.artifact_dir):
+        lines = (task_summary(turn.result.manifest, turn.result.events, [asdict(r) for r in turn.result.runs],
+                              turn.result.folder) if turn.result is not None
+                 else folder_summary(turn.folder) if turn.folder is not None else [])  # fmt: skip
+        for out in lines:
             write(out)
 
 
@@ -222,7 +226,7 @@ def _status(
     session: ChatSession, models: ModelControl | None, limits: Callable[[], tuple[float, int]] | None,
     spend: Spend | None = None, auto: dict[str, bool] | None = None,
 ) -> str:
-    lines = [f"Chat session {session.session_id} (log: {session.dir / 'session.jsonl'})"]
+    lines = [f"Chat session {session.session_id} (folder: {session.dir})"]
     if auto is not None:
         lines.append("Auto mode: on, plans are approved without asking you (/auto off)" if auto["on"]
                      else "Auto mode: off, you approve each plan")  # fmt: skip
@@ -234,7 +238,7 @@ def _status(
         lines.append(f"Limits per task: {seconds:g} s of active runtime, {calls} LLM calls")
     lines.append(f"Disk: {session.runs_root} uses {human_size(dir_size(session.runs_root))}; /clean frees space")
     if session.keep_replies:
-        lines.append("Replies: kept when this chat session ends")
+        lines.append("Replies: their records are kept under replies/")
     if spend is not None:
         lines += spend.lines()
     if not session.turns:
@@ -268,7 +272,10 @@ def _judge_command(
             write("! no task in this chat session ran a plan to judge")
             return
         turn = planned[-1]
-    judge(turn.artifact_dir)
+    if turn.folder is None:
+        write(f"! task {turn.task_id} was not kept, so there are no results to judge")
+        return
+    judge(turn.folder)
 
 
 def judge_task(
@@ -313,8 +320,6 @@ def judge_task(
     record = judge(prepared, model)
     if on_record is not None:
         on_record(record)  # the chat's running cost
-    if (root := results_root(task_dir.parent)).is_dir():
-        write_index(root)  # the index shows the new score
     for line in judgment_lines(record):
         write(line)
     return 0 if record["status"] == "scored" else 1
@@ -322,49 +327,45 @@ def judge_task(
 
 def _clean_command(runs_root: Path, argument: str, read: Read, write: Write) -> None:
     words = argument.split()
-    task = tuning = None
-    pack_raw = words == ["--pack-raw"]
-    if len(words) == 2 and words[0] in ("--task", "--tuning"):
-        task, tuning = (words[1], None) if words[0] == "--task" else (None, words[1])
-    elif words and not pack_raw:
-        write(f"! /clean takes nothing, --task <task_id>, --tuning <run_id>, or --pack-raw, not {argument!r}")
+    named = {"--task": None, "--session": None, "--tuning": None}
+    if len(words) == 2 and words[0] in named:
+        named[words[0]] = words[1]
+    elif words:
+        write(f"! /clean takes nothing, --task <folder>, --session <folder>, or --tuning <run_id>, not {argument!r}")
         return
 
     def confirm() -> bool:
         try:
-            return read(("Pack these" if pack_raw else "Remove these") + "? [y/N]: ").strip().lower() in ("y", "yes")
+            return read("Remove these? [y/N]: ").strip().lower() in ("y", "yes")
         except (EOFError, KeyboardInterrupt):
             return False
 
-    clean_runs(runs_root, confirm, write, task=task, tuning=tuning, pack_raw=pack_raw)
+    clean_runs(runs_root, confirm, write, task=named["--task"], session=named["--session"], tuning=named["--tuning"])
 
 
 def clean_runs(
     runs_root: Path, confirm: Callable[[], bool], write: Write = print, dry_run_hint: str = "Nothing was removed.",
-    task: str | None = None, tuning: str | None = None, pack_raw: bool = False,
+    task: str | None = None, session: str | None = None, tuning: str | None = None,
 ) -> int:
-    """List what a cleanup would remove (or, named, one kept task or one tuning run's tasks), and remove it only
-    if `confirm()` says yes. Returns the exit status."""
+    """List what a cleanup would remove (or, named, one task folder, one session folder, or one tuning run's
+    tasks), and remove it only if `confirm()` says yes. Returns the exit status."""
     try:
         if task is not None:
             removals = plan_task_removal(runs_root, task)
+        elif session is not None:
+            removals = plan_session_removal(runs_root, session)
         elif tuning is not None:
             removals = plan_tuning_removal(runs_root, tuning)
-        elif pack_raw:
-            removals = plan_raw_packing(runs_root)
         else:
             removals = plan_cleanup(runs_root)
     except CleanupError as e:
         write(f"! {e}")
         return 2
     if not removals:
-        write("Every kept task's raw output is already packed." if pack_raw else _nothing_to_remove(runs_root, tuning))
+        write(_nothing_to_remove(runs_root, tuning))
         return 0
-    if pack_raw:
-        write(f"These raw/ folders in {runs_root} can be packed into raw.tar.gz (the files stay, compressed; "
-              "sizes are before packing):")  # fmt: skip
-    elif task is not None or tuning is not None:
-        write(f"This deletes evidence from {runs_root}; it cannot be undone (a copy in results/ stays):")
+    if task is not None or session is not None or tuning is not None:
+        write(f"This deletes evidence from {runs_root}; it cannot be undone:")
     else:
         write(f"These can be removed from {runs_root} (the kept tasks' evidence stays):")
     for line in describe(removals, runs_root):
@@ -373,9 +374,9 @@ def clean_runs(
         write(dry_run_hint)
         return 0
     freed = apply_cleanup(removals)
-    if task is not None and (root := results_root(runs_root)).is_dir():
-        write_index(root)  # the index marks the task's source as deleted
-    write(f"Packed {len(removals)} tasks and saved {human_size(freed)}." if pack_raw else f"Removed {human_size(freed)}.")
+    if (task is not None or session is not None) and runs_root.is_dir():
+        write_index(runs_root)  # the index no longer lists what was deleted
+    write(f"Removed {human_size(freed)}.")
     return 0
 
 
@@ -385,7 +386,8 @@ def _nothing_to_remove(runs_root: Path, tuning: str | None) -> str:
     kept = kept_tasks(runs_root)
     return (f"Nothing to remove in {runs_root}: it holds {len(kept)} kept tasks "
             f"({human_size(sum(dir_size(t) for t in kept))}), the evidence of plans that ran. "
-            "/clean --task <task_id> deletes one; /clean --tuning <run_id> deletes a tuning run's tasks.")
+            "/clean --task <folder> deletes one, /clean --session <folder> a session, /clean --tuning <run_id> a "
+            "tuning run's tasks.")
 
 
 def _disk_note(runs_root: Path, size: int) -> str:
@@ -394,7 +396,7 @@ def _disk_note(runs_root: Path, size: int) -> str:
     if removable:
         return f"{runs_root} uses {human_size(size)}; {human_size(removable)} can be removed: /clean lists it."
     return (f"{runs_root} uses {human_size(size)}, almost all of it the evidence of {len(kept_tasks(runs_root))} kept "
-            "tasks; /clean --task <task_id> deletes one.")
+            "tasks; /clean --task <folder> deletes one.")
 
 
 def _model_command(models: ModelControl | None, name: str) -> str:

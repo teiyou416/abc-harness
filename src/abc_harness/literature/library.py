@@ -1,10 +1,11 @@
 """The services a task may search (`Literature`) and the papers one task has found (`Library`).
 
-The library is the only record of what the agent found. It is saved to
-`literature.json` after every change, every full text goes to
-`papers/<stem>.txt`, and every figure the agent views goes to
-`papers/<stem>/figures/`. A quote counts only if `locate` finds it in a
-found paper, and a figure reading only if the agent viewed that figure.
+The library is the only record of what the agent found. Full texts and the
+figures the agent views are held in memory: a full text is read back as
+`task/papers/<stem>.txt`, and a PDF's cropped figures stay in the parse cache.
+Once the task is kept, `literature.json` in its record is saved after every
+change. A quote counts only if `locate` finds it in a found paper, and a figure
+reading only if the agent viewed that figure.
 
 Full text comes from one of two tracks (`sources` records which): arXiv's
 HTML rendering, or a PDF parsed by MinerU. A PDF is either one from the
@@ -90,13 +91,21 @@ class Literature:
 class Library:
     def __init__(
         self,
-        artifact_dir: Path,
+        record_dir: Path | None,
         literature: Literature | None = None,
         convert: PdfConvert | None = None,
         library_dir: Path | None = None,
         notify: Callable[[str, dict[str, Any]], None] | None = None,
+        memory: dict[str, Any] | None = None,
+        temp_dir: Path | None = None,
     ) -> None:
-        self.artifact_dir = artifact_dir
+        self.record_dir = record_dir  # where literature.json goes, once the task is kept
+        self.memory = memory if memory is not None else {}  # task path -> text the agent reads back (task/papers/)
+        self.temp_dir = temp_dir  # a downloaded PDF waits here for the parser
+        self.texts: dict[str, str] = {}  # full text path -> text
+        self.images: dict[str, bytes] = {}  # viewed figure path -> image bytes
+        self.parse_dirs: dict[str, Path] = {}  # "papers/<stem>/pdf" -> the parse cache folder it stands for
+        self.pdf_bytes: dict[str, bytes] = {}  # paper id -> a downloaded PDF, for save_paper
         self.library_dir = library_dir  # the researcher's local library, where `keep` saves papers
         self.notify = notify  # tells the trace when a paper is kept
         self.kept: dict[str, str] = {}  # paper id -> file name in the local library
@@ -104,7 +113,7 @@ class Library:
         self.convert = convert  # parses PDFs; None when the task has no PDF parser
         self.papers: dict[str, Paper] = {}
         self.searches: list[dict[str, Any]] = []
-        self.full_texts: dict[str, str] = {}  # paper id -> path relative to the artifact directory
+        self.full_texts: dict[str, str] = {}  # paper id -> its full text's path under task/
         self.figures: dict[str, list[Figure]] = {}  # paper id -> figures listed in its full text
         self.viewed: dict[str, dict[str, list[str]]] = {}  # paper id -> figure label -> saved image paths
         self.sources: dict[str, dict[str, Any]] = {}  # paper id -> where its full text came from and how
@@ -113,10 +122,10 @@ class Library:
         self.shelf_labels: dict[str, str] = {}
 
     @classmethod
-    def load(cls, artifact_dir: Path) -> Library:
-        """Rebuild a task's library from its artifacts, for reports and checks after the task."""
-        library = cls(artifact_dir)
-        path = artifact_dir / LITERATURE_FILE
+    def load(cls, record_dir: Path) -> Library:
+        """Rebuild a task's library from literature.json, for checks after the task; the texts are not kept."""
+        library = cls(None)
+        path = record_dir / LITERATURE_FILE
         if path.exists():
             data = json.loads(path.read_text(encoding="utf-8"))
             library.papers = {p["id"]: Paper(**p) for p in data.get("papers", [])}
@@ -167,8 +176,9 @@ class Library:
         nothing in the local library; `keep` does. Raises FetchError or PdfError.
         """
         rel = self.full_texts.get(paper_id)
-        if rel is not None:
-            return rel, (self.artifact_dir / rel).read_text(encoding="utf-8").splitlines()
+        if rel is not None and rel in self.texts:
+            return rel, self.texts[rel].splitlines()
+        rel = None
         paper = self.papers[paper_id]
         local = self.shelf.get(paper_id)
         if paper.arxiv_id and self.literature is not None:
@@ -183,7 +193,7 @@ class Library:
                 raise PdfError("this task has no PDF parser")
             label = self.shelf_labels[paper_id]
             rel = self._parse_local(paper_id, local, f"PDF from the researcher's local library ({label})")
-        return rel, (self.artifact_dir / rel).read_text(encoding="utf-8").splitlines()
+        return rel, self.texts[rel].splitlines()
 
     def _read_arxiv(self, paper_id: str, arxiv_id: str, time_left: float, pdf_fallback: bool) -> str:
         assert self.literature is not None
@@ -198,10 +208,13 @@ class Library:
             data = self.literature.client.get(url, time_left)
             if not data.startswith(b"%PDF"):
                 raise FetchError(url, None, "the response is not a PDF") from html_error
-            pdf_rel = f"{PAPERS_DIR}/{stem}.pdf"
-            (self.artifact_dir / pdf_rel).parent.mkdir(exist_ok=True)
-            (self.artifact_dir / pdf_rel).write_bytes(data)
-            parsed, source = self._parse_pdf(pdf_rel, stem)
+            if self.temp_dir is None:
+                raise PdfError("this task has nowhere to put a downloaded PDF") from html_error
+            downloaded = self.temp_dir / f"{stem}.pdf"
+            downloaded.parent.mkdir(parents=True, exist_ok=True)
+            downloaded.write_bytes(data)
+            self.pdf_bytes[paper_id] = data
+            parsed, source = self._parse_pdf(downloaded, url, stem)
             source = {**source, "url": url, "html_error": str(html_error)}
             lines, figures, header = parsed.lines, parsed.figures, _pdf_header(f"{url} (no HTML on arXiv)", source)
         return self._save_text(paper_id, stem, header, lines, figures, source)
@@ -229,9 +242,8 @@ class Library:
         duplicate = _find_duplicate(index, paper)
         if duplicate:
             return duplicate
-        pdf_rel = self.sources.get(paper_id, {}).get("pdf")
-        if pdf_rel:
-            data = (self.artifact_dir / pdf_rel).read_bytes()
+        if paper_id in self.pdf_bytes:
+            data = self.pdf_bytes[paper_id]
         elif paper.arxiv_id and self.literature is not None:
             url = pdf.ARXIV_PDF_URL.format(id=paper.arxiv_id)
             try:
@@ -252,8 +264,7 @@ class Library:
         staging.write_bytes(data)
         staging.rename(target / name)
         path = (target / name).relative_to(self.library_dir).as_posix()
-        index[digest] = {"path": path, "title": paper.title, "arxiv_id": paper.arxiv_id, "doi": paper.doi,
-                         "added_by_task": self.artifact_dir.name}  # fmt: skip
+        index[digest] = {"path": path, "title": paper.title, "arxiv_id": paper.arxiv_id, "doi": paper.doi}
         write_index(self.library_dir, index)
         self.kept[paper_id] = path
         self.save()
@@ -291,36 +302,34 @@ class Library:
         while paper_id in self.papers:
             n += 1
             paper_id = f"local:{name}-{n}"
-        stem = paper_id.replace(":", "-")
         paper = Paper(id=paper_id, title=title, year=None, venue="", authors=[], abstract=abstract,
-                      url=f"{PAPERS_DIR}/{stem}.pdf", source="local")  # fmt: skip
+                      url=str(path), source="local")  # fmt: skip
         self.papers[paper_id] = paper
         return paper
 
     def _parse_local(self, paper_id: str, path: Path, origin: str) -> str:
         stem = paper_id.replace(":", "-")
-        pdf_rel = f"{PAPERS_DIR}/{stem}.pdf"
-        (self.artifact_dir / PAPERS_DIR).mkdir(exist_ok=True)
-        (self.artifact_dir / pdf_rel).write_bytes(path.read_bytes())
-        parsed, source = self._parse_pdf(pdf_rel, stem)
+        parsed, source = self._parse_pdf(path, self.shelf_labels.get(paper_id, path.name), stem)
         source = {**source, "file": path.name}
         paper = self.papers[paper_id]
         paper.title = parsed.title or paper.title
         paper.abstract = parsed.abstract or paper.abstract
         return self._save_text(paper_id, stem, _pdf_header(origin, source), parsed.lines, parsed.figures, source)
 
-    def _parse_pdf(self, pdf_rel: str, stem: str) -> tuple[pdf.ParsedPdf, dict[str, Any]]:
+    def _parse_pdf(self, pdf_path: Path, pdf_name: str, stem: str) -> tuple[pdf.ParsedPdf, dict[str, Any]]:
+        """Parse a PDF where it is; `pdf_name` is how the record names it (a library path or a URL)."""
         assert self.convert is not None
         out_rel = f"{PAPERS_DIR}/{stem}/pdf"
-        info = self.convert(self.artifact_dir / pdf_rel, self.artifact_dir / out_rel)
+        info, out_dir = self.convert(pdf_path)
+        self.parse_dirs[out_rel] = out_dir
         try:
-            data = json.loads((self.artifact_dir / out_rel / pdf.OUTPUT_FILE).read_text(encoding="utf-8"))
+            data = json.loads((out_dir / pdf.OUTPUT_FILE).read_text(encoding="utf-8"))
             parsed = pdf.parse_structured(data, out_rel)
         except (OSError, ValueError, AttributeError, TypeError) as e:
             raise PdfError(f"the PDF parser output could not be read: {e}") from e
         if not parsed.lines:
             raise PdfError("the PDF parser found no text in the PDF")
-        source = {"kind": "pdf", "pdf": pdf_rel, "parser_output": out_rel, "parser_image_id": info.image_id,
+        source = {"kind": "pdf", "pdf": pdf_name, "parser_image_id": info.image_id,
                   "parser_revision": info.revision, "pdf_sha256": info.pdf_sha256,
                   "parse_seconds": round(info.seconds, 3), "cached": info.cached}  # fmt: skip
         return parsed, source
@@ -328,9 +337,7 @@ class Library:
     def _save_text(self, paper_id: str, stem: str, header: list[str], lines: list[str], figures: list[Figure],
                    source: dict[str, Any]) -> str:  # fmt: skip
         rel = f"{PAPERS_DIR}/{stem}.txt"
-        path = self.artifact_dir / rel
-        path.parent.mkdir(exist_ok=True)
-        path.write_text("\n".join(header + lines) + "\n", encoding="utf-8")
+        self.texts[rel] = self.memory[rel] = "\n".join(header + lines) + "\n"
         for figure in figures:
             figure.line += len(header)  # line numbers in the saved file, which starts with the header
         self.full_texts[paper_id] = rel
@@ -354,13 +361,13 @@ class Library:
         shown: list[tuple[str, bytes]] = []
         skipped: list[str] = []
         saved = self.viewed.get(paper_id, {}).get(figure.label)
-        if saved:
-            shown = [(rel, (self.artifact_dir / rel).read_bytes()) for rel in saved]
+        if saved and all(rel in self.images or "://" not in rel for rel in saved):
+            shown = [(rel, self.image(rel)) for rel in saved]
             return figure, shown, skipped
         for number, url in enumerate(figure.images, start=1):
-            local = "://" not in url  # an image the PDF parser cropped, already saved in the task
+            local = "://" not in url  # an image the PDF parser cropped, in the parse cache
             if local:
-                data = (self.artifact_dir / url).read_bytes()
+                data = self.image(url)
             else:
                 assert self.literature is not None
                 data = self.literature.client.get(url, time_left)
@@ -370,13 +377,26 @@ class Library:
                 continue
             rel = url if local else f"{folder}/{slug(figure.label)}-{number}.{EXTENSIONS[kind]}"
             if not local:
-                (self.artifact_dir / rel).parent.mkdir(parents=True, exist_ok=True)
-                (self.artifact_dir / rel).write_bytes(data)
+                self.images[rel] = data
             shown.append((rel, data))
         if shown:
             self.viewed.setdefault(paper_id, {})[figure.label] = [rel for rel, _ in shown]
             self.save()
         return figure, shown, skipped
+
+    def image(self, rel: str) -> bytes:
+        """A figure image by its path: one fetched in this task, or one the PDF parser cropped."""
+        if rel in self.images:
+            return self.images[rel]
+        for prefix, folder in self.parse_dirs.items():
+            if rel.startswith(prefix + "/"):
+                return (folder / rel.removeprefix(prefix + "/")).read_bytes()
+        raise FileNotFoundError(rel)
+
+    def attach(self, record_dir: Path) -> None:
+        """The task was kept: save literature.json in its record from now on."""
+        self.record_dir = record_dir
+        self.save()
 
     def locate(self, paper_id: str, quote: str) -> str | None:
         """Where the quote appears verbatim (ignoring case, spacing, and Unicode forms), or None."""
@@ -392,7 +412,7 @@ class Library:
         if found is None or found[1] == 0 or self.sources.get(paper_id, {}).get("kind") != "pdf":
             return False
         rel, line = found
-        return pdf.is_table_line((self.artifact_dir / rel).read_text(encoding="utf-8").splitlines()[line - 1])
+        return pdf.is_table_line(self.texts[rel].splitlines()[line - 1])
 
     def _find(self, paper_id: str, quote: str) -> tuple[str, int] | None:
         """(full text path, 1-based line) of the quote, ("abstract", 0) for the abstract, or None."""
@@ -403,9 +423,9 @@ class Library:
         if target in normalize(paper.abstract):
             return "abstract", 0
         rel = self.full_texts.get(paper_id)
-        if rel is None:
+        if rel is None or rel not in self.texts:
             return None
-        lines = (self.artifact_dir / rel).read_text(encoding="utf-8").splitlines()
+        lines = self.texts[rel].splitlines()
         # The header lines are the harness's own words, not the paper's.
         normalized = ["" if line.startswith(("# Source:", "# Note:")) else normalize(line) for line in lines]
         joined, starts = "", []
@@ -418,6 +438,8 @@ class Library:
         return rel, max(i for i, start in enumerate(starts) if start <= index) + 1
 
     def save(self) -> None:
+        if self.record_dir is None:
+            return
         data = {
             "services": (self.literature.services if self.literature else []) + (["mineru_pdf"] if self.convert else []),
             "searches": self.searches,
@@ -429,8 +451,8 @@ class Library:
             "local_library": self.shelf_labels,
             "kept_in_library": self.kept,
         }
-        (self.artifact_dir / LITERATURE_FILE).write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n",
-                                                      encoding="utf-8")  # fmt: skip
+        (self.record_dir / LITERATURE_FILE).write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n",
+                                                    encoding="utf-8")  # fmt: skip
 
 
 class KeepError(Exception):

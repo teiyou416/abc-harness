@@ -16,7 +16,6 @@ from abc_harness.agent.secrets import Secrets
 from abc_harness.execution.modal_runner import TASK_TAG, ModalRunner, ModalSdk
 from abc_harness.execution.runner import DockerRunner
 from abc_harness.execution.task import new_task_id, run_task
-from abc_harness.execution.trace import read_trace
 from abc_harness.simulators import PLAYGROUND_IMAGE, SIMULATORS
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -126,10 +125,10 @@ def test_the_same_plan_gives_the_same_raw_output_on_modal_and_docker(runner, sdk
         results[name] = result
     assert _left(sdk, results["modal"].task_id) == []
     run_id = results["docker"].runs[0].run_id
-    files = sorted(p.name for p in (results["docker"].artifact_dir / "raw" / run_id).iterdir())
+    files = sorted(p.name for p in (results["docker"].folder / "record" / "raw" / run_id).iterdir())
     assert files
     for name in files:
-        a, b = (results[k].artifact_dir / "raw" / run_id / name for k in ("docker", "modal"))
+        a, b = (results[k].folder / "record" / "raw" / run_id / name for k in ("docker", "modal"))
         if name.endswith(".xlsx"):  # a zip that stamps its build time; its sheets are compared as the CSVs
             continue
         if simulator == "simblock" and name == "stdout.txt":  # its last line is SimBlock's own wall-clock time
@@ -228,10 +227,11 @@ def _task_with_results(runner, tmp_path):
     task = Task(runner, tmp_path / "runs")
     plan = {"configurations": [{"name": "base"}, {"name": "slow", "params": {"delay": 60}}], "baseline": {"delay": 1},
             "metrics": metrics("stale_rate")}  # fmt: skip
-    (task.artifact_dir / "plan.json").write_text(json.dumps(plan))
+    task._keep("figures")
     records = [RunRecord(f"{c}__seed-{s}", c, s, {}, status="completed", metrics={"stale_rate": v})
                for c, s, v in [("base", 1, 0.01), ("base", 2, 0.012), ("slow", 1, 0.05), ("slow", 2, 0.058)]]  # fmt: skip
-    task.executions = [SimpleNamespace(plan=SimpleNamespace(simulator="simblock"), records=records, validation_records=[], validation=None)]
+    task.executions = [SimpleNamespace(plan=SimpleNamespace(simulator="simblock", data=plan), records=records,
+                                       validation_records=[], validation=None)]  # fmt: skip
     return task
 
 
@@ -279,7 +279,7 @@ print("sealed")
     task = _task_with_results(runner, tmp_path)
     with pytest.raises(FigureError, match="wrote no /out/figure.png"):
         draw(task, "probe", script, "probe")
-    assert (task.artifact_dir / "figures" / "probe.log").read_text().strip() == "sealed"
+    assert (task.folder / "figures" / "probe.log").read_text().strip() == "sealed"
 
 
 def test_a_pdf_is_parsed_offline_on_modal(runner, sdk, tmp_path, monkeypatch):
@@ -288,7 +288,7 @@ def test_a_pdf_is_parsed_offline_on_modal(runner, sdk, tmp_path, monkeypatch):
 
     monkeypatch.setenv("ANTHROPIC_API_KEY", SECRET)
     task = Task(runner, tmp_path / "runs")
-    library = Library(task.artifact_dir, None, task.convert_pdf)
+    library = Library(None, None, task.convert_pdf, temp_dir=task.temp / "papers")
     pdf = Path(__file__).parent / "fixtures" / "pdf" / "handwritten.pdf"
     paper = library.shelve(pdf, "papers/handwritten.pdf")
     library.read(paper.id, time_left=900)
@@ -296,7 +296,7 @@ def test_a_pdf_is_parsed_offline_on_modal(runner, sdk, tmp_path, monkeypatch):
     assert library.locate(paper.id, "Selfish mining lets a pool earn more than its fair share of the blocks.")
     assert task.pdf_parses[0]["revision"].startswith("mineru 4.2.3; models MinerU-4_models_onnx@")
     assert _left(sdk, task.task_id) == []
-    log = (task.artifact_dir / "papers" / "local-handwritten" / "pdf" / "parser.log").read_text()
+    log = (library.parse_dirs["papers/local-handwritten/pdf"] / "parser.log").read_text()
     assert SECRET not in log
 
 
@@ -306,7 +306,7 @@ def test_parallel_runs_on_modal_finish_in_plan_order(runner, sdk, tmp_path):
     result = run_task(plan, runner, lambda p: ("approve", ""), runs_root=tmp_path / "runs")
     assert result.status == "completed", result.stop_reason
     assert [r.run_id for r in result.runs] == [f"tiny__seed-{s}" for s in (1, 2, 3, 4)]
-    starts = [e for e in read_trace(result.artifact_dir / "trace.jsonl") if e["event"] in ("run_started", "run_finished")]
+    starts = [e for e in result.events if e["event"] in ("run_started", "run_finished")]
     assert [e["event"] for e in starts][:2] == ["run_started", "run_started"]  # the second began before the first ended
     assert _left(sdk, result.task_id) == []
 

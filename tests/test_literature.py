@@ -20,7 +20,6 @@ from doubles.scripted_model import (
 from abc_harness.agent.loop import run_agent_task
 from abc_harness.execution.limits import Budget
 from abc_harness.execution.task import run_task
-from abc_harness.execution.trace import read_trace
 from abc_harness.literature import Library
 from abc_harness.literature.fulltext import html_to_lines, outline
 from abc_harness.literature.http import FetchError, PoliteClient
@@ -33,7 +32,7 @@ S2_KEY = "s2-test-key-0123456789"
 
 def library(tmp_path, s2_key=None, **failures):
     literature, fetcher = recorded_literature(s2_key, **failures)
-    return Library(tmp_path, literature), fetcher
+    return Library(tmp_path, literature, temp_dir=tmp_path / "tmp"), fetcher
 
 
 def test_first_round_searches_only_the_configured_venues(tmp_path):
@@ -71,7 +70,8 @@ def test_full_text_is_saved_once_and_paged_by_outline(tmp_path):
     lib, fetcher = library(tmp_path)
     lib.search("selfish mining", venues=["FC", "AFT", "ICBC"], limit=3, time_left=60)
     rel, lines = lib.read("arxiv:2007.05614", time_left=60)
-    assert rel == "papers/2007.05614.txt" and (tmp_path / rel).exists()
+    assert rel == "papers/2007.05614.txt" and lib.memory[rel].startswith("# Source:")  # held in memory only
+    assert not (tmp_path / "papers").exists()
     assert lines[0] == "# Source: https://arxiv.org/html/2007.05614"
     assert "line 16: ## 1. Introduction" in outline(lines)
     requests = len(fetcher.requests)
@@ -109,7 +109,8 @@ def test_quotes_are_located_verbatim_and_nowhere_else(tmp_path):
     assert lib.locate("arxiv:2007.05614", "selfish mining") is None  # too short to mean anything
     assert lib.locate("arxiv:2007.05614", "Sufficiently large miners can always double their reward") is None
     assert lib.locate("arxiv:9999.99999", ABSTRACT_QUOTE) is None
-    assert Library.load(tmp_path).locate("arxiv:2007.05614", FULL_TEXT_QUOTE) is not None
+    # literature.json records the papers, not their texts, so a quote cannot be located afterwards
+    assert Library.load(tmp_path).locate("arxiv:2007.05614", ABSTRACT_QUOTE) == "abstract"
 
 
 def test_polite_client_waits_retries_and_respects_the_deadline():
@@ -171,12 +172,13 @@ def test_agent_searches_reads_and_cites_and_the_report_shows_where(tmp_path):
     result = run_agent(model, tmp_path, literature)
     assert result.status == "completed", result.stop_reason
     assert "Outline:" in model.calls[2][-1]["content"][0]["content"]
-    report = (result.artifact_dir / "report.md").read_text()
+    report = (result.folder / "report.md").read_text()
     assert "## Citations" in report and "quote found in papers/2007.05614.txt line 27" in report
-    assert (result.artifact_dir / "papers" / "2007.05614.txt").exists()
-    plan = json.loads((result.artifact_dir / "plan.json").read_text())
+    rec = result.folder / "record"
+    assert not (rec / "papers").exists() and "papers/2007.05614.txt" in json.loads((rec / "literature.json").read_text())["full_texts"].values()
+    plan = json.loads((rec / "plans" / f"{result.manifest['plan_version'][:12]}.json").read_text())
     assert plan["citations"] == [citation]
-    manifest = json.loads((result.artifact_dir / "manifest.json").read_text())
+    manifest = json.loads((rec / "manifest.json").read_text())
     assert manifest["literature_services"] == ["openalex", "arxiv_html"]
 
 
@@ -225,17 +227,17 @@ def test_plan_file_citations_are_reported_as_not_checked(tmp_path):
     path.write_text(json.dumps(plan))
     result = run_task(path, FakeRunner(), lambda p: ("approve", ""), runs_root=tmp_path / "runs")
     assert result.status == "completed"
-    assert "not checked: this citation came with the plan file" in (result.artifact_dir / "report.md").read_text()
+    assert "not checked: this citation came with the plan file" in (result.folder / "report.md").read_text()
 
 
 def test_search_requests_and_results_are_traced_without_the_key(tmp_path):
     literature, _ = recorded_literature(s2_key=S2_KEY)
     model = ScriptedModel([tool_turn("search_papers", {"venues": ["FC", "AFT", "ICBC"], "query": "selfish mining", "limit": 3}), text_turn("ok")])
     result = run_agent(model, tmp_path, literature)
-    events = read_trace(result.artifact_dir / "trace.jsonl")
+    events = result.events
     call = next(e for e in events if e["event"] == "tool_call")
     assert call["tool"] == "search_papers" and "arxiv:1311.0243" in call["result"]
-    assert S2_KEY not in (result.artifact_dir / "trace.jsonl").read_text()
+    assert S2_KEY not in result.trace_path.read_text()
 
 
 # ----- figures (M4.1) -----
@@ -256,7 +258,7 @@ def test_full_text_lists_figures_and_keeps_tables_as_markdown(tmp_path):
     figures = lib.figures["arxiv:2007.05614"]
     assert [f.label for f in figures] == ["Figure 1", "Figure 2", "Figure 3"]
     assert figures[0].images == ["https://arxiv.org/html/2007.05614v2/expected_horizon.png"]
-    lines = (tmp_path / "papers" / "2007.05614.txt").read_text().splitlines()
+    lines = lib.texts["papers/2007.05614.txt"].splitlines()
     assert lines[figures[0].line - 1].startswith("Figure 1. The effect of the expected horizon")
     row = lines.index("| 1/3 |  | $0.337\\,05$ |  | $0.337\\,05$ |  |")
     assert lines[row - 1].startswith("|---|")
@@ -268,7 +270,7 @@ def test_viewing_saves_the_image_and_records_the_view(tmp_path):
     figure, images, skipped = lib.view("arxiv:2007.05614", "figure 1", time_left=60)
     assert figure.label == "Figure 1" and skipped == []
     rel, data = images[0]
-    assert rel == "papers/2007.05614/figures/figure-1-1.png" and (tmp_path / rel).read_bytes() == data
+    assert rel == "papers/2007.05614/figures/figure-1-1.png" and lib.image(rel) == data
     assert json.loads((tmp_path / "literature.json").read_text())["viewed"] == {"arxiv:2007.05614": {"Figure 1": [rel]}}
     requests = len(fetcher.requests)
     lib.view("arxiv:2007.05614", "Figure 1", time_left=60)
@@ -318,14 +320,14 @@ def test_agent_views_a_figure_and_cites_a_reading(tmp_path):
     assert sent[1]["source"]["media_type"] == "image/png"
     assert "Figures (view one with view_figure" in model.calls[2][-1]["content"][0]["content"]
     assert "[figure] arxiv:2007.05614 Figure 1" in rendered[0]
-    assert "image: papers/2007.05614/figures/figure-1-* in the task directory" in rendered[0]
-    report = (result.artifact_dir / "report.md").read_text()
+    assert "image: task/papers/2007.05614/figures/figure-1-*, viewed in this task" in rendered[0]
+    report = (result.folder / "report.md").read_text()
     assert "figure reading: read off the figure by the model, approximate" in report
-    assert "[image](papers/2007.05614/figures/figure-1-1.png)" in report
-    history = (result.artifact_dir / "history.md").read_text()
+    assert "viewed (papers/2007.05614/figures/figure-1-1.png)" in report
+    history = result.memory["history.md"]
     assert "[image shown to the model: task/papers/2007.05614/figures/figure-1-1.png]" in history
     assert "iVBORw0KGgo" not in history  # no base64 image data in the history
-    events = read_trace(result.artifact_dir / "trace.jsonl")
+    events = result.events
     assert next(e for e in events if e.get("tool") == "view_figure")["images"] == ["papers/2007.05614/figures/figure-1-1.png"]
 
 
@@ -380,4 +382,4 @@ def test_compression_does_not_carry_images_into_the_new_window(tmp_path):
     new_window = json.dumps(model.calls[-1])
     assert "Summarize" not in new_window and "iVBORw0KGgo" not in new_window
     assert "viewed Figure 1 (task/papers/2007.05614/figures/figure-1-1.png)" in new_window
-    assert json.loads((result.artifact_dir / "manifest.json").read_text())["context_windows"] == 2
+    assert result.manifest["context_windows"] == 2

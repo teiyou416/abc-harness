@@ -30,6 +30,15 @@ class EndTask(Exception):
 
 
 @dataclass
+class PreviousTask:
+    """An earlier task of the chat session: its folder, if it was kept, and the files it held in memory
+    (history.md, history-index.md, report.md)."""
+
+    folder: Path | None
+    files: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass
 class ToolContext:
     """The task state tools may read and change. The agent loop owns one per task."""
 
@@ -38,7 +47,7 @@ class ToolContext:
     review: DecideFn
     clarifications: list[tuple[str, str]] = field(default_factory=list)
     library: Library | None = None  # the papers this task has found; None when literature search is off
-    previous_tasks: dict[str, Path] = field(default_factory=dict)  # earlier tasks of the chat session, read-only
+    previous_tasks: dict[str, PreviousTask | Path] = field(default_factory=dict)  # earlier tasks of the session
     sees_images: bool = True  # False for a model whose API drops images, such as deepseek-v4-pro
     skills: dict[str, Any] = field(default_factory=dict)  # the researcher's skills by name (tools/read_skill.Skill)
 

@@ -16,7 +16,7 @@ SPEC: dict[str, Any] = {
     "description": "Open the full text of a paper found by search_papers (if it has an arXiv version) or "
     "listed from the researcher's local library (a PDF, parsed on first read). arXiv papers come from arXiv's HTML, or from the arXiv PDF parsed by "
     "MinerU when there is no HTML; that can take a few minutes, which do not count toward the task's time limit. "
-    "The harness saves the text as task/papers/<id>.txt and returns where it came from, the section outline "
+    "The harness keeps the text for this task as task/papers/<id>.txt and returns where it came from, the section outline "
     "with line numbers, and the figures (and, for PDFs, tables) you can view; read sections with read_file "
     "using offset and limit. Quotes from this text can support citations.",
     "input_schema": {
@@ -53,5 +53,5 @@ def run(ctx: ToolContext, args: dict[str, Any]) -> str:
               else "Figures (view one with view_figure; tables are text in the outline)")  # fmt: skip
     header = "\n".join(line for line in lines[:2] if line.startswith(("# Source:", "# Note:")))
     first = "\n".join(lines[:FIRST_LINES])
-    return (f"[{paper.title}: saved to task/{rel}, {len(lines)} lines. Read sections with read_file.]\n"
+    return (f"[{paper.title}: text in task/{rel}, {len(lines)} lines. Read sections with read_file.]\n"
             f"{header}\n\nOutline:\n{sections}\n\n{listed}:\n{figures}\n\nFirst {FIRST_LINES} lines:\n{first}")  # fmt: skip

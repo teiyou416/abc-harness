@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import json
-
 import pytest
 from doubles.fake_runner import FakeRunner
 from doubles.scripted_model import ScriptedModel, last_tool_result, text_turn, tool_turn
@@ -65,9 +63,8 @@ def test_a_pinned_skill_is_in_every_system_prompt_and_in_the_record(tmp_path):
     write_skill(tmp_path / "skills", "formal-tone", "Use for every answer", "Write formally.")
     result, model = run(tmp_path, [text_turn("Done.")], pinned=["formal-tone"])
     assert all("Write formally." in r["system"] for r in model.requests)
-    manifest = json.loads((result.artifact_dir / "manifest.json").read_text())
-    assert [(s["name"], s["how"]) for s in manifest["skills"]] == [("formal-tone", "pinned")]
-    assert "Skills: `formal-tone` (pinned" in (result.artifact_dir / "report.md").read_text()
+    assert [(s["name"], s["how"]) for s in result.manifest["skills"]] == [("formal-tone", "pinned")]
+    assert "Skills: `formal-tone` (pinned" in result.report
 
 
 def test_the_agent_reads_a_listed_skill_and_the_record_says_so(tmp_path):
@@ -75,8 +72,7 @@ def test_the_agent_reads_a_listed_skill_and_the_record_says_so(tmp_path):
     result, model = run(tmp_path, [tool_turn("read_skill", {"name": "sm-setup"}), text_turn("Done.")])
     assert "Always use 10 seeds." not in model.requests[0]["system"] and "`sm-setup`" in model.requests[0]["system"]
     assert "Always use 10 seeds." in str(last_tool_result(model.calls[1])["content"])
-    manifest = json.loads((result.artifact_dir / "manifest.json").read_text())
-    assert [(s["name"], s["how"]) for s in manifest["skills"]] == [("sm-setup", "read")]
+    assert [(s["name"], s["how"]) for s in result.manifest["skills"]] == [("sm-setup", "read")]
 
 
 def test_an_unknown_skill_is_a_tool_error_listing_the_real_ones(tmp_path):

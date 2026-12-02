@@ -12,9 +12,9 @@ from typing import Any, TextIO
 
 from abc_harness.agent.judge import latest as latest_judgment
 from abc_harness.agent.model import price_for
+from abc_harness.execution import record
 from abc_harness.execution.money import jpy, to_jpy, usd_in_jpy
-from abc_harness.execution.results import folder_of
-from abc_harness.execution.trace import MODEL_CALL_EVENTS, read_trace, summarize_trace
+from abc_harness.execution.trace import MODEL_CALL_EVENTS, summarize_events
 from abc_harness.interfaces.terminal import Animation, Kind, StatusLine, colors_on
 
 Write = Callable[[str], None]
@@ -161,16 +161,20 @@ def _short(value: Any, limit: int = PREVIEW_CHARS) -> str:
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
-def task_summary(task_dir: Path) -> list[str]:
+def folder_summary(folder: Path) -> list[str]:
+    """task_summary for a kept task folder."""
+    return task_summary(record.manifest(folder), record.task_events(folder), record.runs(folder), folder)
+
+
+def task_summary(manifest: dict[str, Any], events: list[dict[str, Any]], records: list[dict[str, Any]],
+                 folder: Path | None) -> list[str]:  # fmt: skip
     """Run statistics for the terminal: time, model calls and tokens, tool calls, and simulation runs.
 
     Experiment results stay in report.md; this is about what the task used, not what it measured.
     """
-    manifest = _read_json(task_dir / "manifest.json") or {}
-    lines = ["", f"── Run statistics of task {manifest.get('task_id', task_dir.name)} ──",
+    lines = ["", f"── Run statistics of task {manifest.get('task_id', '')} ──",
              f"Status: {manifest.get('status')} ({manifest.get('stop_reason')})"]  # fmt: skip
-    records = _read_json(task_dir / "results.json") or []
-    trace = summarize_trace(task_dir / "trace.jsonl") if (task_dir / "trace.jsonl").exists() else {}
+    trace = summarize_events(events) if events else {}
     tokens = trace.get("tokens", {})
     cached = tokens.get("cache_read_input_tokens", 0)
     tokens_in = tokens.get("input_tokens", 0) + cached + tokens.get("cache_creation_input_tokens", 0)
@@ -187,7 +191,7 @@ def task_summary(task_dir: Path) -> list[str]:
                      f"{trace.get('model_latency_seconds', 0):.1f}s waiting for answers; tokens {tokens_in:,} in "
                      f"({cached:,} from cache), {tokens.get('output_tokens', 0):,} out")  # fmt: skip
     if trace.get("model_calls"):
-        lines.append(estimated_cost_line(task_dir / "trace.jsonl", str(manifest.get("model") or "")))
+        lines.append(cost_line(*estimated_cost(events, str(manifest.get("model") or ""))))
     if manifest.get("runner") == "modal" or manifest.get("cloud_usd"):
         limit = (manifest.get("limits") or {}).get("cloud_limit_usd")
         of = f" of {usd_in_jpy(limit)}" if limit is not None else ""
@@ -199,14 +203,13 @@ def task_summary(task_dir: Path) -> list[str]:
     if records:
         done = sum(r.get("status") == "completed" for r in records)
         lines.append(f"Simulation runs: {done} of {len(records)} completed")
-    record = latest_judgment(task_dir)
-    if record:
-        lines += judgment_lines(record)
-    folder = folder_of(task_dir)
+    judged = latest_judgment(folder) if folder is not None else None
+    if judged:
+        lines += judgment_lines(judged)
     if folder is not None:
-        lines.append(f"Results: {folder}/ (answer, report, figures, code); full record in {task_dir}")
+        lines.append(f"Report: {folder / record.REPORT} (evidence in {folder / record.RECORD}/)")
     else:
-        lines.append(f"Report: {task_dir / 'report.md'}")
+        lines.append("Not kept: no simulation run started; the answer goes into the session's session.md.")
     return lines
 
 
@@ -264,7 +267,7 @@ def judgment_lines(record: dict[str, Any]) -> list[str]:
     return lines
 
 
-def estimated_cost(trace_file: Path, default_model: str = "") -> tuple[dict[str, float], set[str], set[str]]:
+def estimated_cost(events: list[dict[str, Any]], default_model: str = "") -> tuple[dict[str, float], set[str], set[str]]:
     """(total per currency, models priced, models without a known price) over every model call, summary calls
     included. Currencies stay apart: a chat session may mix USD-priced and CNY-priced models.
 
@@ -274,7 +277,7 @@ def estimated_cost(trace_file: Path, default_model: str = "") -> tuple[dict[str,
     totals: dict[str, float] = {}
     priced: set[str] = set()
     unknown: set[str] = set()
-    for e in read_trace(trace_file):
+    for e in events:
         if e["event"] in MODEL_CALL_EVENTS:
             _add_call(e, default_model, totals, priced, unknown)
     return totals, priced, unknown
@@ -294,10 +297,6 @@ def _add_call(event: dict[str, Any], default_model: str, totals: dict[str, float
     totals[price.currency] = totals.get(price.currency, 0.0) + price.cost(event.get("usage") or {}, when)
 
 
-def estimated_cost_line(trace_file: Path, default_model: str = "") -> str:
-    return cost_line(*estimated_cost(trace_file, default_model))
-
-
 def cost_line(totals: dict[str, float], priced: set[str], unknown: set[str]) -> str:
     if not priced:
         return f"Estimated cost: unknown (no list price for {', '.join(sorted(unknown))})"
@@ -307,5 +306,3 @@ def cost_line(totals: dict[str, float], priced: set[str], unknown: set[str]) -> 
     return line
 
 
-def _read_json(path: Path) -> Any:
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None

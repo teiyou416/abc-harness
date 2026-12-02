@@ -1,12 +1,13 @@
-"""Writes `report.md`: what was planned, what ran, and what was measured.
+"""Writes `report.md` at the top of a task folder: what was planned, what ran, and what was measured.
 
-Every number in the report comes from `results.json`, and every row links to
-the raw output it was computed from (AGENTS.md hard rule 6).
+Every number in the report comes from `record/results.json`, and every row links to
+the raw output it was computed from (AGENTS.md hard rule 6). The agent's final answer
+is its "Agent summary" section. A task that was not kept gets the same text, held in
+memory for the session.
 """
 
 from __future__ import annotations
 
-import json
 import statistics
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -17,25 +18,24 @@ if TYPE_CHECKING:
 from abc_harness.execution import raw_archive
 from abc_harness.execution.figures import load_index
 from abc_harness.execution.money import usd_in_jpy
+from abc_harness.execution.record import RECORD, read_json
 from abc_harness.literature.library import Library
-from abc_harness.planning.approval import read_decisions
+from abc_harness.planning.approval import Decision
 from abc_harness.planning.plan import Plan, load_plan
 
-ANSWER_FILE = "answer.md"  # the agent's final answer, also shown in report.md under "## Agent summary"
 SUMMARY_HEADING = "## Agent summary"
+ANSWER_START = "<!-- agent answer -->"  # marks where the answer begins and ends, since it may hold ## headings
+ANSWER_END = "<!-- end of agent answer -->"
 
 
-def final_answer(root: Path, report: str) -> tuple[str, str]:
-    """(the agent's final answer, the report without it).
-
-    The answer is answer.md. A task from before answer.md existed falls back to split_summary, which cannot
-    tell where an answer with its own level-two heading ends.
-    """
-    path = root / ANSWER_FILE
-    if not path.exists():
+def final_answer(report: str) -> tuple[str, str]:
+    """(the agent's final answer, the report without it), from the markers around the answer. A report without
+    them falls back to split_summary, which cannot tell where an answer with its own level-two heading ends."""
+    start, end = report.find(ANSWER_START), report.find(ANSWER_END)
+    if start < 0 or end < start:
         return split_summary(report)
-    answer = path.read_text(encoding="utf-8").strip()
-    return answer, report.replace(answer, "", 1) if answer else report
+    answer = report[start + len(ANSWER_START):end].strip()
+    return answer, report[:start] + report[end + len(ANSWER_END):]
 
 
 def split_summary(report: str) -> tuple[str, str]:
@@ -48,21 +48,14 @@ def split_summary(report: str) -> tuple[str, str]:
     return report[start + len(SUMMARY_HEADING):end], report[:start] + report[end:]
 
 
-def write_json(path: Path, data: Any) -> None:
-    path.write_text(json.dumps(data, indent=2, ensure_ascii=False, default=str) + "\n", encoding="utf-8")
-
-
 def format_value(value: float) -> str:
     return f"{value:.4f}" if abs(value) < 1 else f"{value:.1f}"
 
 
-def executed_plans(root: Path) -> list[Plan]:
-    """The plans a task ran, in order: from the manifest's list, or plan.json for a task from before it."""
-    manifest = root / "manifest.json"
-    versions = json.loads(manifest.read_text(encoding="utf-8")).get("executed_plans") if manifest.exists() else None
-    if versions:
-        return [load_plan(root / "plans" / f"{v[:12]}.json") for v in versions]
-    return [load_plan(root / "plan.json")] if (root / "plan.json").exists() else []
+def executed_plans(folder: Path) -> list[Plan]:
+    """The plans a task folder ran, in order."""
+    versions = (read_json(folder / RECORD / "manifest.json") or {}).get("executed_plans") or []
+    return [load_plan(folder / RECORD / "plans" / f"{v[:12]}.json") for v in versions]
 
 
 def metric_columns(plans: list[Plan]) -> list[str]:
@@ -71,21 +64,33 @@ def metric_columns(plans: list[Plan]) -> list[str]:
 
 
 def write_report(
-    artifact_dir: Path,
+    folder: Path | None,
     plan: Plan | None,
     records: list[RunRecord],
     manifest: dict[str, Any],
     summary: str | None = None,
     plans: list[Plan] | None = None,
-) -> None:
-    """`plan` is the one the task ran last (or proposed last); `plans` every plan it ran, if more than one."""
-    if summary and summary.strip():
-        # The answer on its own, so readers need not find where it ends inside report.md: an answer may
-        # contain level-two headings of its own.
-        (artifact_dir / ANSWER_FILE).write_text(summary.strip() + "\n", encoding="utf-8")
-    if plan is None:
-        _write_planless_report(artifact_dir, manifest, summary)
-        return
+    library: Library | None = None,
+    decisions: list[Decision] | None = None,
+) -> str:
+    """Write `folder/report.md` (only the text, for a task without a folder) and return it. `plan` is the one the
+    task ran last (or proposed last); `plans` every plan it ran, if more than one; `library` the papers the task
+    read, for its citations."""
+    record = folder / RECORD if folder is not None else None
+    text = (_planless_report(manifest, summary) if plan is None or record is None
+            else _report(folder, record, plan, records, manifest, summary, plans, library, decisions or []))
+    if folder is not None:
+        (folder / "report.md").write_text(text, encoding="utf-8")
+    return text
+
+
+def _answer(summary: str) -> list[str]:
+    return [SUMMARY_HEADING, "", ANSWER_START, summary.strip(), ANSWER_END, ""]
+
+
+def _report(folder: Path, record: Path, plan: Plan, records: list[RunRecord], manifest: dict[str, Any],
+            summary: str | None, plans: list[Plan] | None, library: Library | None,
+            decisions: list[Decision]) -> str:  # fmt: skip
     lines = [
         f"# {plan.data['title']}",
         "",
@@ -102,7 +107,7 @@ def write_report(
         ),
     ]
     lines += _pdf_parse_line(manifest)
-    lines += _approver_line(artifact_dir, plan.version)
+    lines += _approver_line(decisions, plan.version)
     lines += _cloud_line(manifest)
     lines += _skills_line(manifest)
     if manifest.get("test_double"):
@@ -113,12 +118,7 @@ def write_report(
         lines.append(f"- Researcher's request: {manifest['question']}")
     lines += ["", f"Question: {plan.data['question']}", ""]
     if summary:
-        lines += [
-            SUMMARY_HEADING,
-            "",
-            summary.strip(),
-            "",
-        ]
+        lines += _answer(summary)
 
     lines += ["## Planned versus completed runs", "", "| Configuration | Planned | Completed | Not completed |", "|---|---|---|---|"]
     by_config: dict[str, list[RunRecord]] = {}
@@ -135,8 +135,8 @@ def write_report(
     lines += ["", "## Results", ""]
     lines += [
         ("Each value is the mean over completed runs, with the sample standard deviation and the number of runs. "
-         "Each row of [results.json](results.json) names the metric script used for that run. "
-         "Earlier measurements and their script versions are in [trace.jsonl](trace.jsonl). Metric definitions:"),
+         "Each row of [record/results.json](record/results.json) names the metric script used for that run. "
+         "Earlier measurements and their script versions are in the session's trace.jsonl. Metric definitions:"),
         "",
         *(f"- `{name}`: {definition}" for name, definition in definitions.items()),
         "",
@@ -146,19 +146,20 @@ def write_report(
     for name, cells in metric_rows(records, metrics):
         lines.append(f"| {name} | " + " | ".join(cells) + " |")
 
-    lines += _figures(artifact_dir)
-    lines += _code_changes(artifact_dir, plan, manifest)
-    lines += _citations(artifact_dir, plan)
-    packed = raw_archive.packed(artifact_dir)
+    lines += _figures(folder)
+    lines += _code_changes(folder, record, plan, manifest)
+    lines += _citations(library, plan)
+    packed = raw_archive.packed(record)
+    archive = f"{RECORD}/{raw_archive.ARCHIVE}"
     lines += ["", "## Simulation runs", "", "| Run | Status | " + " | ".join(metrics) + " | Raw output | Changes |"]
     lines.append("|---|---|" + "---|" * len(metrics) + "---|---|")
     for r in records:
         metric_cells = [format_value(r.metrics[m]) if m in r.metrics else "-" for m in metrics]
         status = r.status if not r.error else f"{r.status}: {r.error}"
         names = ", ".join(Path(f).name for f in r.raw_files)
-        raw = (f"{names} in [{raw_archive.ARCHIVE}]({raw_archive.ARCHIVE})" if packed and names
-               else ", ".join(f"[{Path(f).name}]({f})" for f in r.raw_files) or "-")
-        diff = f"[diff]({r.diff_file})" if r.diff_file else "-"
+        raw = (f"{names} in [{archive}]({archive})" if packed and names
+               else ", ".join(f"[{Path(f).name}]({RECORD}/{f})" for f in r.raw_files) or "-")
+        diff = f"[diff]({RECORD}/{r.diff_file})" if r.diff_file else "-"
         lines.append(f"| {r.run_id} | {status} | " + " | ".join(metric_cells) + f" | {raw} | {diff} |")
 
     scripts = {r.metric_script for r in records if r.plan_version == plan.version and r.metric_script}
@@ -171,16 +172,16 @@ def write_report(
         else "Rerun the approved plan:",
         "",
         "```bash",
-        f"uv run abc-harness run {manifest.get('plan_file') or artifact_dir / 'plan.json'}"
-        + (f" --metrics {artifact_dir / script}" if script else ""),
+        f"uv run abc-harness run {manifest.get('plan_file') or f'{record}/plans/{plan.short_version}.json'}"
+        + (f" --metrics {record}/{script}" if script else ""),
         "```",
         "",
-        ("Recalculate a run's metrics: run the metric script named in its row of `results.json` in the plot image, "
-         "with `raw/<run_id>/` at /data and an empty /out; it writes /out/metrics.json."
-         + (f" Unpack that folder first: `tar -xzf {raw_archive.ARCHIVE} raw/<run_id>`." if packed else "")),
+        ("Recalculate a run's metrics: run the metric script named in its row of `record/results.json` in the plot "
+         "image, with `raw/<run_id>/` at /data and an empty /out; it writes /out/metrics.json."
+         + (f" Unpack that folder first: `tar -xzf {archive} -C record raw/<run_id>`." if packed else "")),
         "",
     ]
-    (artifact_dir / "report.md").write_text("\n".join(lines), encoding="utf-8")
+    return "\n".join(lines)
 
 
 def metric_stats(records: list[RunRecord], metric: str) -> tuple[float | None, float | None, int]:
@@ -229,40 +230,37 @@ def _skills_line(manifest: dict[str, Any]) -> list[str]:
     return [f"- Skills: {named}"]
 
 
-def _approver_line(artifact_dir: Path, plan_version: str) -> list[str]:
+def _approver_line(decisions: list[Decision], plan_version: str) -> list[str]:
     """Say so when someone other than the researcher approved the plan, as a tuning run's script does."""
-    approvals = [d for d in read_decisions(artifact_dir) if d.plan_version == plan_version and d.decision == "approve"]
+    approvals = [d for d in decisions if d.plan_version == plan_version and d.decision == "approve"]
     if approvals and approvals[-1].decided_by != "researcher":
         return [f"- **Approved by {approvals[-1].decided_by}, not by the researcher.**"]
     return []
 
 
-def _write_planless_report(artifact_dir: Path, manifest: dict[str, Any], summary: str | None) -> None:
+def _planless_report(manifest: dict[str, Any], summary: str | None) -> str:
     """Report for a task that never executed a plan: rejected, stopped, or ended by the agent."""
     lines = [
         "# Task without an executed plan",
         "",
         f"- Task: `{manifest['task_id']}`",
         f"- Status: **{manifest['status']}** ({manifest['stop_reason']})",
-        f"- Plan versions proposed: {len(manifest.get('plan_versions', []))} (see `plans/` and `approvals.jsonl`)",
+        f"- Plan versions proposed: {len(manifest.get('plan_versions', []))}",
         "- No simulation run was started.",
     ]
     lines += _skills_line(manifest)
     lines += _cloud_line(manifest)
     lines += _pdf_parse_line(manifest)
-    if (artifact_dir / "sandbox").exists():
-        lines.append("- The agent ran sandbox commands (`sandbox/`) and edited source (`workspace/edited/`); "
-                     "they are not results.")  # fmt: skip
     if manifest.get("question"):
         lines.append(f"- Researcher's request: {manifest['question']}")
     if summary:
-        lines += ["", "## Agent summary", "", summary.strip()]
-    (artifact_dir / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        lines += ["", *_answer(summary)]
+    return "\n".join(lines) + "\n"
 
 
-def _citations(artifact_dir: Path, plan: Plan) -> list[str]:
-    """Each citation with what the harness found for it, recomputed from the task's artifacts."""
-    library = Library.load(artifact_dir)
+def _citations(library: Library | None, plan: Plan) -> list[str]:
+    """Each citation with what the harness found for it, from the papers the task read."""
+    library = library or Library(None)
     citations = plan.data.get("citations") or []
     if not citations and not library.searches:
         return []
@@ -276,24 +274,24 @@ def _citations(artifact_dir: Path, plan: Plan) -> list[str]:
             continue
         if "quote" in c:
             where = library.locate(c["paper"], c["quote"])
-            found = f"quote found in {where}" if where else "**quote not found in the saved text**"
+            found = f"quote found in {where}" if where else "**quote not found in the text the task read**"
         else:
             saved = next((v for k, v in library.viewed.get(c["paper"], {}).items()
                           if k.lower() == c["figure"].strip().lower()), None)  # fmt: skip
-            images = ", ".join(f"[image]({rel})" for rel in saved) if saved else "**figure not viewed**"
+            images = f"viewed ({', '.join(saved)})" if saved else "**figure not viewed**"
             found = f"_figure reading: read off the figure by the model, approximate, not checked against text_; {images}"
         lines.append(f"- **{c['supports']}**: [{paper.title}]({paper.url}) ({paper.year or 'n.d.'}, "
                      f"{paper.venue or 'venue unknown'}): {evidence} ({found}{_text_source(library, c['paper'])})")  # fmt: skip
     if not citations:
         lines.append("The plan cites no paper.")
-    texts = "; full texts and viewed figures in `papers/`" if library.full_texts else ""
-    lines += ["", f"{len(library.searches)} searches found {len(library.papers)} papers, all listed in `literature.json`{texts}."]
+    lines += ["", (f"{len(library.searches)} searches found {len(library.papers)} papers, all listed in "
+                   f"[record/literature.json]({RECORD}/literature.json) with the source of each full text read.")]
     return lines
 
 
-def _figures(artifact_dir: Path) -> list[str]:
+def _figures(folder: Path) -> list[str]:
     """Each figure the agent drew, with its caption and links to the script and the vector file."""
-    index = load_index(artifact_dir)
+    index = load_index(folder)
     if not index:
         return []
     lines = ["", "## Figures", "",
@@ -320,50 +318,40 @@ def _text_source(library: Library, paper_id: str) -> str:
     source = library.sources.get(paper_id, {})
     if source.get("kind") != "pdf":
         return ""
-    return f"; full text machine-recognized from [the PDF]({source['pdf']}) by MinerU, so it may differ from the paper"
+    return f"; full text machine-recognized from the PDF ({source['pdf']}) by MinerU, so it may differ from the paper"
 
 
-def _code_changes(artifact_dir: Path, plan: Plan, manifest: dict[str, Any]) -> list[str]:
-    """The agent's edits, the validation check that gated the experiment, and the sandbox commands it ran."""
+def _code_changes(folder: Path, record: Path, plan: Plan, manifest: dict[str, Any]) -> list[str]:
+    """The agent's edits and the validation check that gated the experiment."""
     change = plan.code_change if not plan.legacy else None
     if not change:
         return []
     lines = ["", "## Code changes and validation", ""]
     sha = change["source_snapshot"]
-    diff = f"changes/code-{sha[:12]}.diff"
+    diff = f"{RECORD}/code/snapshot-{sha[:12]}.diff"
     lines.append(f"Code change: {change['description']}")
     if manifest.get("source_snapshot") != sha:
         lines.append(f"The plan's source snapshot `{sha[:12]}` never ran, so no diff was saved for it.")
     else:
         lines.append(f"The runs used source snapshot `{sha[:12]}`, which changes "
                      f"{', '.join(f'`{f}`' for f in change['files'])}. Full diff against the pinned revision: "
-                     f"[{diff}]({diff}). Export the source with `uv run abc-harness export {artifact_dir}`.")  # fmt: skip
+                     f"[{diff}]({diff}). Export the source with `uv run abc-harness export {folder}`.")  # fmt: skip
     check = plan.validation
-    result_path = artifact_dir / "validation.json"
+    validations = (read_json(record / "results.json") or {}).get("validations")
+    result = next((v for v in reversed(validations or []) if v.get("plan_version") == plan.version), None)
     if check is None:
         lines += ["", ("**No validation check: the edited source was not validated.** Its results rest on the "
                        "agent's code alone; read the diff before relying on them.")]
     else:
         lines += ["", f"Validation check: {check.get('description', '')}"]
-    if check is not None and result_path.exists():
-        result = json.loads(result_path.read_text(encoding="utf-8"))
+    if check is not None and result is not None:
         verdict = "**passed**" if result["passed"] else "**failed**"
-        if "expected" in result:  # a task from before validation scripts
-            mean = "no data" if result["mean"] is None else format_value(result["mean"])
-            lines += ["", (f"Mean {result['metric']} over {result['n']} of {result['planned']} validation runs: {mean}; "
-                           f"required {result['expected']} ± {result['tolerance']}: {verdict}. "
-                           "Runs and raw output: [validation.json](validation.json).")]  # fmt: skip
-        else:
-            script = result["check_script"]
-            ran = f"[the check script]({script})" if script else "the check script"
-            lines += ["", (f"{result['n']} of {result['planned']} validation runs completed; {ran}: {verdict}. "
-                           "Runs, raw output, and the script's output: [validation.json](validation.json).")]  # fmt: skip
-            if result.get("output"):
-                lines += ["", "```text", result["output"], "```"]
+        script = result["check_script"]
+        ran = f"[the check script]({RECORD}/{script})" if script else "the check script"
+        lines += ["", (f"{result['n']} of {result['planned']} validation runs completed; {ran}: {verdict}. "
+                       f"Runs, raw output, and the script's output: [record/results.json]({RECORD}/results.json).")]  # fmt: skip
+        if result.get("output"):
+            lines += ["", "```text", result["output"], "```"]
     elif check is not None and manifest.get("source_snapshot") == sha:
         lines += ["", "The validation check did not finish."]
-    logs = sorted((artifact_dir / "sandbox").glob("*.log")) if (artifact_dir / "sandbox").exists() else []
-    if logs:
-        lines += ["", (f"The agent ran {len(logs)} playground commands to read, change and try the code "
-                       "([sandbox/](sandbox/)); their output is not a result.")]  # fmt: skip
     return lines

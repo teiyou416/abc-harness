@@ -22,7 +22,6 @@ from abc_harness.agent.loop import run_agent_task
 from abc_harness.execution.export import ExportError, export_task
 from abc_harness.execution.limits import Budget
 from abc_harness.execution.runner import RunnerError, RunOutcome
-from abc_harness.execution.trace import read_trace
 from abc_harness.planning.plan import Plan, PlanError, validate_plan
 
 STRATEGY = "Models/Bitcoin/Strategy.py"
@@ -141,22 +140,24 @@ def test_agent_changes_tries_validates_and_runs_both_sources(tmp_path):
     assert seen == {validation: True, "selfish__seed-1": True, "selfish__seed-2": True,
                     "honest__seed-1": False, "honest__seed-2": False}  # fmt: skip
     assert runner.runs[0] == validation and validation.endswith("__seed-7")
-    d = result.artifact_dir
-    plan = json.loads((d / "plan.json").read_text())
+    d, rec = result.folder, result.folder / "record"
+    plan = json.loads((rec / "plans" / f"{result.manifest['plan_version'][:12]}.json").read_text())
     sha = plan["code_change"]["source_snapshot"]
     assert plan["code_change"]["files"] == [STRATEGY] and validation.endswith(f"-{sha[:8]}__seed-7")
-    diff = (d / "changes" / f"code-{sha[:12]}.diff").read_text()
+    diff = (rec / "code" / f"snapshot-{sha[:12]}.diff").read_text()
     assert f"--- /dev/null\n+++ b/src/{STRATEGY}" in diff and "+SELFISH = True" in diff
-    assert "$ ls /work/src/blocksim" in (d / "sandbox" / "001.log").read_text()
-    assert json.loads((d / "validation.json").read_text())["passed"] is True
+    assert (rec / "code" / f"snapshot-{sha[:12]}.tar.gz").is_file()  # the snapshot's changed files
+    assert json.loads((rec / "results.json").read_text())["validations"][-1]["passed"] is True
     report = (d / "report.md").read_text()
-    assert "## Code changes and validation" in report and "**passed**" in report and "not a result" in report
-    events = [e["event"] for e in read_trace(d / "trace.jsonl")]
+    assert "## Code changes and validation" in report and "**passed**" in report
+    events = [e["event"] for e in result.events]
     assert events.index("sandbox_finished") < events.index("snapshot_used") < events.index("validation_finished")
-    archive = export_task(d)
+    # Export rebuilds the snapshot from the original source and its changed files, checked against its hash.
+    archive = export_task(d, runner, tmp_path / "runs" / ".cache" / "export")
     with tarfile.open(archive) as tar:
         names = tar.getnames()
-    assert f"src/{STRATEGY}" in names and f"changes/code-{sha[:12]}.diff" in names and "validation.json" in names
+        assert tar.extractfile(f"src/{STRATEGY}").read().decode() == "SELFISH = True\n"
+    assert f"snapshot-{sha[:12]}.diff" in names and "report.md" in names
 
 
 def test_the_review_shows_the_diff_and_the_playground_closes_while_it_waits(tmp_path):
@@ -207,15 +208,15 @@ def test_runs_use_the_approved_snapshot_not_later_playground_changes(tmp_path):
     result, _, _ = run(steps, tmp_path, runner)
     assert result.status == "completed", result.stop_reason
     assert set(seen.values()) == {"SELFISH = True\n"}
-    with tarfile.open(export_task(result.artifact_dir)) as tar:
+    with tarfile.open(export_task(result.folder, FakeRunner(), tmp_path / "runs" / ".cache" / "export")) as tar:
         assert tar.extractfile(f"src/{STRATEGY}").read().decode() == "SELFISH = True\n"
-    # The later playground change never ran; the playground is working state, removed when the task ends.
-    assert not (result.artifact_dir / "workspace" / "playground").exists()
+    # The later playground change never ran; the workspace is working state, removed when the task ends.
+    assert not (tmp_path / "runs" / ".cache" / "tmp" / result.task_id).exists()
 
 
 def test_a_snapshot_changed_behind_the_harness_s_back_does_not_run(tmp_path):
     def tamper(messages):
-        snapshots = next((tmp_path / "runs").glob("*/workspace/snapshots"))  # runs/ also holds .cache/
+        snapshots = next((tmp_path / "runs" / ".cache" / "tmp").glob("*/workspace/snapshots"))
         target = next(p for p in snapshots.iterdir() if p.name != ".staging")
         (target / STRATEGY).write_text("tampered\n")
         return run_last_proposed_after_tools(messages)
@@ -235,8 +236,8 @@ def test_failed_validation_stops_the_task_before_any_configuration(tmp_path):
     assert "validation check failed: mean node0_block_share 0.625, required 0.33 ± 0.02" in result.stop_reason
     assert len(runner.runs) == 1 and runner.runs[0].startswith("validation-")
     assert all(r.status == "missing" for r in result.runs)
-    assert "the check script]" in (result.artifact_dir / "report.md").read_text()
-    assert "**failed**" in (result.artifact_dir / "report.md").read_text()
+    assert "the check script]" in (result.folder / "report.md").read_text()
+    assert "**failed**" in (result.folder / "report.md").read_text()
 
 
 EVENT_CHECK = """import json, os, sys
@@ -255,9 +256,9 @@ def test_a_check_script_reads_raw_output_and_its_reason_stops_the_task(tmp_path)
     assert result.status == "failed" and "published its private chain one block early" in result.stop_reason
     assert "__seed-7: seed 7, files [" in result.stop_reason and "params.json" in result.stop_reason
     assert len(runner.runs) == 1
-    validation = json.loads((result.artifact_dir / "validation.json").read_text())
-    assert validation["passed"] is False and validation["check_script"].startswith("analysis/validation-")
-    assert "one block early" in (result.artifact_dir / "report.md").read_text()
+    validation = json.loads((result.folder / "record" / "results.json").read_text())["validations"][-1]
+    assert validation["passed"] is False and validation["check_script"].startswith("code/validation-")
+    assert "one block early" in (result.folder / "report.md").read_text()
 
 
 def test_older_plans_load_as_legacy():
@@ -283,7 +284,7 @@ def test_only_regular_files_come_back(tmp_path):
              lambda m: text_turn(last_tool_result(m)["content"])]  # fmt: skip
     result, _, model = run(steps, tmp_path)
     assert "[not saved, only regular files are: src/blocksim/link.py]" in said(model, 1)
-    assert not (result.artifact_dir / "workspace" / "playground" / "src" / "blocksim" / "link.py").exists()
+    assert result.folder is None and not (tmp_path / "runs" / ".cache" / "tmp" / result.task_id).exists()
 
 
 def test_playground_time_counts_toward_the_task_limit(tmp_path):
@@ -294,7 +295,7 @@ def test_playground_time_counts_toward_the_task_limit(tmp_path):
     result, runner, _ = run(steps, tmp_path, runner, budget=Budget(time_limit_seconds=5, clock=clock))
     assert result.status == "stopped_by_limit"
     assert "sandbox command 1" in result.stop_reason
-    assert "partial output" in (result.artifact_dir / "sandbox" / "001.log").read_text()
+    assert "partial output" in next(e for e in result.events if e["event"] == "sandbox_finished")["output_tail"]
 
 
 def test_a_playground_the_runner_loses_is_a_tool_error_the_agent_can_recover_from(tmp_path):
@@ -320,7 +321,7 @@ def test_a_plan_without_a_code_change_runs_as_before(tmp_path):
              text_turn("ok")]  # fmt: skip
     result, runner, _ = run(steps, tmp_path)
     assert result.status == "completed" and runner.runs == ["base__seed-1", "base__seed-2"]
-    assert not (result.artifact_dir / "validation.json").exists()
+    assert json.loads((result.folder / "record" / "results.json").read_text())["validations"] == []
 
 
 def test_the_validation_checks_parameters_are_checked_before_review(tmp_path):
@@ -337,21 +338,21 @@ def test_a_code_change_without_a_validation_check_runs_unvalidated_and_says_so(t
     result, runner, _ = run(coding_steps(plan), tmp_path)
     assert result.status == "completed", result.stop_reason
     assert not any(r.startswith("validation") for r in runner.runs) and len(runner.runs) == 4
-    d = result.artifact_dir
-    assert not (d / "validation.json").exists()
+    d = result.folder
+    assert json.loads((d / "record" / "results.json").read_text())["validations"] == []
     assert "**No validation check: the edited source was not validated.**" in (d / "report.md").read_text()
 
 
 def test_export_refuses_a_task_that_ran_no_plan(tmp_path):
     steps = [change(), tool_turn("propose_plan", edit_plan()), text_turn("ok")]
-    result, _, _ = run(steps, tmp_path)
-    with pytest.raises(ExportError, match="no plan ran"):
-        export_task(result.artifact_dir)
+    result, runner, _ = run(steps, tmp_path, review=lambda plan: ("reject", "no"))
+    assert result.folder is None  # a rejected plan leaves no task folder to export from
+    with pytest.raises(ExportError, match="not a task folder"):
+        export_task(tmp_path / "runs", runner, tmp_path / "runs" / ".cache" / "export")
 
 
 def test_what_the_agent_reads_in_the_playground_is_kept_whole_for_the_judge(tmp_path):
     steps = [tool_turn("run_command", {"command": "printf '%03000d' 7"}), text_turn("ok")]
     result, _, _ = run(steps, tmp_path)
-    call = next(e for e in read_trace(result.artifact_dir / "trace.jsonl")
-                if e["event"] == "tool_call" and e["tool"] == "run_command")  # fmt: skip
+    call = next(e for e in result.events if e["event"] == "tool_call" and e["tool"] == "run_command")
     assert call["result"].count("0") >= 2999 and call["result"].rstrip().endswith("7")  # not cut at 2,000 characters

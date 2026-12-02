@@ -19,7 +19,7 @@ from doubles.scripted_model import (
 from abc_harness.agent.loop import run_agent_task
 from abc_harness.agent.secrets import Secrets
 from abc_harness.execution.limits import Budget
-from abc_harness.execution.trace import read_trace, summarize_trace
+from abc_harness.execution.trace import summarize_events
 from abc_harness.planning.approval import read_decisions
 
 SECRET = "sk-ant-test-secret-value-0123456789"
@@ -76,9 +76,9 @@ def test_approved_plan_runs_and_summary_reaches_the_report(tmp_path):
     assert runner.runs == ["slow__seed-1", "slow__seed-2", "fast__seed-1", "fast__seed-2"]
     run_result = json.loads(last_tool_result(model.calls[-1])["content"])
     assert run_result["configurations"]["fast"]["metrics"]["orphan_rate"] == {"mean": 0.25, "stdev": 0.0, "n": 2}
-    report = (result.artifact_dir / "report.md").read_text()
+    report = (result.folder / "report.md").read_text()
     assert "## Agent summary" in report and "The fast configuration produced orphans." in report
-    summary = summarize_trace(result.artifact_dir / "trace.jsonl")
+    summary = summarize_events(result.events)
     assert summary["model_calls"] == 5
     assert summary["tool_calls"] == {"describe_simulator": 1, "propose_plan": 1, "run_command": 1, "run_plan": 1}
 
@@ -104,8 +104,9 @@ def test_revision_needs_fresh_approval_and_old_version_cannot_run(tmp_path):
     assert refused["is_error"] and "not approved" in refused["content"]
     assert result.status == "completed"
     assert len(runner.runs) == 6
-    assert [d.decision for d in read_decisions(result.artifact_dir)] == ["revise", "approve"]
-    assert len(list((result.artifact_dir / "plans").glob("*.json"))) == 2
+    # The change request came before the task had a folder; it was written there at the approval, before it.
+    assert [d.decision for d in read_decisions(result.folder / "record")] == ["revise", "approve"]
+    assert len(list((result.folder / "record" / "plans").glob("*.json"))) == 2
 
 
 def test_rejection_ends_the_task_without_another_model_call(tmp_path):
@@ -114,7 +115,7 @@ def test_rejection_ends_the_task_without_another_model_call(tmp_path):
     assert result.status == "rejected"
     assert len(model.calls) == 1
     assert runner.runs == [] and runner.exports == []
-    assert not (result.artifact_dir / "workspace").exists()
+    assert result.folder is None
 
 
 def test_invalid_plan_is_refused_before_the_researcher_sees_it(tmp_path):
@@ -156,7 +157,7 @@ def test_waiting_for_an_answer_does_not_count_as_active_time(tmp_path):
     model = ScriptedModel([tool_turn("ask_researcher", {"question": "How many nodes?"}), text_turn("Thanks.")])
     budget = Budget(time_limit_seconds=10, clock=clock)
     result, _ = run(model, decisions(), tmp_path, ask=slow_answer, budget=budget)
-    manifest = json.loads((result.artifact_dir / "manifest.json").read_text())
+    manifest = result.manifest
     assert result.status == "not_executed"
     assert manifest["waiting_seconds"] == 5000
     assert last_tool_result(model.calls[1])["content"] == "Use 300 nodes."
@@ -185,10 +186,10 @@ def test_secrets_never_reach_the_trace(tmp_path):
     secrets = Secrets({"ANTHROPIC_API_KEY": SECRET})
     model = ScriptedModel([text_turn(f"echoing {SECRET} by mistake")])
     result, _ = run(model, decisions(), tmp_path, redact=secrets.redact)
-    trace_text = (result.artifact_dir / "trace.jsonl").read_text()
-    assert SECRET not in trace_text
+    trace_text = result.trace_path.read_text() + (result.trace_path.parent / "session.md").read_text()
+    assert SECRET not in result.trace_path.read_text()
     assert "[REDACTED]" in trace_text
-    assert read_trace(result.artifact_dir / "trace.jsonl")[-1]["event"] == "task_finished"
+    assert result.events[-1]["event"] == "task_finished"
 
 
 def test_model_call_gets_only_the_remaining_time(tmp_path):
@@ -205,7 +206,7 @@ def test_final_answer_after_the_limit_does_not_complete_the_task(tmp_path):
     model = ScriptedModel([text_turn("All done.")], clock=clock, seconds_per_call=10)
     result, _ = run(model, decisions(), tmp_path, budget=Budget(time_limit_seconds=10, clock=clock))
     assert result.status == "stopped_by_limit"
-    events = [e["event"] for e in read_trace(result.artifact_dir / "trace.jsonl")]
+    events = [e["event"] for e in result.events]
     assert "model_call" in events and "limit_reached" in events
 
 
@@ -228,8 +229,8 @@ def test_a_failure_while_the_task_is_set_up_still_ends_the_task_with_a_report(tm
 
     result, _ = run(ScriptedModel([]), decisions(), tmp_path, runner=NoDocker())
     assert result.status == "failed" and "FileNotFoundError" in result.stop_reason
-    assert (result.artifact_dir / "report.md").exists()
-    assert read_trace(result.artifact_dir / "trace.jsonl")[-1]["event"] == "task_finished"
+    assert "FileNotFoundError" in result.report
+    assert result.events[-1]["event"] == "task_finished"
 
 
 
@@ -256,5 +257,5 @@ def test_auto_mode_approves_without_asking_and_says_so(tmp_path):
     result, runner = run(model, AutoApprove(AUTO_MODE, show=shown.append), tmp_path)
     assert result.status == "completed", result.stop_reason
     assert len(runner.runs) == 4 and "Approved by auto mode, without your review." in shown[0]
-    assert read_decisions(result.artifact_dir)[-1].decided_by == AUTO_MODE
-    assert "Approved by auto mode, not by the researcher" in (result.artifact_dir / "report.md").read_text()
+    assert read_decisions(result.folder / "record")[-1].decided_by == AUTO_MODE
+    assert "Approved by auto mode, not by the researcher" in (result.folder / "report.md").read_text()

@@ -34,6 +34,7 @@ RUN mkdir -p /opt/blocksim/src \
  && tar -xzf /tmp/blocksim.tar.gz -C /opt/blocksim/src --strip-components=1 \
  && rm /tmp/blocksim.tar.gz \
  && find /opt/blocksim/src -name '*.pyc' -delete \
+ && rm /opt/blocksim/src/Models/Ethereum/Distribution/Data_sets.xlsx \
  && echo "${BLOCKSIM_COMMIT}" > /opt/blocksim/REVISION
 
 COPY blocksim/xlsx_to_csv.py /opt/abc/xlsx_to_csv.py

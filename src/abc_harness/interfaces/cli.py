@@ -22,7 +22,7 @@ from abc_harness.agent.model import (
     closest_effort,
     make_model,
 )
-from abc_harness.agent.secrets import Secrets, default_env_file
+from abc_harness.agent.secrets import Secrets, default_env_file, save_env_values
 from abc_harness.execution.export import ExportError, export_task
 from abc_harness.execution.limits import (
     DEFAULT_CLOUD_LIMIT_USD,
@@ -65,7 +65,8 @@ DEFAULT_LIBRARY_DIR = Path("papers")
 DEFAULT_SKILLS_DIR = Path("skills")
 IMAGE_VERSIONS_DOC = Path("docs/image-versions.md")
 TUNE_AGENT = ("deepseek-flash", "high")  # the agent of the current tuning series (docs/test/tuning.md)
-# The researcher's defaults in .env, read but never written by the harness; --model and --effort override them.
+# The researcher's defaults in .env; the first-run key setup writes the model, nothing else writes either. --model
+# and --effort override them.
 MODEL_SETTING, EFFORT_SETTING = "ABC_HARNESS_MODEL", "ABC_HARNESS_EFFORT"
 ENV_FILE_HELP = "file holding API keys (default: .env here if it exists, else ~/.abc/.env)"
 RUNNER_SETTING, RUNNERS, DEFAULT_RUNNER = "ABC_HARNESS_RUNNER", ("docker", "modal"), "modal"
@@ -467,8 +468,8 @@ def make_runner(args: argparse.Namespace) -> Any:
 
 def default_model(args: argparse.Namespace, secrets: Secrets) -> tuple[str, str]:
     """The model and effort a command uses: --model and --effort if given, else the researcher's defaults in
-    .env (MODEL_SETTING, EFFORT_SETTING), else the harness's. Nothing writes these settings; /model in chat
-    changes the model for that chat only."""
+    .env (MODEL_SETTING, EFFORT_SETTING), else the harness's. Only the first-run key setup writes the model;
+    /model in chat changes the model for that chat only."""
     name = args.model or (secrets.get(MODEL_SETTING) if secrets.has(MODEL_SETTING) else DEFAULT_MODEL)
     effort = args.effort or (secrets.get(EFFORT_SETTING).lower() if secrets.has(EFFORT_SETTING) else DEFAULT_EFFORT)
     if name not in MODELS:
@@ -503,10 +504,24 @@ def offer_key_setup(args: argparse.Namespace, interactive: bool | None = None) -
     if not (sys.stdin.isatty() and sys.stdout.isatty() if interactive is None else interactive):
         return
     missing = missing_keys(args)
-    if missing:
-        from abc_harness.interfaces.key_setup import ask_for_keys
+    if not missing:
+        return
+    from abc_harness.interfaces.key_setup import ask_for_keys, choose_model
 
-        ask_for_keys(missing, args.env_file)
+    settings: dict[str, str] = {}
+    if args.command in ("ask", "chat") and not args.model:
+        secrets = Secrets.load(args.env_file, names=(MODEL_SETTING,))
+        if not secrets.has(MODEL_SETTING) and MODELS[DEFAULT_MODEL].provider.key_name in missing:
+            # First run: let the researcher pick a model before asking for its provider's key.
+            name = choose_model([(n, s.provider.name) for n, s in MODELS.items()], DEFAULT_MODEL)
+            if name is None:
+                return
+            args.model, settings = name, {MODEL_SETTING: name}
+            missing = missing_keys(args)
+    if missing:
+        ask_for_keys(missing, args.env_file, settings=settings)
+    elif settings:
+        save_env_values(args.env_file, settings)
 
 
 def _key_lookup(secrets: Secrets) -> Callable[[str], str | None]:

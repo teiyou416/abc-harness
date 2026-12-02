@@ -2,7 +2,8 @@
 `.env` instead of stopping with an error.
 
 Only the keys the command will use are asked for: the selected model's provider key, and the Modal token when
-the runner is Modal. Input shows as dots in a framed box, is kept in no history, and goes
+the runner is Modal. When ask or chat lacks its model key and the researcher has not chosen a model, it first
+asks which model to use and saves that choice as the default. Input shows as dots in a framed box, is kept in no history, and goes
 only to `.env` (AGENTS.md hard rule 5).
 """
 
@@ -53,17 +54,44 @@ def read_masked(label: str) -> str:
     return app.run()
 
 
+def choose_model(
+    models: list[tuple[str, str]],
+    default: str,
+    read: Callable[[str], str] = input,
+    show: Callable[[str], None] = print,
+) -> str | None:
+    """Ask which model to use, from `models` as (name, provider) pairs. Enter takes `default`; a number or a
+    name picks one. Returns None when the researcher interrupts or gives an answer that is not on the list."""
+    show("Choose the model for ask and chat (saved as your default; /model in chat or --model changes it later):")
+    for i, (name, provider) in enumerate(models, 1):
+        show(f"  {i:>2}. {name:<26} {provider}{'  (default)' if name == default else ''}")
+    try:
+        answer = read(f"Model [Enter for {default}]: ").strip()
+    except (EOFError, KeyboardInterrupt):
+        return None
+    if not answer:
+        return default
+    names = [name for name, _ in models]
+    if answer.isdigit() and 1 <= int(answer) <= len(names):
+        return names[int(answer) - 1]
+    if answer in names:
+        return answer
+    show(f"{answer!r} is not on the list; nothing was saved.")
+    return None
+
+
 def ask_for_keys(
     names: list[str],
     env_file: Path,
     read_secret: Callable[[str], str] = read_masked,
     show: Callable[[str], None] = print,
+    settings: dict[str, str] | None = None,
 ) -> bool:
-    """Ask for each missing key and save them all to `env_file`. Returns False, saving nothing, when the
-    researcher leaves one empty or interrupts."""
+    """Ask for each missing key and save them all to `env_file`, together with `settings` (such as the chosen
+    model). Returns False, saving nothing, when the researcher leaves one empty or interrupts."""
     show(f"This command needs {len(names)} key(s) that {env_file} does not have yet. "
          "Paste each one (it shows as dots); leave one empty to cancel.")  # fmt: skip
-    values: dict[str, str] = {}
+    values: dict[str, str] = dict(settings or {})
     for name in names:
         show(f"\n{name}: from {WHERE.get(name, 'the provider')}")
         try:

@@ -42,7 +42,7 @@ table or stay within a layer. Planning and literature are peers. The
 | Entry | [`interfaces/chat.py`](../src/abc_harness/interfaces/chat.py) | Interactive prompt, slash commands, skill selection and interrupts. |
 | Entry | [`interfaces/tuning.py`](../src/abc_harness/interfaces/tuning.py) | Load and filter tuning tasks, approve plans, collect scores and trace statistics. |
 | Entry | [`interfaces/console.py`](../src/abc_harness/interfaces/console.py) | What to say about each trace event, task summary and estimated costs. |
-| Entry | [`interfaces/key_setup.py`](../src/abc_harness/interfaces/key_setup.py) | First-run prompt for the keys a command lacks; saves them to `.env`. |
+| Entry | [`interfaces/key_setup.py`](../src/abc_harness/interfaces/key_setup.py) | First-run prompt for the model (when none is set) and the keys a command lacks; saves them to `.env`. |
 | Entry | [`interfaces/terminal.py`](../src/abc_harness/interfaces/terminal.py) | How the terminal looks: color switch, palette by line kind, the animated status line, the chat's opening coin. Knows nothing about trace events. |
 | Entry | [`__init__.py`](../src/abc_harness/__init__.py) | CLI entry point. |
 | Agent | [`agent/loop.py`](../src/abc_harness/agent/loop.py) | The agent loop: call the model, run the requested tools, compress the context at the soft limit. |

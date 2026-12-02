@@ -441,14 +441,26 @@ in `tune-20261127-004948`. The sandbox change is not why:
 From here on every run uses [test set 1](testset_1.md)
 (`examples/tuning/testset_1.toml`: Q1 to Q6, P1 to P3, C1, C2), with
 deepseek-flash at effort high and the judge deepseek-v4-pro. Its rows do not
-compare with the test set 0 runs above.
+compare with the test set 0 runs above. Runs from `tune-20261127-204016` to
+`tune-20261130-134306` that are not listed were quick trials, kept only in
+`runs/tuning/`. On 2026-12-02 the task directories of every run through
+`tune-20261201-224410` were removed with `abc-harness clean --tuning`; each
+run's `summary.md` and `results.jsonl` remain, so the Task directory columns
+below name folders that no longer exist.
 
 | Run | Commit | Change under test | Tasks | Mean score | Questions | Parameter | Code | Calls | Active | Cost (JPY) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | `tune-20261127-155100` | `198625c` | questions only, first run | Q1-Q6 | 8.3 | 8.3 | - | - | 5 | 0.4 min | 1.2 |
 | `tune-20261127-160831` | `e47cecf` | judge sees the whole of what the agent read | Q1-Q6 | 9.2 | 9.2 | - | - | 5 | 0.4 min | 1.3 |
 | `tune-20261127-201727` | `62450ec` | stop reading once a card or paper answers | Q1-Q6 | 10.0 | 10.0 | - | - | 4 | 0.3 min | 0.5 |
+| `tune-20261130-212901` | `6342f05` | deepseek-v4-pro agent (not flash), C1 only | C1 | 8.0 | - | - | 8.0 | 16 | 29.8 min | 36.5 |
 | `tune-20261201-002837` | `c46fe64` | deepseek-v4-pro agent (not flash), C2 only | C2 | 10.0 | - | - | 10.0 | 28 | 29.8 min | 53.6 |
+| `tune-20261201-010618` | `f8a631e` | deepseek-v4-pro agent at effort medium (not flash), every task | all | 9.5 | 9.2 | 10.0 | 10.0 | 11 | 7.3 min | 14.7 |
+| `tune-20261201-151631` | `539b3f1` | cards state the code facts a mining strategy needs (SB-S6, BS-S6) | P1-P3 | 8.3 | - | 8.3 | - | 12 | 5.4 min | 2.9 |
+| `tune-20261201-151705` | `539b3f1` | the same, code tasks | C1 C2 | 8.5 | - | - | 8.5 | 32 | 14.7 min | 23.6 |
+| `tune-20261201-184216` | `360d716` | code facts, status of replaced plans, BlockSim parameter minimums | C1 C2 | 10.0 | - | - | 10.0 | 24 | 12.7 min | 13.8 |
+| `tune-20261201-184318` | `360d716` | deepseek-v4-pro agent (not flash) with the code facts, C2 only | C2 | 8.0 | - | - | 8.0 | 30 | 53.8 min | 91.6 |
+| `tune-20261201-224410` | `360ee70` | code facts, repeat | C1 C2 | 9.0 | - | - | 9.0 | 26 | 10.8 min | 8.2 |
 
 ### tune-20261127-155100
 
@@ -553,6 +565,20 @@ paper, no metric example), and from JPY 3.3 to JPY 0.7. Every question scored
 questions: Q1 rising from 7 to 10 is within the run-to-run spread, so read
 the score as unchanged, not improved.
 
+### tune-20261130-212901
+
+- Commit: `6342f05`; agent: deepseek-v4-pro, effort high; judge: deepseek-v4-pro
+- Change under test: test for stronger model
+
+| Task | Kind | Status | Score | Calls | Tool errors | Active | Input tokens | Output tokens | Cost (JPY) | Task directory |
+|---|---|---|---|---|---|---|---|---|---|---|
+| C1 | code | completed | 8 | 16 | 1 | 29.8 min | 1,373,181 | 90,589 | JPY 36.5 | `20261130-212901-d124a7` |
+| **Mean** | | | **8.0** | 16 | 1.0 | 29.8 min | 1,373,181 | 90,589 | JPY 36.5 | |
+
+deepseek-v4-pro's first C1 run. It completed with one plan in 29.8 min for
+JPY 36.5, against 11.6 to 19.3 min and JPY 10 to 31 for flash's C1 runs of
+the same days; the score of 8 is within flash's range.
+
 ### tune-20261201-002837
 
 - Commit: `c46fe64`; agent: deepseek-v4-pro, effort high; judge: deepseek-v4-pro
@@ -596,3 +622,126 @@ deepseek-v4-pro run (`tune-20261128-145644`) scored 8 in 54.6 min with 71
 calls for JPY 92. This run matches flash's usual score at two to three times
 the time and three to five times the cost. Two v4-pro runs are too few to
 rank it against flash.
+
+### tune-20261201-010618
+
+- Commit: `f8a631e`; agent: deepseek-v4-pro, effort medium; judge: deepseek-v4-pro
+- Change under test: test for all for v4-pro
+
+| Task | Kind | Status | Score | Calls | Tool errors | Active | Input tokens | Output tokens | Cost (JPY) | Task directory |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Q1 | question | not_executed | 10 | 4 | 0 | 0.5 min | 61,175 | 1,618 | JPY 2.2 | `20261201-010618-144493` |
+| Q2 | question | not_executed | 10 | 3 | 0 | 0.4 min | 38,244 | 1,359 | JPY 1.2 | `20261201-010711-26a04d` |
+| Q3 | question | not_executed | 10 | 4 | 0 | 0.9 min | 57,139 | 3,583 | JPY 2.2 | `20261201-010747-730ef9` |
+| Q4 | question | not_executed | 5 | 2 | 0 | 0.3 min | 23,841 | 1,199 | JPY 0.8 | `20261201-010900-a392f7` |
+| Q5 | question | not_executed | 10 | 1 | 0 | 0.1 min | 10,413 | 348 | JPY 0.2 | `20261201-010937-8e2fb7` |
+| Q6 | question | not_executed | 10 | 3 | 0 | 1.2 min | 45,101 | 4,373 | JPY 2.4 | `20261201-010946-5ee398` |
+| P1 | parameter | completed | 10 | 6 | 0 | 1.6 min | 82,635 | 3,396 | JPY 1.8 | `20261201-011104-0ce59e` |
+| P2 | parameter | completed | 10 | 7 | 0 | 4.1 min | 130,891 | 9,836 | JPY 4.3 | `20261201-011249-9d6175` |
+| P3 | parameter | completed | 10 | 7 | 0 | 4.5 min | 123,760 | 13,180 | JPY 5.2 | `20261201-011708-b0c5b1` |
+| C1 | code | partial | 10 | 58 | 1 | 35.6 min | 6,271,310 | 135,728 | JPY 69.3 | `20261201-012155-48ef9c` |
+| C2 | code | completed | 10 | 28 | 0 | 30.8 min | 3,576,724 | 148,723 | JPY 72.1 | `20261201-015813-e4eef0` |
+| **Mean** | | | **9.5** | 11 | 0.1 | 7.3 min | 947,385 | 29,395 | JPY 14.7 | |
+
+Mean score by kind: question 9.2 (6) · parameter 10.0 (3) · code 10.0 (2)
+
+Question tasks are scored on answer_quality, the others on conclusion_supported.
+
+deepseek-v4-pro at effort medium on every task: the highest mean of test set 1
+(flash's four full runs scored 8.2 to 9.3) at four times the cost (JPY 162
+for the run, against 23 to 42) and 80 min of active time against 37 to 60.
+It made fewer model calls than flash (123 against 137 on average), but each
+call took longer; on C1 and C2, 79% and 83% of the time was model latency,
+much of it in a few calls of 3 to 6 min that each followed one more source
+file read. P2 scored 10, where flash scored 6 or 7 in all four full runs. Q4
+scored 5 (flash: 4 to 8): the answer said both rates divide by all mined
+blocks, missing SimBlock's denominator. C1 was marked partial although its
+third plan passed validation and completed: the status still counted the
+failed first plan, fixed in `b09385b`. The judge was the same model as the
+agent.
+
+### tune-20261201-151631
+
+- Commit: `539b3f1`; agent: deepseek-flash, effort high; judge: deepseek-v4-pro
+- Change under test: test for card-code-facts
+
+| Task | Kind | Status | Score | Calls | Tool errors | Active | Input tokens | Output tokens | Cost (JPY) | Task directory |
+|---|---|---|---|---|---|---|---|---|---|---|
+| P1 | parameter | completed | 10 | 7 | 0 | 1.6 min | 103,449 | 4,118 | JPY 1.2 | `20261201-151631-2e23dd` |
+| P2 | parameter | partial | 8 | 14 | 0 | 5.4 min | 452,529 | 12,239 | JPY 3.9 | `20261201-151831-222bd4` |
+| P3 | parameter | completed | 7 | 15 | 0 | 9.2 min | 342,600 | 13,735 | JPY 3.5 | `20261201-152536-8294dd` |
+| **Mean** | | | **8.3** | 12 | 0.0 | 5.4 min | 299,526 | 10,031 | JPY 2.9 | |
+
+The code facts do not touch parameter tasks; this run checks that nothing else
+moved. Scores and times are within flash's earlier range (P1 8 to 10, P2 6 to
+7, P3 8 to 10). P2 was partial: its plan had a `Bdelay = 0` configuration,
+and all ten of its runs failed with ZeroDivisionError, because the parameter
+check accepted 0; fixed in `2386ea7`.
+
+### tune-20261201-151705
+
+- Commit: `539b3f1`; agent: deepseek-flash, effort high; judge: deepseek-v4-pro
+- Change under test: test for card-code-facts-for-coding
+
+| Task | Kind | Status | Score | Calls | Tool errors | Active | Input tokens | Output tokens | Cost (JPY) | Task directory |
+|---|---|---|---|---|---|---|---|---|---|---|
+| C1 | code | partial | 9 | 38 | 2 | 17.6 min | 3,857,838 | 121,514 | JPY 28.7 | `20261201-151705-341dac` |
+| C2 | code | completed | 8 | 27 | 5 | 11.9 min | 2,180,999 | 73,144 | JPY 18.4 | `20261201-153501-bed92e` |
+| **Mean** | | | **8.5** | 32 | 3.5 | 14.7 min | 3,019,418 | 97,329 | JPY 23.6 | |
+
+C1 hit no TabError (the card now names BlockSim's mixed tab indentation) and
+started editing after two batched reads; C2 cited SB-S6 nine times and read
+none of the files it had looked for in earlier runs. Times stay within
+flash's spread (C1 5.5 to 28 min, C2 9.4 to 43.7 min). C1 was partial for the
+same replaced-plan reason as above.
+
+### tune-20261201-184216
+
+- Commit: `360d716`; agent: deepseek-flash, effort high; judge: deepseek-v4-pro
+- Change under test: test for card-code-facts
+
+| Task | Kind | Status | Score | Calls | Tool errors | Active | Input tokens | Output tokens | Cost (JPY) | Task directory |
+|---|---|---|---|---|---|---|---|---|---|---|
+| C1 | code | completed | 10 | 26 | 0 | 12.5 min | 1,706,751 | 70,782 | JPY 16.5 | `20261201-184216-0251ef` |
+| C2 | code | completed | 10 | 21 | 0 | 12.9 min | 2,025,192 | 81,249 | JPY 11.1 | `20261201-185527-3cfce1` |
+| **Mean** | | | **10.0** | 24 | 0.0 | 12.7 min | 1,865,972 | 76,016 | JPY 13.8 | |
+
+Both tasks completed at 10. Over the three flash runs with the code facts
+(this one, `tune-20261201-151705` and `tune-20261201-224410`), C1 took 11.1 to
+17.6 min and C2 10.4 to 12.9 min, against medians of about 13 and 14 min
+before; that fits the earlier spread, so read it as at most a small gain.
+
+### tune-20261201-184318
+
+- Commit: `360d716`; agent: deepseek-v4-pro, effort high; judge: deepseek-v4-pro
+- Change under test: test for v4-pro with updated 
+
+
+| Task | Kind | Status | Score | Calls | Tool errors | Active | Input tokens | Output tokens | Cost (JPY) | Task directory |
+|---|---|---|---|---|---|---|---|---|---|---|
+| C2 | code | completed | 8 | 30 | 0 | 53.8 min | 2,834,338 | 170,870 | JPY 91.6 | `20261201-184318-f98ac9` |
+| **Mean** | | | **8.0** | 30 | 0.0 | 53.8 min | 2,834,338 | 170,870 | JPY 91.6 | |
+
+deepseek-v4-pro on C2 with the code facts took 53.8 min, against 29.8 and
+30.8 min before. It still read Main.java, Simulator.java, Timer.java and
+Network.java in two rounds, then spent 15 min in one call (48,107 output
+tokens) designing the change; ten calls over a minute took 43 of the 54 min.
+The facts saved it no searching, because it reads the files it is about to
+change. The judge took 2 points for calling a gap within one standard
+deviation a result. On code tasks v4-pro costs two to four times flash's
+time and four to eight times its cost with no higher score.
+
+### tune-20261201-224410
+
+- Commit: `360ee70`; agent: deepseek-flash, effort high; judge: deepseek-v4-pro
+- Change under test: test2 for card-code-facts
+
+| Task | Kind | Status | Score | Calls | Tool errors | Active | Input tokens | Output tokens | Cost (JPY) | Task directory |
+|---|---|---|---|---|---|---|---|---|---|---|
+| C1 | code | completed | 8 | 30 | 1 | 11.1 min | 2,305,470 | 76,251 | JPY 9.2 | `20261201-224410-a34148` |
+| C2 | code | completed | 10 | 21 | 1 | 10.4 min | 1,625,158 | 57,113 | JPY 7.3 | `20261201-225629-08e0ae` |
+| **Mean** | | | **9.0** | 26 | 1.0 | 10.8 min | 1,965,314 | 66,682 | JPY 8.2 | |
+
+Third flash run of the code tasks with the code facts; see
+`tune-20261201-184216`. C1 lost 2 points for a stale-rate value quoted with
+more precision than the results table gives.

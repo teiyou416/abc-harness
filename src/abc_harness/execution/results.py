@@ -96,7 +96,12 @@ def _requests(folder: Path) -> int:
     path = folder / SESSION_FILE
     if not path.is_file():
         return sum(1 for e in read_trace(folder / TRACE_FILE) if e.get("event") == "task_started")
-    return len(re.findall(r"^## \d+\. ", path.read_text(encoding="utf-8"), flags=re.MULTILINE))
+    lines = path.read_text(encoding="utf-8").splitlines()
+    # The count write_session_file puts on line 3; the headings below it can also come from a question or answer.
+    found = re.match(r"(?:Started .*|Start time unknown)\. (\d+) requests, \d+ kept tasks\.", lines[2] if len(lines) > 2 else "")
+    if found:
+        return int(found.group(1))
+    return sum(1 for line in lines if re.match(r"## \d+\. ", line))
 
 
 def _local_time(ts: str) -> str:

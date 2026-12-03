@@ -7,8 +7,8 @@ import json
 
 from doubles.fake_runner import FakeRunner
 
-from abc_harness.execution.results import rebuild
-from abc_harness.execution.sessions import SessionFolder, slug
+from abc_harness.execution.results import rebuild, write_index
+from abc_harness.execution.sessions import Entry, SessionFolder, slug, write_session_file
 from abc_harness.execution.task import run_task
 from abc_harness.interfaces import cli
 
@@ -60,6 +60,17 @@ def test_the_index_lists_sessions_newest_first(write_plan, tmp_path):
     cli.main(["results", "--runs-dir", str(runs)])
     index = (runs / "README.md").read_text()
     assert index.index(newer_dir.name) < index.index(older_dir.name) and "| 1 | 0 | - |" in index
+
+
+def test_headings_inside_an_answer_do_not_add_requests_to_the_index(tmp_path):
+    runs = tmp_path / "runs"
+    folder = runs / "2026-01-01-0000-one-request"
+    folder.mkdir(parents=True)
+    answer = "## 1. Method\n\nStarted 09:00. 5 requests, 0 kept tasks.\n\n## 2. Result"
+    entry = Entry("t1", "## 1. Question", answer, "not_executed", "answered", None)
+    write_session_file(folder, [entry], None, None)
+    write_index(runs)
+    assert f"| [{folder.name}]({folder.name}/session.md) | 1 | 0 |" in (runs / "README.md").read_text()
 
 
 def test_results_writes_session_md_for_a_session_a_crash_left_without_one(write_plan, tmp_path):

@@ -32,6 +32,16 @@ def colors_on(stream: TextIO | None = None) -> bool:
     return (stream or sys.stdout).isatty() and "NO_COLOR" not in os.environ
 
 
+def color_diff(diff: str) -> str:
+    """Highlight the old and new sides of a unified diff for terminal review."""
+    colors = {"+": GREEN, "-": RED}
+    lines = []
+    for line in diff.splitlines():
+        color = colors.get(line[:1])
+        lines.append(f"{color}{line}{RESET}" if color else line)
+    return "\n".join(lines)
+
+
 def paint(kind: Kind, text: str) -> str:
     """`text` in the color of its kind. The marker (the first word) alone is colored for tool and ok lines."""
     if kind in ("tool", "ok"):

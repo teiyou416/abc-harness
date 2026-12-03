@@ -4,7 +4,9 @@ ScriptedModel (docs/project-spec.md, "Code changes" and "Playground")."""
 from __future__ import annotations
 
 import json
+import sys
 import tarfile
+from dataclasses import replace
 
 import pytest
 from doubles.fake_runner import FakeClock, FakeRunner
@@ -22,6 +24,7 @@ from abc_harness.agent.loop import run_agent_task
 from abc_harness.execution.export import ExportError, export_task
 from abc_harness.execution.limits import Budget
 from abc_harness.execution.runner import RunnerError, RunOutcome
+from abc_harness.interfaces.cli import prompt_decision
 from abc_harness.planning.plan import Plan, PlanError, validate_plan
 
 STRATEGY = "Models/Bitcoin/Strategy.py"
@@ -98,6 +101,23 @@ def test_edits_flag_needs_a_code_change():
     del data["code_change"], data["validation"]
     with pytest.raises(PlanError, match="only when the plan has a code change"):
         validate_plan(data)
+
+
+@pytest.mark.parametrize(("tty", "no_color"), [(True, False), (True, True), (False, False)])
+def test_review_diff_colors_follow_terminal_settings(monkeypatch, tty, no_color):
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: tty)
+    if no_color:
+        monkeypatch.setenv("NO_COLOR", "")
+    else:
+        monkeypatch.delenv("NO_COLOR", raising=False)
+    diff = "--- a/src/model.py\n+++ b/src/model.py\n@@ -1,2 +1,2 @@\n keep\n-old\n+new\n"
+    plan = replace(validate_plan(filled(edit_plan())), code_diff=diff)
+    output = []
+    prompt_decision(plan, read=lambda _: "approve", write=output.append)
+    if tty and not no_color:
+        assert " keep\n\x1b[31m-old\x1b[0m\n\x1b[32m+new\x1b[0m\n" in output[0]
+    else:
+        assert output[0] == plan.render()
 
 
 def test_review_shows_the_change_validation_and_which_source_each_configuration_runs():

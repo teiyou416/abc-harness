@@ -7,7 +7,7 @@ import json
 import sys
 import tempfile
 from collections.abc import Callable
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
 
@@ -36,6 +36,7 @@ from abc_harness.execution.task import EXAMPLE_METRICS, TaskResult, run_task
 from abc_harness.execution.trace import summarize_events
 from abc_harness.interfaces.chat import ModelControl, SkillControl, clean_runs, judge_task, run_chat, terminal_reader
 from abc_harness.interfaces.console import Console, Spend, task_summary
+from abc_harness.interfaces.terminal import color_diff, colors_on
 from abc_harness.literature.pdf import PARSER_IMAGE
 from abc_harness.planning.approval import AutoApprove
 from abc_harness.planning.plan import Plan, PlanError, load_plan
@@ -85,6 +86,8 @@ def prompt_decision(
     read = read or input
     choices = "approve/revise/reject" if allow_revise else "approve/reject"
     shown = choices.replace("approve", "approve(default)", 1)
+    if plan.code_diff and colors_on():
+        plan = replace(plan, code_diff=color_diff(plan.code_diff))
     write(plan.render())
     write("")
     while True:

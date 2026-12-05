@@ -201,6 +201,14 @@ def test_a_changed_playground_must_be_described_and_an_unchanged_one_must_not(tm
     assert runner.runs == []
 
 
+def test_a_field_the_harness_would_drop_from_code_change_refuses_the_plan(tmp_path):
+    plan = edit_plan()
+    nested = {**plan, "code_change": {**plan["code_change"], "validation": plan.pop("validation")}}
+    _, runner, model = run([change(), tool_turn("propose_plan", nested), text_turn("ok")], tmp_path)
+    assert "code_change takes only `description`, but it also has validation" in said(model, 2)
+    assert "next to code_change" in said(model, 2) and runner.runs == []
+
+
 def test_the_review_warns_about_rewritten_files_and_lists_files_left_out(tmp_path):
     reviewed = []
     steps = [

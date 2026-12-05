@@ -600,6 +600,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "trace":
         from abc_harness.execution import record
 
+        if not record.is_task_folder(args.task_dir):
+            print(f"error: {args.task_dir} is not a task folder; pass runs/<session folder>/<task folder>",
+                  file=sys.stderr)
+            return 2
         print(json.dumps(summarize_events(record.task_events(args.task_dir)), indent=2, ensure_ascii=False))
         return 0
 

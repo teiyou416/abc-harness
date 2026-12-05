@@ -68,7 +68,7 @@ USD_PER_GIB_SECOND = 0.0000067
 NOBODY = 65534
 # Docker mounts inputs read-only. A sandbox has no such mount, and root ignores file modes, so commands that must not
 # change their inputs run as `nobody`, with only their output folder theirs to write.
-PARALLEL_RUNS = 8  # simulation runs of one plan at once
+PARALLEL_RUNS = 16  # simulation runs of one plan at once
 # Bytes per write to a sandbox's stdin, drained after each. Each drain is a round trip, so larger chunks upload
 # faster: 11.6 MB took a median 7.6 s at 256 KiB and 4.0 s at 4 MiB, and 100 MB 71 s and 32 s (2026-11-28).
 # 8 MiB was no faster; neither size hit Modal's BufferError, which one unchunked write does.

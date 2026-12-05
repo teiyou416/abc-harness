@@ -67,7 +67,7 @@ history.
 - Execution images share Python 3.11 and a pinned analysis environment; tasks
   record the image IDs and `images/<name>.txt` they ran, and
   `abc-harness image versions` writes [image-versions.md](image-versions.md).
-  Modal runs up to 8 simulation sandboxes in parallel and keeps one playground
+  Modal runs up to 16 simulation sandboxes in parallel and keeps one playground
   per task, closed during human waits. [M5.4]
 - `abc-harness judge` and `/judge` score finished tasks into `judge.jsonl`;
   `make eval-judge` checks 36 gold cases (27 `conclusion_supported`, 9

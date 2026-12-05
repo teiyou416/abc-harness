@@ -590,10 +590,9 @@ class Task:
             execution.validation_records = [RunRecord(s.run_id, s.configuration, s.seed, s.params,
                                                       plan_version=plan.version, source_sha256=source) for s in specs]
             execution.validation = None
-            for spec, record in zip(specs, execution.validation_records, strict=True):
-                self.budget.check_time()
-                require_approval(self.record, plan.version)
-                self._run_one(spec, record, edited, plan, simulator, script)
+            jobs = zip(specs, execution.validation_records, strict=True)
+            self._run_jobs([lambda s=s, r=r: self._run_one(s, r, edited, plan, simulator, script)
+                            for s, r in jobs], plan)  # fmt: skip
         return self._check_saved_validation(execution, script)
 
     def _check_saved_validation(self, execution: Execution, script: str) -> bool:

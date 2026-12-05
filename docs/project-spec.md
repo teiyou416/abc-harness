@@ -51,7 +51,7 @@ Defaults are relative to the package root in [the module map](architecture.md#mo
 | Output per judge reply, thinking included | 16,384 tokens | `agent/judge.py` |
 | Time per judge call, retries included | 120 seconds | `agent/judge.py` |
 | Docker Desktop memory | 12 GB, to parse a PDF beside a simulation run | the researcher's Docker settings |
-| Cloud spend per task, Modal runner only: each sandbox's lifetime times its CPU and memory at list prices, accounted by the runner and checked by the task; concurrent work can overshoot | $3, about an hour of 8 parallel sandboxes; `--cloud-limit-usd` changes it | `execution/limits.py`, prices in `execution/modal_runner.py` |
+| Cloud spend per task, Modal runner only: each sandbox's lifetime times its CPU and memory at list prices, accounted by the runner and checked by the task; concurrent work can overshoot | $3, about half an hour of 16 parallel sandboxes; `--cloud-limit-usd` changes it | `execution/limits.py`, prices in `execution/modal_runner.py` |
 | Simulation runs at once per task (Modal runner only) | 8 | `execution/modal_runner.py` |
 | Playground copy-back after one command | regular files only; at most 10,000 files and 100 MB in total | `execution/playground.py` |
 | A sandbox's lifetime on Modal's side, the backstop if the harness dies | one-shot commands have a 5-minute grace period and transfers for plots and PDFs have extra time; the playground has a 2-hour lifetime and a 10-minute idle timeout and is closed while the agent waits for the researcher; the next command opens a new one from the host copy | `execution/modal_runner.py` |

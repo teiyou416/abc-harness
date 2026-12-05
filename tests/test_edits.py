@@ -260,6 +260,38 @@ def test_failed_validation_stops_the_task_before_any_configuration(tmp_path):
     assert "**failed**" in (result.folder / "report.md").read_text()
 
 
+def test_validation_runs_execute_in_parallel_on_a_parallel_runner(tmp_path):
+    import threading
+    import time
+
+    class Parallel(FakeRunner):
+        parallel_runs = 4
+
+        def __init__(self) -> None:
+            super().__init__()
+            self.active = self.most = 0
+            self.count = threading.Lock()
+
+        def run(self, *args, **kwargs):
+            with self.count:
+                self.active += 1
+                self.most = max(self.most, self.active)
+            try:
+                time.sleep(0.05)
+                return super().run(*args, **kwargs)
+            finally:
+                with self.count:
+                    self.active -= 1
+
+    plan = edit_plan(configurations=[{"name": "selfish"}], seeds=[1],
+                     validation={**edit_plan()["validation"], "seeds": [7, 8, 9]})
+    result, runner, _ = run(coding_steps(plan), tmp_path, Parallel())
+    assert result.status == "completed", result.stop_reason
+    assert runner.most > 1 and len(runner.runs) == 4
+    validations = json.loads((result.folder / "record" / "results.json").read_text())["validations"]
+    assert validations[-1]["passed"] is True and validations[-1]["n"] == 3
+
+
 EVENT_CHECK = """import json, os, sys
 DATA = "/data"
 for run in sorted(d for d in os.listdir(DATA) if os.path.isdir(os.path.join(DATA, d))):

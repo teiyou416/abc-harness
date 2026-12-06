@@ -1,8 +1,8 @@
 """`runs/README.md`: one line per session folder, newest first (docs/project-spec.md, "What each task saves").
 
 `write_index` rebuilds it from the session folders, so it never disagrees with them; a session writes it when
-it ends. `rebuild` (`abc-harness results`) also writes `session.md` for a session folder a crash left without
-one, from its trace and its task folders.
+it ends. `rebuild` (`abc-harness results`) first adds to each `session.md` the requests a crash left out of it
+(`recover_session_file`), from the session's trace and its task folders.
 """
 
 from __future__ import annotations
@@ -12,7 +12,14 @@ from datetime import datetime
 from pathlib import Path
 
 from abc_harness.execution import record
-from abc_harness.execution.sessions import SESSION_FILE, Entry, is_active, session_counts, write_session_file
+from abc_harness.execution.sessions import (
+    SESSION_FILE,
+    Entry,
+    is_active,
+    read_session_file,
+    session_counts,
+    write_session_file,
+)
 from abc_harness.execution.trace import TRACE_FILE, read_trace
 
 INDEX_FILE = "README.md"
@@ -50,23 +57,29 @@ def write_index(runs_root: Path) -> None:
 
 
 def rebuild(runs_root: Path) -> list[Path]:
-    """Write session.md for each ended session folder without one, then the index. Returns the folders written."""
-    written = []
-    for folder in session_folders(runs_root):
-        if write_missing_session_file(folder):
-            written.append(folder)
+    """Recover session.md in each session folder a crash left behind, then write the index. Returns the folders
+    whose session.md was written."""
+    written = [folder for folder in session_folders(runs_root) if recover_session_file(folder)]
     if runs_root.is_dir():
         write_index(runs_root)
     return written
 
 
-def write_missing_session_file(folder: Path) -> bool:
-    """Write session.md from the trace for an ended session folder without one. Returns whether it wrote it."""
-    if (folder / SESSION_FILE).is_file() or is_active(folder):
+def recover_session_file(folder: Path) -> bool:
+    """Add to session.md each task the trace shows as started and the file does not list: a crash left it out.
+    The requests already in the file stay as written. A session a running harness owns is left alone, and so is
+    a file whose third line cannot be read. Returns whether it wrote the file."""
+    if is_active(folder):
         return False
-    write_session_file(folder, _entries_from_trace(folder), None, None,
-                       note="Written afterwards from the trace: the session ended without writing this file, "
-                            "so answers of tasks that were not kept are missing.")  # fmt: skip
+    path = folder / SESSION_FILE
+    earlier = path.read_text(encoding="utf-8") if path.is_file() else None
+    if earlier is not None and session_counts(earlier) is None:
+        return False
+    listed = {e.task_id for e in read_session_file(folder)} if earlier is not None else set()
+    missing = [e for e in _entries_from_trace(folder) if e.task_id not in listed]
+    if earlier is not None and not missing:
+        return False
+    write_session_file(folder, missing, None, None, earlier=earlier)
     return True
 
 
@@ -74,6 +87,7 @@ def _entries_from_trace(folder: Path) -> list[Entry]:
     events = read_trace(folder / TRACE_FILE)
     folders = {record.manifest(p).get("task_id"): p for p in folder.iterdir() if p.is_dir() and record.is_task_folder(p)}
     entries: dict[str, Entry] = {}
+    last_text: dict[str, str | None] = {}
     for e in events:
         task_id = e.get("task_id")
         if not task_id:
@@ -81,13 +95,18 @@ def _entries_from_trace(folder: Path) -> list[Entry]:
         if e["event"] == "task_started":
             when = _local_time(e.get("ts", ""))
             entries[task_id] = Entry(task_id, str(e.get("question") or e.get("plan_file") or ""), None,
-                                     "unfinished", "no end record", folders.get(task_id), str(e.get("model") or ""), when)  # fmt: skip
+                                     "unfinished", "the harness stopped before the request ended",
+                                     folders.get(task_id), str(e.get("model") or ""), when)  # fmt: skip
         elif e["event"] == "task_finished" and task_id in entries:
             entries[task_id].status, entries[task_id].stop_reason = str(e.get("status")), str(e.get("stop_reason"))
+        elif e["event"] == "model_call" and task_id in entries:
+            last_text[task_id] = None if e.get("tool_uses") else e.get("text") or None
     for entry in entries.values():
         if entry.folder is not None:
             report = (entry.folder / record.REPORT)
             entry.answer = _answer(report.read_text(encoding="utf-8")) if report.is_file() else None
+        elif entry.status == "not_executed":  # a finished reply: its answer is the text of its last model call
+            entry.answer = last_text.get(entry.task_id)
     return list(entries.values())
 
 

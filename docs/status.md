@@ -53,7 +53,8 @@ history.
   any session under `sessions/`. A session's trace records its kind.
 - `chat --resume` and `/resume` continue an earlier chat session (kind `chat`
   or `unknown`) in its own folder; `session.md` keeps its earlier requests as
-  written.
+  written. It is written as each request ends, and `abc-harness results` or
+  the next resume adds a request a crash cut off, as `unfinished`.
 - Fourteen models in the [model registry](../src/abc_harness/agent/model.py)
   (`deepseek-flash` default; `ABC_HARNESS_MODEL` and `ABC_HARNESS_EFFORT` in
   `.env`; missing keys fall back read-only to the host environment). In a
@@ -104,9 +105,6 @@ history.
   key was available. Its venue names for FC, AFT, and ICBC are unchecked.
 - The experiment index and resume each have one live check (2026-12-06); no
   tuning run has measured the harness with the index yet.
-- A resumed chat session that crashes leaves its new requests out of
-  `session.md` and of the next resume's session summary; their task folders,
-  trace events and index rows are there.
 - `make test-live` on 2026-12-01: the Kimi tool-call tests timed out because
   api.moonshot.cn was unreachable from the maintainer's network, and
   `qwen3.8-flash` timed out; three agent tests with Claude failed and were not
@@ -115,6 +113,5 @@ history.
 
 ## Next
 
-Write a crashed resumed session's new requests into its `session.md` (see
-above). Also open: more tuning rounds of the code tasks with the playground
+Open: more tuning rounds of the code tasks with the playground
 (C2 has no comparison yet), and the checks above.

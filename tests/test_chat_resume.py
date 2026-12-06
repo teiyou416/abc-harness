@@ -13,6 +13,7 @@ from test_chat import Inputs, experiment
 
 from abc_harness.agent.session import ChatSession, resumable_sessions
 from abc_harness.execution.experiment_index import session_rows
+from abc_harness.execution.results import rebuild
 from abc_harness.execution.sessions import ASK, CHAT, TUNING, ResumeError, SessionFolder, read_session_file
 from abc_harness.execution.task import run_task
 from abc_harness.interfaces import cli
@@ -135,18 +136,100 @@ def test_a_session_from_before_kinds_were_recorded_resumes_as_a_chat_session(ear
     assert (row["kind"], row["started"], row["requests"]) == ("chat", started, 3)
 
 
-def test_a_session_a_crash_left_without_session_md_gets_one_from_the_trace_first(tmp_path):
+def crash(session):
+    """The harness dies: the session is never closed, and its process is gone."""
+    (session.dir / "active.pid").unlink()
+
+
+def cut_off(session, task_id, question):
+    """A request that started and never ended, as the trace of a crashed harness shows it."""
+    session.folder.trace(task_id).event("task_started", question=question, model="scripted")
+
+
+def body(folder):
+    """session.md below its third line: the request sections."""
+    return (folder / "session.md").read_bytes().split(b"\n", 3)[3]
+
+
+def test_a_resumed_session_that_crashes_keeps_its_new_requests(earlier):
+    root, before = earlier.parent, body(earlier)
+    session = ChatSession(root, resume=earlier.name)
+    ask(session, ScriptedModel([text_turn("It was the slow one.")]), "Which configuration was worse?")
+    second = ask(session, ScriptedModel(experiment("Again higher.")), "Run it once more.")
+    crash(session)
+    assert body(earlier).startswith(before)  # the earlier requests, byte for byte
+    line = (earlier / "session.md").read_text().split("\n")[2]
+    assert re.fullmatch(r"Started [-\d]+ [:\d]+\. 4 requests, 2 kept tasks\. .*", line)
+    assert [(e.answer, e.folder) for e in read_session_file(earlier)][2:] == [
+        ("It was the slow one.", None), ("Again higher.", second.folder)]  # fmt: skip
+    written = (earlier / "session.md").read_bytes()
+    assert rebuild(root) == [] and (earlier / "session.md").read_bytes() == written
+    assert f"| [{earlier.name}]({earlier.name}/session.md) | 4 | 2 |" in (root / "README.md").read_text()
+    row = next(r for r in session_rows(root) if r["folder"] == earlier.name)
+    assert (row["requests"], row["kept_tasks"]) == (4, 2)
+    again = ChatSession(root, resume=earlier.name)
+    assert [t.summary for t in again.turns][2:] == ["It was the slow one.", "Again higher."]
+    assert "Which configuration was worse?" in again.preface()
+
+
+def test_a_request_a_crash_cut_off_is_added_once_as_unfinished(earlier):
+    root = earlier.parent
+    session = ChatSession(root, resume=earlier.name)
+    ask(session, ScriptedModel([text_turn("It was the slow one.")]), "Which configuration was worse?")
+    cut_off(session, "cut-1", "Is the delay effect linear?")
+    before = (earlier / "session.md").read_bytes()
+    assert rebuild(root) == [] and (earlier / "session.md").read_bytes() == before  # its process is alive
+    crash(session)
+    assert rebuild(root) == [earlier]
+    text = (earlier / "session.md").read_text()
+    assert body(earlier).startswith(before.split(b"\n", 3)[3])
+    assert ". 4 requests, 1 kept tasks. " in text.split("\n")[2]
+    last = read_session_file(earlier)[-1]
+    assert (last.task_id, last.question, last.answer, last.status, last.folder) == (
+        "cut-1", "Is the delay effect linear?", None, "unfinished", None)  # fmt: skip
+    assert rebuild(root) == [] and (earlier / "session.md").read_text() == text  # not added twice
+    assert f"| [{earlier.name}]({earlier.name}/session.md) | 4 | 1 |" in (root / "README.md").read_text()
+    assert next(r for r in session_rows(root) if r["folder"] == earlier.name)["requests"] == 4
+
+    again = ChatSession(root, resume=earlier.name)
+    assert [t.task_id for t in again.turns].count("cut-1") == 1 and again.turns[-1].status == "unfinished"
+    assert "`cut-1` (unfinished" in again.preface() and "Is the delay effect linear?" in again.preface()
+    again.close()
+    assert [e.task_id for e in read_session_file(earlier)].count("cut-1") == 1
+    assert body(earlier) == text.encode().split(b"\n", 3)[3]
+
+
+def test_a_new_session_that_crashes_keeps_its_answers_and_resumes_with_the_cut_off_request(tmp_path):
     root = tmp_path / "runs"
     crashed = ChatSession(root)
     ask(crashed, ScriptedModel(experiment()), "Does delay raise the stale rate?")
-    (crashed.dir / "active.pid").unlink()  # the harness died before the session ended
-    session = ChatSession(root, resume=crashed.dir.name)
-    assert [(t.question, t.is_reply, t.summary) for t in session.turns] == [
-        ("Does delay raise the stale rate?", False, "The 60 s delay raised the stale rate.")]
+    ask(crashed, ScriptedModel([text_turn(REPLY)]), "What is a stale block?")
+    cut_off(crashed, "cut-1", "And with twice the delay?")
+    with pytest.raises(ResumeError, match="open in a running harness"):
+        ChatSession(root, resume=crashed.dir.name)
+    crash(crashed)
+    assert [e.answer for e in read_session_file(crashed.dir)] == ["The 60 s delay raised the stale rate.", REPLY]
+    before = body(crashed.dir)
+    session = ChatSession(root, resume=crashed.dir.name)  # recovers the cut-off request first
+    assert [(t.question, t.is_reply, t.summary, t.status) for t in session.turns] == [
+        ("Does delay raise the stale rate?", False, "The 60 s delay raised the stale rate.", "completed"),
+        ("What is a stale block?", True, REPLY, "not_executed"),
+        ("And with twice the delay?", True, None, "unfinished")]  # fmt: skip
     ask(session, ScriptedModel([text_turn("Yes.")]), "Still there?")
     text = (session.close() / "session.md").read_text()
-    assert "2 requests, 1 kept tasks." in text and "Written afterwards from the trace" in text
-    assert text.index("## 1. ") < text.index("**Answer**\n\nThe 60 s delay") < text.index("## 2. ") < text.index("Yes.")
+    assert ", ended " in text.split("\n")[2] and ". 4 requests, 1 kept tasks. " in text.split("\n")[2]
+    assert body(session.dir).startswith(before)
+    assert [e.answer for e in read_session_file(session.dir)][2:] == [None, "Yes."]
+
+
+def test_a_finished_reply_missing_from_session_md_gets_its_answer_from_the_trace(tmp_path):
+    root = tmp_path / "runs"
+    crashed = ChatSession(root)
+    ask(crashed, ScriptedModel([text_turn(REPLY)]), "What is a stale block?")
+    crash(crashed)
+    (crashed.dir / "session.md").unlink()  # a session from before session.md was written as it goes
+    assert rebuild(root) == [crashed.dir]
+    assert [(e.answer, e.status) for e in read_session_file(crashed.dir)] == [(REPLY, "not_executed")]
 
 
 def test_a_session_without_requests_resumes_and_numbers_from_one(tmp_path):

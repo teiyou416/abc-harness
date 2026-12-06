@@ -8,7 +8,7 @@ import json
 from doubles.fake_runner import FakeRunner
 
 from abc_harness.execution.results import rebuild, write_index
-from abc_harness.execution.sessions import Entry, SessionFolder, slug, write_session_file
+from abc_harness.execution.sessions import Entry, SessionFolder, read_session_file, slug, write_session_file
 from abc_harness.execution.task import run_task
 from abc_harness.interfaces import cli
 
@@ -74,17 +74,34 @@ def test_headings_inside_an_answer_do_not_add_requests_to_the_index(tmp_path):
     assert f"| [{folder.name}]({folder.name}/session.md) | 1 | 0 |" in (runs / "README.md").read_text()
 
 
-def test_results_writes_session_md_for_a_session_a_crash_left_without_one(write_plan, tmp_path):
+def test_a_finished_request_is_in_session_md_before_the_session_ends(write_plan, tmp_path):
     runs = tmp_path / "runs"
     session = SessionFolder(runs)
     result = run_task(write_plan(), FakeRunner(), approve, runs_root=runs, session=session)
     (session.dir / "active.pid").unlink()  # the harness died before the session ended
-    assert not (session.dir / "session.md").exists()
+    lines = (session.dir / "session.md").read_text().split("\n")
+    assert lines[2].startswith("Started ") and ", ended" not in lines[2] and ". 1 requests, 1 kept tasks. " in lines[2]
+    assert [(e.task_id, e.status, e.folder) for e in read_session_file(session.dir)] == [
+        (result.task_id, "completed", result.folder)]  # fmt: skip
+    assert rebuild(runs) == []  # nothing is missing from it
+    assert f"| [{session.dir.name}]({session.dir.name}/session.md) | 1 | 1 |" in (runs / "README.md").read_text()
+
+
+def test_results_writes_session_md_from_the_trace_for_a_kept_task_a_crash_cut_off(write_plan, tmp_path):
+    runs = tmp_path / "runs"
+    session = SessionFolder(runs)
+    result = run_task(write_plan(), FakeRunner(), approve, runs_root=runs, session=session)
+    (session.dir / "active.pid").unlink()
+    (session.dir / "session.md").unlink()  # as if the harness had died before the task ended
+    trace = session.dir / "trace.jsonl"
+    events = [json.loads(line) for line in trace.read_text().splitlines()]
+    trace.write_text("".join(json.dumps(e) + "\n" for e in events if e["event"] != "task_finished"))
     assert rebuild(runs) == [session.dir]
-    text = (session.dir / "session.md").read_text()
-    assert "Written afterwards from the trace" in text and f"Task `{result.task_id}`" in text
-    assert "completed (all planned simulation runs completed)" in text
-    assert rebuild(runs) == []
+    assert [(e.task_id, e.status, e.stop_reason, e.folder) for e in read_session_file(session.dir)] == [
+        (result.task_id, "unfinished", "the harness stopped before the request ended", result.folder)]
+    assert "0 requests" not in (session.dir / "session.md").read_text().split("\n")[2]
+    written = (session.dir / "session.md").read_bytes()
+    assert rebuild(runs) == [] and (session.dir / "session.md").read_bytes() == written
 
 
 def test_a_running_session_is_left_alone(tmp_path):

@@ -39,7 +39,7 @@ def dump(runs):
 @pytest.fixture
 def runs(write_plan, tmp_path):
     """A runs folder with a closed chat session (a kept task with one failed run, a chat reply, a rejected
-    plan), a crashed `run` session without session.md, a session from before kinds were recorded, and a
+    plan), a crashed `run` session, a session from before kinds were recorded, and a
     tuning run."""
     root = tmp_path / "runs"
     chat = SessionFolder(root, kind=CHAT)
@@ -90,8 +90,7 @@ def test_the_index_lists_sessions_requests_and_runs_but_no_tuning_run(runs):
         (0, None, "What is a stale block?", None, None, "not_executed", None),
         (0, None, question, None, None, "rejected", None),
     ]
-    # The crashed session has no session.md; its task comes from the trace and the task folder.
-    assert not (runs / crashed / "session.md").exists()
+    # The crashed session never ended; its task comes from the trace and the task folder.
     assert rows(runs, f"SELECT folder, status FROM tasks WHERE session = '{crashed}'") == [
         (f"{crashed}/01-small-test-plan", "completed")]  # fmt: skip
 

@@ -33,7 +33,7 @@ Paths are relative to the source root, `/work/src/blocksim/` in your playground 
 
 ## Cost
 
-- **BS-C1** One simulation run of one simulated day (`simTime` = 86400) with 3 miners, 600 s blocks, and Light transactions takes about 2 seconds. Run time grows with the number of blocks (simTime / Binterval), the number of miners, and the transaction rate. Keep a whole plan well inside the task's limits, stated in your first message.
+- **BS-C1** One simulation run of one simulated day (`simTime` = 86400) with 3 miners, 600 s blocks, and Light transactions takes about 2 seconds. Run time grows with the number of blocks (simTime / Binterval), the number of miners, and the transaction rate. Transactions take most of it: 20 simulated days with 2 miners take about 70 seconds with them and about 2 seconds with `hasTrans` false. Turn them off, in trials and in the plan, when the question needs neither transactions nor fees. Keep a whole plan well inside the task's limits, stated in your first message.
 
 ## Metrics
 

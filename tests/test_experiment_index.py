@@ -114,8 +114,10 @@ def test_the_index_is_disposable_and_follows_the_files(runs):
     shutil.rmtree(kept)
     rebuild(runs)
     after = dump(runs)
-    assert kept.parent.name in json.dumps(after["sessions"]) and "01-small-test-plan" not in json.dumps(
-        [r for r in after["tasks"] + after["runs"] if kept.parent.name in r])
+    # Compared by column: at minute 01 the session folder's own name ends in "01-small-test-plan".
+    assert kept.parent.name in json.dumps(after["sessions"])
+    assert all(task[3] is None for task in after["tasks"] if task[0] == kept.parent.name)
+    assert not [run for run in after["runs"] if run[0].startswith(kept.parent.name + "/")]
     assert len(after["runs"]) == 4 and len(after["tasks"]) == len(before["tasks"])  # the request stays, not kept
     assert not list(index_path(runs).parent.glob("*.tmp"))
 

@@ -25,7 +25,7 @@ from abc_harness.planning.approval import read_decisions
 INDEX_FILE = "index.sqlite"
 TUNING = "tuning"
 UNKNOWN_KIND = "unknown"  # a session started before the trace recorded its kind
-_EVENTS = ("session_started", "task_started", "task_finished")
+_EVENTS = ("session_started", "session_resumed", "task_started", "task_finished")
 
 # Also shown to the agent in the description of query_experiments. Parameter and metric names differ per
 # simulator and plan, so they are JSON columns.
@@ -101,6 +101,16 @@ def rebuild(runs_root: Path) -> Path:
     return path
 
 
+def session_rows(runs_root: Path) -> list[dict[str, Any]]:
+    """The `sessions` table of a fresh index, newest first: what `chat --resume` lists and checks."""
+    db = sqlite3.connect(rebuild(runs_root))
+    try:
+        db.row_factory = sqlite3.Row
+        return [dict(row) for row in db.execute("SELECT * FROM sessions ORDER BY started DESC, folder DESC")]
+    finally:
+        db.close()
+
+
 def _session_rows(folder: Path) -> tuple[tuple[Any, ...], list[tuple[Any, ...]], list[tuple[Any, ...]]]:
     """The rows of one session folder: its requests from the trace, and each kept task from its record."""
     kind, started = UNKNOWN_KIND, None
@@ -111,6 +121,8 @@ def _session_rows(folder: Path) -> tuple[tuple[Any, ...], list[tuple[Any, ...]],
             continue
         if name == "session_started":
             kind, started = str(event.get("kind") or UNKNOWN_KIND), _local(event.get("ts"))
+        elif name == "session_resumed":  # a resumed session is a chat session from then on
+            kind = str(event.get("kind") or kind)
         elif name == "task_started" and task_id:
             tasks[task_id] = {"started": _local(event.get("ts")), "status": "unfinished",
                               "question": str(event.get("question") or event.get("plan_file") or "")}  # fmt: skip

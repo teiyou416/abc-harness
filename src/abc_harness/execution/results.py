@@ -12,7 +12,7 @@ from datetime import datetime
 from pathlib import Path
 
 from abc_harness.execution import record
-from abc_harness.execution.sessions import SESSION_FILE, Entry, is_active, write_session_file
+from abc_harness.execution.sessions import SESSION_FILE, Entry, is_active, session_counts, write_session_file
 from abc_harness.execution.trace import TRACE_FILE, read_trace
 
 INDEX_FILE = "README.md"
@@ -53,15 +53,21 @@ def rebuild(runs_root: Path) -> list[Path]:
     """Write session.md for each ended session folder without one, then the index. Returns the folders written."""
     written = []
     for folder in session_folders(runs_root):
-        if (folder / SESSION_FILE).is_file() or is_active(folder):
-            continue
-        write_session_file(folder, _entries_from_trace(folder), None, None,
-                           note="Written afterwards from the trace: the session ended without writing this file, "
-                                "so answers of tasks that were not kept are missing.")  # fmt: skip
-        written.append(folder)
+        if write_missing_session_file(folder):
+            written.append(folder)
     if runs_root.is_dir():
         write_index(runs_root)
     return written
+
+
+def write_missing_session_file(folder: Path) -> bool:
+    """Write session.md from the trace for an ended session folder without one. Returns whether it wrote it."""
+    if (folder / SESSION_FILE).is_file() or is_active(folder):
+        return False
+    write_session_file(folder, _entries_from_trace(folder), None, None,
+                       note="Written afterwards from the trace: the session ended without writing this file, "
+                            "so answers of tasks that were not kept are missing.")  # fmt: skip
+    return True
 
 
 def _entries_from_trace(folder: Path) -> list[Entry]:
@@ -86,9 +92,12 @@ def _entries_from_trace(folder: Path) -> list[Entry]:
 
 
 def _answer(report: str) -> str | None:
-    from abc_harness.execution.report import split_summary
+    from abc_harness.execution.report import ANSWER_END, ANSWER_START, split_summary
 
-    answer, _ = split_summary(report)
+    if ANSWER_START in report:  # the answer may hold ## headings, which end the section for split_summary
+        answer = report.split(ANSWER_START, 1)[1].split(ANSWER_END, 1)[0]
+    else:
+        answer, _ = split_summary(report)
     return answer.strip() or None
 
 
@@ -96,12 +105,10 @@ def _requests(folder: Path) -> int:
     path = folder / SESSION_FILE
     if not path.is_file():
         return sum(1 for e in read_trace(folder / TRACE_FILE) if e.get("event") == "task_started")
-    lines = path.read_text(encoding="utf-8").splitlines()
+    text = path.read_text(encoding="utf-8")
     # The count write_session_file puts on line 3; the headings below it can also come from a question or answer.
-    found = re.match(r"(?:Started .*|Start time unknown)\. (\d+) requests, \d+ kept tasks\.", lines[2] if len(lines) > 2 else "")
-    if found:
-        return int(found.group(1))
-    return sum(1 for line in lines if re.match(r"## \d+\. ", line))
+    counts = session_counts(text)
+    return counts[1] if counts else sum(1 for line in text.splitlines() if re.match(r"## \d+\. ", line))
 
 
 def _local_time(ts: str) -> str:

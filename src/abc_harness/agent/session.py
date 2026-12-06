@@ -29,7 +29,7 @@ from abc_harness.execution.figures import load_index
 from abc_harness.execution.limits import Budget
 from abc_harness.execution.report import metric_rows
 from abc_harness.execution.runner import Runner
-from abc_harness.execution.sessions import SessionFolder
+from abc_harness.execution.sessions import CHAT, SessionFolder
 from abc_harness.execution.task import DecideFn, RunRecord, Task, TaskResult
 from abc_harness.literature.library import Literature
 from abc_harness.planning.plan import Plan
@@ -62,7 +62,7 @@ class Turn:
 class ChatSession:
     def __init__(self, runs_root: Path, keep_replies: bool = False) -> None:
         self.runs_root = runs_root
-        self.folder = SessionFolder(runs_root, keep_replies=keep_replies)
+        self.folder = SessionFolder(runs_root, keep_replies=keep_replies, kind=CHAT)
         self.session_id = self.folder.session_id
         self.turns: list[Turn] = []
 

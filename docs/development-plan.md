@@ -130,3 +130,11 @@ The maintainer dropped the standalone MVP demonstration on 2026-11-25. Tuning ta
 ### Agent-selected batches and remeasurement
 
 The agent chooses when to run a batch, stop, request a follow-up plan, or analyze selected saved runs. A local Docker comparison replayed the same scripted tool calls on `b9ec89b` and the new implementation. Both ran six SimBlock simulations across two approved fixture plans. The agent changed the metric script for plan B and then revised one B measurement. Final metric values matched. There were 16 metric computations before and 7 after. One run per version took 7.07 s and 5.53 s respectively. Modal timing and live model choices were not measured.
+
+## M8: Experiment index and resuming a chat session
+
+Design and acceptance list: [experiment-index-plan.md](experiment-index-plan.md).
+
+**Work item 1, experiment index (merged into `dev` 2026-12-06).** Offline (`tests/test_experiment_index.py`): the index is rebuilt from a runs folder holding a kept task with a failed run, a chat reply, a rejected plan, a crashed session without `session.md`, a session without a recorded kind, and a tuning run that does not appear; deleting the index and rebuilding gives the same rows, and deleting a task folder removes its rows; `query_experiments` answers a query over the JSON columns, refuses `INSERT`, `DELETE`, `ATTACH`, pragmas and two statements, and caps rows and time; `sessions/` reads a kept task of another session and refuses `..`, `session.md`, `replies/`, `tuning/` and `.cache/`. **Not verified:** a real model answering from an earlier session's result (acceptance 3).
+
+**Work item 2, resume.** Not started.

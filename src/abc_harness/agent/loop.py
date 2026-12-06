@@ -47,7 +47,7 @@ PROMPT_FILES = ("SOUL.md", "rules.md", "compact.md")
 # Tools whose results the trace keeps whole and the judge sees as what the agent read; run_command is how the agent
 # reads simulator source in its playground.
 READING_TOOLS = ("describe_simulator", "read_paper", "read_file", "search_papers", "search_files", "view_figure",
-                 "run_command")
+                 "run_command", "query_experiments")
 TRACE_RESULT_CHARS = 2000
 
 
@@ -83,10 +83,14 @@ class Agent:
     def tool_specs(self) -> list[dict[str, Any]]:
         """The tools sent to the model. read_skill only when the researcher has skills: offered with none, a
         model called it with the example name from its description. view_figure only to a model that sees
-        images: offered to one that does not, it was called and refused (the tool still refuses if called)."""
+        images: offered to one that does not, it was called and refused (the tool still refuses if called).
+        query_experiments not in a tuning run, whose numbers must not depend on the researcher's earlier
+        experiments."""
         hidden = {"read_skill"} if not self.tools.skills else set()
         if not self.tools.sees_images:
             hidden.add("view_figure")
+        if not self.task.session.reads_index:
+            hidden.add("query_experiments")
         return [t for t in TOOLS if t["name"] not in hidden]
 
     # ----- the loop -----

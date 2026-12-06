@@ -40,9 +40,10 @@ def test_a_session_keeps_its_tasks_numbered_and_takes_its_title_when_it_ends(wri
     assert "3 requests, 2 kept tasks" in text and text.count("## ") == 3
     assert "[01-small-test-plan/report.md](01-small-test-plan/report.md)" in text
     assert "rejected (plan rejected by researcher); not kept" in text
-    # One trace for the session, every event naming its task.
+    # One trace for the session: it opens with the session's own event, and every other event names its task.
     events = [json.loads(line) for line in (final / "trace.jsonl").read_text().splitlines()]
-    assert {e["task_id"] for e in events} == {first.task_id, rejected.task_id, second.task_id}
+    assert events[0]["event"] == "session_started" and "task_id" not in events[0]
+    assert {e["task_id"] for e in events[1:]} == {first.task_id, rejected.task_id, second.task_id}
     index = (runs / "README.md").read_text()
     assert f"| [{final.name}]({final.name}/session.md) | 3 | 2 |" in index
     assert f"[01-small-test-plan]({final.name}/01-small-test-plan/report.md)" in index

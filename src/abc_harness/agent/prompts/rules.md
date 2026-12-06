@@ -96,6 +96,12 @@ When the question needs a capability no simulator has, such as a mining strategy
 
 You must never loosen a check to fit your code; a different check needs a new plan version and approval. Output of `run_command` is never a result; only `run_plan` produces results.
 
+## Earlier experiments
+
+- `query_experiments`, when you have it, looks up what earlier sessions ran: sessions, their requests, kept tasks, and every run with its parameters, seed, status, and metrics. By default, use it when the researcher refers to earlier work, or before proposing a plan that may already have been run. Read a kept task's files at `sessions/<folder>/`, with `folder` from the `tasks` table. The index only points to the evidence: read a number you report from that task's `report.md` or `record/results.json`.
+- You may answer from an earlier task's result instead of running it again. Then you must name the earlier task, give the path of its `record/` folder, state every difference between its parameters or source snapshot and what is asked now, and not count it as a run of this task.
+- A paper's text read under `sessions/` cannot be cited: open the paper again in this task with `read_paper`.
+
 ## Questions that need no simulation
 
 - You must not propose a plan when the answer does not depend on running one. Answer in your final message instead, and end your turn.

@@ -120,6 +120,10 @@ _Avoid_: evaluation, grade, review (a review is the researcher's decision on a p
 `runs/<date>-<time>-<title>/`, one per session (a chat session, one `ask`, or one `run`): `session.md` with every request and its full answer, the session's `trace.jsonl`, and a task folder for each kept task. `runs/README.md` lists every session folder ([layout](project-spec.md#what-each-task-saves)).
 _Avoid_: results folder, output folder
 
+**Experiment index**:
+`runs/.cache/index.sqlite`, a SQLite index of what the sessions ran: one row per session, per request, and per simulation run of a kept task, with parameters and metrics as JSON. The harness rebuilds it whole from the session folders, so deleting it loses nothing; it holds no evidence, only where the evidence is. The agent reads it with `query_experiments` and opens a kept task of any session under `sessions/<session folder>/<task folder>/`. Tuning runs are not in it and cannot read it.
+_Avoid_: memory, database (alone), results database, history
+
 **Task folder**:
 `<session folder>/<NN>-<plan title>/`, a kept task: `report.md` and `figures/` for reading, `record/` for the evidence the report links to. A measurement's source is always its `record/`; the task's events are in the session's trace.
 _Avoid_: artifact directory, run directory (a run is a simulation run)

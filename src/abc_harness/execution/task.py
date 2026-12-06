@@ -808,6 +808,8 @@ class Task:
         question = str(self.manifest.get("question") or (plan.data.get("question") if plan else "") or "")
         self.session.add(Entry(self.task_id, question, self.summary, status, stop_reason, self.folder,
                                str(self.manifest.get("model") or ""), f"{datetime.now():%H:%M}"))  # fmt: skip
+        if self.folder is not None and self.folder.parent == self.session.dir:
+            self.session.reindex()  # a kept task ended: later tasks can look it up
         result = TaskResult(self.task_id, self.folder, status, stop_reason, self.records, self.summary, report,
                             self.manifest, self.session.trace_file.path, memory, self.executed is not None)  # fmt: skip
         if self._own_session:  # the session's folder takes its title now, so the task folder moves with it

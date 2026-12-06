@@ -4,8 +4,10 @@ task saves").
 A chat session, one `abc-harness ask`, one `abc-harness run`, and one tuning run are each a session. The folder
 is created when the session starts, named by its start time, and holds `trace.jsonl` from the first event on:
 `session_started`, which records the session's kind.
-A task gets a folder in it only when it is kept (`place`). When the session ends, `close` writes `session.md`
-(every request with its full answer), adds a title to the folder name, and rebuilds `runs/README.md`. A session
+A task gets a folder in it only when it is kept (`place`). `session.md` (every request with its full answer) is
+written each time a request ends (`add`), so a crash loses no finished request; a request the crash cut off is
+added afterwards from the trace (`recover_session_file` in execution/results.py). When the session ends, `close`
+writes the end time into it, adds a title to the folder name, and rebuilds `runs/README.md`. A session
 listed there also rebuilds the experiment index (execution/experiment_index.py) when it starts, when one of its
 kept tasks ends, and when it ends.
 
@@ -144,10 +146,12 @@ class SessionFolder:
         return folder
 
     def add(self, entry: Entry) -> None:
+        """A request ended: list it in session.md now, so that it is there if the harness dies."""
         self.entries.append(entry)
+        write_session_file(self.dir, self.entries, self.started, None, earlier=self.earlier)
 
     def close(self) -> Path:
-        """End the session: write session.md, name the folder by its title, and rebuild the runs index. Returns
+        """End the session: write its end time into session.md, name the folder by its title, and rebuild the runs index. Returns
         the folder's final path. Safe to call twice."""
         if self.closed:
             return self.dir
@@ -178,11 +182,12 @@ class SessionFolder:
 
 
 def write_session_file(folder: Path, entries: list[Entry], started: datetime | None, ended: datetime | None,
-                       note: str = "", earlier: str | None = None) -> None:  # fmt: skip
+                       earlier: str | None = None) -> None:  # fmt: skip
     """`session.md`: every request of the session, its outcome, its full answer, and its task folder.
 
-    `earlier` is the file a resumed session found. Its requests stay exactly as written and `entries` are added
-    after them: a chat reply's answer is saved nowhere else, so it is never written again from other records."""
+    `earlier` is the file as a resumed session or a recovery found it. Its requests stay exactly as written and
+    `entries` are added after them: a chat reply's answer is saved nowhere else, so it is never written again
+    from other records. Without `ended` the third line gives no end time: the session is running, or crashed."""
     kept = sum(1 for e in entries if e.folder is not None and e.folder.parent == folder)
     counts = session_counts(earlier) if earlier is not None else None
     if earlier is not None and counts is not None:
@@ -197,8 +202,6 @@ def write_session_file(folder: Path, entries: list[Entry], started: datetime | N
         if ended:
             span += f", ended {ended:%H:%M:%S}"
         lines += [f"{span}. {len(entries)} requests, {kept} kept tasks. Every event: [trace.jsonl]({TRACE_FILE}).", ""]
-        if note:
-            lines += [note, ""]
     for number, e in enumerate(entries, start=counts[1] + 1 if counts else 1):
         first = " ".join(e.question.split())
         heading = first if len(first) <= 80 else first[:79] + "…"
@@ -256,13 +259,13 @@ def read_session_file(folder: Path) -> list[Entry]:
 
 
 def _earlier_session_file(folder: Path) -> str:
-    """`session.md` of a session folder about to be resumed, written from the trace first if a crash left none."""
+    """`session.md` of a session folder about to be resumed, after adding what a crash left out of it."""
     if is_active(folder):
         raise ResumeError(f"{folder.name} is open in a running harness")
-    from abc_harness.execution.results import write_missing_session_file
+    from abc_harness.execution.results import recover_session_file
 
     try:
-        write_missing_session_file(folder)
+        recover_session_file(folder)
         text = (folder / SESSION_FILE).read_text(encoding="utf-8")
     except OSError as e:
         raise ResumeError(f"{folder.name} cannot be resumed: {e}") from e

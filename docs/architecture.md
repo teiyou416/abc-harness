@@ -76,7 +76,7 @@ table or stay within a layer. Planning and literature are peers. The
 | Execution | [`execution/runner.py`](../src/abc_harness/execution/runner.py) | Runner protocol, Docker builds, isolated containers and cleanup. |
 | Execution | [`execution/playground.py`](../src/abc_harness/execution/playground.py) | The playground's folders, its content scan, and the all-or-nothing copy-back to the host copy. |
 | Execution | [`execution/workspace.py`](../src/abc_harness/execution/workspace.py) | The temporary task workspace (original source, the host copy of the playground, source snapshots), snapshot diffs, keeping a snapshot as its changed files and rebuilding it, and the cache of files exported from images. |
-| Execution | [`execution/sessions.py`](../src/abc_harness/execution/sessions.py) | A session's folder: its trace and the kind recorded at its start, where kept tasks go, `session.md`, its title when it ends, when the experiment index is rebuilt, and opening the folder again for a resumed chat session. |
+| Execution | [`execution/sessions.py`](../src/abc_harness/execution/sessions.py) | A session's folder: its trace and the kind recorded at its start, where kept tasks go, `session.md` written as each request ends, its title when it ends, when the experiment index is rebuilt, and opening the folder again for a resumed chat session. |
 | Execution | [`execution/record.py`](../src/abc_harness/execution/record.py) | Where a task folder's files are, and reading them back (manifest, results, plans, the task's trace events). |
 | Execution | [`execution/raw_archive.py`](../src/abc_harness/execution/raw_archive.py) | Pack a kept task's `record/raw/` into `raw.tar.gz` when it ends, and read files back from it. |
 | Execution | [`execution/figures.py`](../src/abc_harness/execution/figures.py) | Stage results and selected raw runs, execute figure scripts and archive images and logs. |
@@ -86,7 +86,7 @@ table or stay within a layer. Planning and literature are peers. The
 | Execution | [`execution/limits.py`](../src/abc_harness/execution/limits.py) | Track active time, model calls and estimated cloud spend. |
 | Execution | [`execution/trace.py`](../src/abc_harness/execution/trace.py) | Writes the session's `trace.jsonl`, passes each redacted event to an optional listener (the live terminal output), and summarises it. |
 | Execution | [`execution/metrics.py`](../src/abc_harness/execution/metrics.py) | Snapshot metric scripts and measure saved raw output in the analysis environment. |
-| Execution | [`execution/results.py`](../src/abc_harness/execution/results.py) | Write `runs/README.md`, and rebuild it and a crashed session's `session.md` from the task manifests. |
+| Execution | [`execution/results.py`](../src/abc_harness/execution/results.py) | Write `runs/README.md`, and add to a crashed session's `session.md` the requests its trace has and the file lacks. |
 | Execution | [`execution/experiment_index.py`](../src/abc_harness/execution/experiment_index.py) | The experiment index, `runs/.cache/index.sqlite`: its schema, and the one function that rebuilds it whole from the session folders. |
 | Execution | [`execution/report.py`](../src/abc_harness/execution/report.py) | Write task artifacts and compute shared per-configuration statistics. |
 | Planning | [`planning/plan.py`](../src/abc_harness/planning/plan.py) | Plan format, validation, version hash, and the text the researcher reviews. |

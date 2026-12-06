@@ -607,8 +607,8 @@ def main(argv: list[str] | None = None) -> int:
         from abc_harness.execution.results import INDEX_FILE, rebuild
 
         written = rebuild(args.runs_dir)
-        print(f"Wrote {args.runs_dir / INDEX_FILE}" + (f" and session.md for {len(written)} sessions a crash left "
-                                                        "without one" if written else "") + ".")  # fmt: skip
+        print(f"Wrote {args.runs_dir / INDEX_FILE}" + (f" and added the requests a crash left out of session.md "
+                                                        f"in {len(written)} sessions" if written else "") + ".")  # fmt: skip
         if args.runs_dir.is_dir():
             print(f"Rebuilt the experiment index, {experiment_index.rebuild(args.runs_dir)}.")
         return 0

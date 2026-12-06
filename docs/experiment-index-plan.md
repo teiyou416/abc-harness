@@ -1,6 +1,7 @@
 # Plan: experiment index and resuming a chat session
 
-Status: agreed with the maintainer on 2026-12-06, not implemented. Delete this
+Status: agreed with the maintainer on 2026-12-06. Work item 1 is merged into
+`dev`; work item 2 is implemented on `feat/chat-resume`, not merged. Delete this
 file when both work items are merged into `dev`; by then the spec, the
 architecture and the glossary say everything that stays true.
 
@@ -142,15 +143,28 @@ citing papers from `previous/`. Keep it short.
 - **Entry points.** `abc-harness chat --resume` lists recent chat sessions
   from the `sessions` table (date, title, kept tasks, requests) and asks which;
   `--resume <session folder>` skips the list; `/resume` does the same inside a
-  chat, closing the current session first as `/new` does. Only `kind = chat`
-  can be resumed. A session folder marked active is refused.
+  chat, closing the current session first as `/new` does. A session of kind
+  `chat` or `unknown` can be resumed (decided 2026-12-06: every session from
+  before kinds were recorded is `unknown`, and the researcher must be able to
+  go back to those); `ask`, `run` and tuning sessions cannot. A resumed
+  `unknown` session is a chat session from then on. A session folder marked
+  active is refused.
 - **Reopening the folder.** `SessionFolder` gets a way to open an existing
   folder: same directory, trace opened for appending, `kept` continuing from
   the task folders present, entries loaded from the existing records, no
   rename on close.
-- **Earlier requests.** Load them with the same code that rebuilds
-  `session.md` after a crash. `session.md` after a resumed session must list
-  old and new requests once each, in order.
+- **Earlier requests.** `session.md` is the only place a chat reply's answer
+  is saved: the trace does not hold it, and `_entries_from_trace`
+  (`execution/results.py`) fills in answers for kept tasks only. So do not
+  rebuild the old entries from the trace and write the file again: that
+  replaces every reply's answer with "(no answer)". Read the earlier requests
+  from the existing `session.md`, or keep its request sections as they are
+  and add the new ones after them. Sessions from November 2026 also have
+  replies that are in `session.md` and not in the trace at all. A session
+  folder a crash left without `session.md` gets one from the trace first, as
+  `abc-harness results` does. After a resumed session, `session.md` lists old
+  and new requests once each, in order, with the old answers unchanged and the
+  counts on its third line correct.
 - **Session summary.** `agent/session.py` builds it from in-memory turns
   today; let it build the same block from the loaded entries. A kept task
   points at its folder under `previous/<task_id>/`; a chat reply contributes
@@ -161,7 +175,9 @@ citing papers from `previous/`. Keep it short.
 - **Tests.** Resume a fixture session with one kept task and one reply: the
   summary names both, `previous/<task_id>/report.md` is readable, a new kept
   task is numbered `02-`, the folder name is unchanged, the trace has the old
-  and new events, and an active session is refused.
+  and new events, the reply's answer is still in `session.md` word for word,
+  an active session is refused, an `unknown` session resumes, and an `ask`
+  session does not.
 
 ## Out of scope
 
@@ -183,7 +199,8 @@ The maintainer's reviewer checks each item against this list:
    another file.
 5. Tuning runs never appear in the index.
 6. `chat --resume` continues an earlier chat session in its own folder, and
-   its `session.md` and trace stay complete and ordered.
+   its `session.md` and trace stay complete and ordered; no earlier answer is
+   lost or changed.
 7. Every doc listed above is updated, and nothing in the docs describes
    behavior that does not exist.
 8. The amount of new harness code is small and has one rebuild path; anything

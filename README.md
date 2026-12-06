@@ -77,7 +77,8 @@ With 300 nodes, does a 30 s block interval produce more orphans than 600 s?
 The agent may ask you to clarify, then shows a plan. Press Enter to approve it,
 type `revise` to say what should change, or `reject` to stop. After the runs,
 it answers in the chat. Type `/help` for the chat commands, and `/exit` or
-Ctrl-D to leave.
+Ctrl-D to leave. `abc chat --resume` lists your earlier chat sessions and
+continues the one you pick.
 
 Each chat (or `ask`) gets a folder under `runs/`, named by date and topic.
 Its `session.md` lists every question with its answer; each experiment that
@@ -86,7 +87,7 @@ ran has a folder in it with `report.md` (the results), `figures/`, and
 
 | Command | What it does |
 |---|---|
-| `abc chat` | a chat session; one task per request |
+| `abc chat` | a chat session; one task per request (`--resume` continues an earlier one) |
 | `abc ask "<question>"` | one question, then exit |
 | `abc results` | rebuild the list of sessions in `runs/README.md` and the experiment index |
 | `abc export runs/<session>/<task>` | package a task's simulator source to send to someone |

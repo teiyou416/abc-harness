@@ -39,14 +39,14 @@ table or stay within a layer. Planning and literature are peers. The
 |---|---|---|
 | Entry | [`interfaces/__init__.py`](../src/abc_harness/interfaces/__init__.py) | Interface package. |
 | Entry | [`interfaces/cli.py`](../src/abc_harness/interfaces/cli.py) | Argument parsing, runner and model selection, approval prompts, command dispatch. |
-| Entry | [`interfaces/chat.py`](../src/abc_harness/interfaces/chat.py) | Interactive prompt, slash commands, skill selection and interrupts. |
+| Entry | [`interfaces/chat.py`](../src/abc_harness/interfaces/chat.py) | Interactive prompt, slash commands, picking a session to resume, skill selection and interrupts. |
 | Entry | [`interfaces/tuning.py`](../src/abc_harness/interfaces/tuning.py) | Load and filter tuning tasks, approve plans, collect scores and trace statistics. |
 | Entry | [`interfaces/console.py`](../src/abc_harness/interfaces/console.py) | What to say about each trace event, task summary and estimated costs. |
 | Entry | [`interfaces/key_setup.py`](../src/abc_harness/interfaces/key_setup.py) | First-run prompt for the model (when none is set) and the keys a command lacks; saves them to `.env`. |
 | Entry | [`interfaces/terminal.py`](../src/abc_harness/interfaces/terminal.py) | How the terminal looks: color switch, palette by line kind, the animated status line, the chat's opening coin. Knows nothing about trace events. |
 | Entry | [`__init__.py`](../src/abc_harness/__init__.py) | CLI entry point. |
 | Agent | [`agent/loop.py`](../src/abc_harness/agent/loop.py) | The agent loop: call the model, run the requested tools, compress the context at the soft limit. |
-| Agent | [`agent/session.py`](../src/abc_harness/agent/session.py) | Per-request task lifecycle, previous-task context, the session folder, `session.md`, and kept replies. |
+| Agent | [`agent/session.py`](../src/abc_harness/agent/session.py) | Per-request task lifecycle, previous-task context, the session folder, `session.md`, kept replies, and which sessions can be resumed. |
 | Agent | [`agent/model.py`](../src/abc_harness/agent/model.py) | Model registry, provider capabilities, effort levels, prices and Messages API client. |
 | Agent | [`agent/openai_model.py`](../src/abc_harness/agent/openai_model.py) | Translate between loop messages and stateless OpenAI Responses requests. |
 | Agent | [`agent/judge.py`](../src/abc_harness/agent/judge.py) | Prepare saved evidence, apply the appropriate rubric and record verdicts. |
@@ -76,7 +76,7 @@ table or stay within a layer. Planning and literature are peers. The
 | Execution | [`execution/runner.py`](../src/abc_harness/execution/runner.py) | Runner protocol, Docker builds, isolated containers and cleanup. |
 | Execution | [`execution/playground.py`](../src/abc_harness/execution/playground.py) | The playground's folders, its content scan, and the all-or-nothing copy-back to the host copy. |
 | Execution | [`execution/workspace.py`](../src/abc_harness/execution/workspace.py) | The temporary task workspace (original source, the host copy of the playground, source snapshots), snapshot diffs, keeping a snapshot as its changed files and rebuilding it, and the cache of files exported from images. |
-| Execution | [`execution/sessions.py`](../src/abc_harness/execution/sessions.py) | A session's folder: its trace and the kind recorded at its start, where kept tasks go, `session.md`, its title when it ends, and when the experiment index is rebuilt. |
+| Execution | [`execution/sessions.py`](../src/abc_harness/execution/sessions.py) | A session's folder: its trace and the kind recorded at its start, where kept tasks go, `session.md`, its title when it ends, when the experiment index is rebuilt, and opening the folder again for a resumed chat session. |
 | Execution | [`execution/record.py`](../src/abc_harness/execution/record.py) | Where a task folder's files are, and reading them back (manifest, results, plans, the task's trace events). |
 | Execution | [`execution/raw_archive.py`](../src/abc_harness/execution/raw_archive.py) | Pack a kept task's `record/raw/` into `raw.tar.gz` when it ends, and read files back from it. |
 | Execution | [`execution/figures.py`](../src/abc_harness/execution/figures.py) | Stage results and selected raw runs, execute figure scripts and archive images and logs. |

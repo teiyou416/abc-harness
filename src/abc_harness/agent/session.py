@@ -13,10 +13,15 @@ started no approved run leaves only that: its answer in `session.md` and its
 events in the trace, unless the researcher keeps the session's replies
 (`--keep-replies` or `/keep`), which keeps each one's record under `replies/`
 (docs/project-spec.md, "What each task saves").
+
+A chat session can be resumed (`ChatSession(resume=<session folder>)`): it writes into its folder again, and
+its earlier requests come back from `session.md` as that file has them. A kept task has its folder under
+`previous/<task_id>/` again; a chat reply comes back as its question and answer only.
 """
 
 from __future__ import annotations
 
+import sqlite3
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -25,11 +30,12 @@ from typing import Any
 from abc_harness.agent.loop import run_agent_task
 from abc_harness.agent.model import ModelClient
 from abc_harness.execution import record
+from abc_harness.execution.experiment_index import UNKNOWN_KIND, session_rows
 from abc_harness.execution.figures import load_index
 from abc_harness.execution.limits import Budget
 from abc_harness.execution.report import metric_rows
 from abc_harness.execution.runner import Runner
-from abc_harness.execution.sessions import CHAT, SessionFolder
+from abc_harness.execution.sessions import CHAT, ResumeError, SessionFolder, read_session_file
 from abc_harness.execution.task import DecideFn, RunRecord, Task, TaskResult
 from abc_harness.literature.library import Literature
 from abc_harness.planning.plan import Plan
@@ -60,11 +66,26 @@ class Turn:
 
 
 class ChatSession:
-    def __init__(self, runs_root: Path, keep_replies: bool = False) -> None:
+    """`resume` names an earlier session's folder to continue; ResumeError says why it cannot be."""
+
+    def __init__(self, runs_root: Path, keep_replies: bool = False, resume: str | None = None) -> None:
         self.runs_root = runs_root
-        self.folder = SessionFolder(runs_root, keep_replies=keep_replies, kind=CHAT)
-        self.session_id = self.folder.session_id
         self.turns: list[Turn] = []
+        if resume is None:
+            self.folder = SessionFolder(runs_root, keep_replies=keep_replies, kind=CHAT)
+        else:
+            name = Path(resume).name  # a path to the folder works too
+            row = next((r for r in _sessions(runs_root) if r["folder"] == name), None)
+            if row is None:
+                raise ResumeError(f"no session folder named {name!r} in {runs_root}")
+            if refusal := _refusal(row):
+                raise ResumeError(f"{name} {refusal}")
+            self.folder = SessionFolder(runs_root, keep_replies=keep_replies, kind=CHAT, resume=runs_root / name)
+            self.turns = [Turn(e.question, e.task_id, e.folder, e.status, e.stop_reason, e.answer, e.model,
+                               executed=e.folder is not None and e.folder.parent == self.folder.dir)
+                          for e in read_session_file(self.folder.dir)]  # fmt: skip
+        self.resumed = len(self.turns)  # the requests from before the session was resumed
+        self.session_id = self.folder.session_id
 
     @property
     def dir(self) -> Path:
@@ -81,7 +102,7 @@ class ChatSession:
     def close(self) -> Path:
         """End the chat session: write session.md and name its folder. Safe to call twice."""
         final = self.folder.close()
-        for turn, entry in zip(self.turns, self.folder.entries, strict=False):
+        for turn, entry in zip(self.turns[self.resumed:], self.folder.entries, strict=False):
             turn.folder = entry.folder if turn.folder is not None else None
         return final
 
@@ -181,12 +202,37 @@ def _describe(number: int, turn: Turn) -> list[str]:
     figures = load_index(turn.folder) if turn.folder is not None else {}
     if figures:
         lines.append("Figures: " + "; ".join(f"`{n}` ({f['caption']})" for n, f in figures.items()))
+    saved = turn.folder is not None or bool(turn.memory)
     if turn.summary:
         answer = turn.summary.strip()
         if len(answer) > MAX_ANSWER_CHARS:
-            answer = answer[:MAX_ANSWER_CHARS] + f" [cut; the full answer is in previous/{turn.task_id}/report.md]"
+            where = f"the full answer is in previous/{turn.task_id}/report.md" if saved else "the rest was not saved"
+            answer = answer[:MAX_ANSWER_CHARS] + f" [cut; {where}]"
         lines.append(f"Your final answer then: {answer}")
+    if not saved:  # a chat reply from before the session was resumed
+        lines.append(f"Nothing else of this task was saved: there are no files under `previous/{turn.task_id}/`.")
     return lines
+
+
+def resumable_sessions(runs_root: Path) -> list[dict[str, Any]]:
+    """The sessions `chat --resume` offers, newest first: rows of the experiment index's `sessions` table."""
+    return [row for row in _sessions(runs_root) if row["requests"] and not _refusal(row)]
+
+
+def _sessions(runs_root: Path) -> list[dict[str, Any]]:
+    try:
+        return session_rows(runs_root)
+    except (OSError, sqlite3.Error) as e:
+        raise ResumeError(f"the experiment index cannot be read: {e}") from e
+
+
+def _refusal(row: dict[str, Any]) -> str | None:
+    """Why a session cannot be resumed. A session from before kinds were recorded is `unknown` and can be."""
+    if row["kind"] not in (CHAT, UNKNOWN_KIND):
+        return f"is not a chat session (its kind is {row['kind']}); only a chat session can be resumed"
+    if row["active"]:
+        return "is open in a running harness"
+    return None
 
 
 def _one_line(text: str, limit: int = 160) -> str:

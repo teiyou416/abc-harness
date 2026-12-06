@@ -51,7 +51,9 @@ history.
   and simulation run, rebuilt whole from the session folders; the agent queries
   it with `query_experiments` (one read-only `SELECT`) and reads a kept task of
   any session under `sessions/`. A session's trace records its kind.
-  ([design](experiment-index-plan.md), work item 1)
+- `chat --resume` and `/resume` continue an earlier chat session (kind `chat`
+  or `unknown`) in its own folder; `session.md` keeps its earlier requests as
+  written.
 - Fourteen models in the [model registry](../src/abc_harness/agent/model.py)
   (`deepseek-flash` default; `ABC_HARNESS_MODEL` and `ABC_HARNESS_EFFORT` in
   `.env`; missing keys fall back read-only to the host environment). In a
@@ -100,10 +102,11 @@ history.
   deliberately wrong strategy.
 - Semantic Scholar search has run only against a hand-written response; no
   key was available. Its venue names for FC, AFT, and ICBC are unchecked.
-- The experiment index has one live check: on 2026-12-06 an `ask` session
-  answered a question about earlier BlockSim runs from the index, naming the
-  earlier tasks and their `record/` folders and running nothing. No tuning
-  run has measured the harness with it yet.
+- The experiment index and resume each have one live check (2026-12-06); no
+  tuning run has measured the harness with the index yet.
+- A resumed chat session that crashes leaves its new requests out of
+  `session.md` and of the next resume's session summary; their task folders,
+  trace events and index rows are there.
 - `make test-live` on 2026-12-01: the Kimi tool-call tests timed out because
   api.moonshot.cn was unreachable from the maintainer's network, and
   `qwen3.8-flash` timed out; three agent tests with Claude failed and were not
@@ -112,7 +115,6 @@ history.
 
 ## Next
 
-Resuming a chat session (`chat --resume`), work item 2 of the
-[experiment index plan](experiment-index-plan.md), on `feat/chat-resume` once
-work item 1 is merged into `dev`. Also open: more tuning rounds of the code
-tasks with the playground (C2 has no comparison yet), and the checks above.
+Write a crashed resumed session's new requests into its `session.md` (see
+above). Also open: more tuning rounds of the code tasks with the playground
+(C2 has no comparison yet), and the checks above.

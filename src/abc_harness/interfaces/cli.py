@@ -31,10 +31,18 @@ from abc_harness.execution.limits import (
     Budget,
 )
 from abc_harness.execution.runner import DockerRunner, RunnerError, build_image
-from abc_harness.execution.sessions import ASK, RUN, SESSION_FILE, TUNING, SessionFolder
+from abc_harness.execution.sessions import ASK, RUN, SESSION_FILE, TUNING, ResumeError, SessionFolder
 from abc_harness.execution.task import EXAMPLE_METRICS, TaskResult, run_task
 from abc_harness.execution.trace import summarize_events
-from abc_harness.interfaces.chat import ModelControl, SkillControl, clean_runs, judge_task, run_chat, terminal_reader
+from abc_harness.interfaces.chat import (
+    ModelControl,
+    SkillControl,
+    clean_runs,
+    judge_task,
+    pick_session,
+    run_chat,
+    terminal_reader,
+)
 from abc_harness.interfaces.console import Console, Spend, task_summary
 from abc_harness.interfaces.terminal import color_diff, colors_on
 from abc_harness.literature.pdf import PARSER_IMAGE
@@ -175,6 +183,9 @@ def build_parser() -> argparse.ArgumentParser:
     agent_options(ask)
     chat = sub.add_parser("chat", help="a chat session with the agent; each request runs as its own task")
     agent_options(chat)
+    chat.add_argument("--resume", nargs="?", const="", metavar="SESSION_FOLDER",
+                      help="continue an earlier chat session in its own folder: lists the recent ones to pick "
+                           "from, or takes the session folder's name")  # fmt: skip
     for p in (ask, chat):
         p.add_argument("--auto", action="store_true",
                        help="auto mode: approve every plan without asking you; the plan is still shown, and its "
@@ -295,9 +306,21 @@ def _chat(
     read = terminal_reader(args.runs_dir / ".chat_history", status, models, skills, cost=spend.short,
                            library_dir=args.library)
     print(f"ABC Harness chat with {model.name}.")
-    return run_chat(lambda: ChatSession(args.runs_dir, keep_replies=args.keep_replies), turn, read, show_answers=args.quiet,
+
+    def new_session(resume: str | None = None) -> ChatSession:
+        return ChatSession(args.runs_dir, keep_replies=args.keep_replies, resume=resume)
+
+    first = None
+    if args.resume is not None:
+        try:
+            name = args.resume or pick_session(args.runs_dir, read, print)
+            first = new_session(name) if name else None  # none picked: a new chat session
+        except ResumeError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 2
+    return run_chat(new_session, turn, read, show_answers=args.quiet,
                     models=models, limits=lambda: (args.time_limit_seconds, args.llm_call_limit),
-                    judge=judge, skills=skills, spend=spend, auto=auto)  # fmt: skip
+                    judge=judge, skills=skills, spend=spend, auto=auto, first=first)  # fmt: skip
 
 
 def _tune(

@@ -39,11 +39,11 @@ One simulator invocation for one configuration and one seed. A task usually cont
 _Avoid_: experiment, trial, job
 
 **Chat session**:
-Everything from starting `abc-harness chat` until leaving it (or `/new`). Each request in it runs as its own task; the next task learns about the earlier ones from the session summary. Its kept tasks are saved together in one session folder.
+Everything from starting `abc-harness chat` until leaving it (or `/new`), and what is added when it is resumed later (`chat --resume`, `/resume`). Each request in it runs as its own task; the next task learns about the earlier ones from the session summary. Its kept tasks are saved together in one session folder.
 _Avoid_: conversation, thread, conversation task
 
 **Session summary**:
-The block at the start of each later task in a chat session, written by the harness from the earlier tasks' records: their requests, plans, results, figures and answers. The earlier tasks are readable under `previous/<task_id>/`: a kept task from its folder, a chat reply from memory.
+The block at the start of each later task in a chat session, written by the harness from the earlier tasks' records: their requests, plans, results, figures and answers. The earlier tasks are readable under `previous/<task_id>/`: a kept task from its folder, a chat reply from memory. In a resumed chat session the requests from before come from `session.md`, and a chat reply among them has its question and answer in the summary and no files.
 _Avoid_: chat history, memory
 
 **Chat reply**:

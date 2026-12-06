@@ -24,7 +24,7 @@ from time import monotonic
 from typing import Any
 
 from abc_harness.agent.model import EFFORTS, MODELS, efforts_of
-from abc_harness.agent.session import ChatSession, Turn
+from abc_harness.agent.session import ChatSession, Turn, resumable_sessions
 from abc_harness.execution.cleanup import (
     LARGE_RUNS_BYTES,
     CleanupError,
@@ -40,6 +40,7 @@ from abc_harness.execution.cleanup import (
 )
 from abc_harness.execution.money import jpy, to_jpy
 from abc_harness.execution.results import write_index
+from abc_harness.execution.sessions import ResumeError
 from abc_harness.interfaces.console import (
     Spend,
     Write,
@@ -53,6 +54,7 @@ from abc_harness.tools.read_skill import SkillError, skill_name
 
 Read = Callable[[str], str]
 PROMPT = "› "
+RESUME_LIST = 20  # the sessions /resume lists
 HELP = """Type a research request and press Enter (Alt+Enter for a new line). Each request runs as its own task.
 Type @ in a request to choose a local paper. Filter by title or path, then press Enter to insert the paper and keep typing.
   /tasks          list this chat session's tasks
@@ -66,6 +68,8 @@ Type @ in a request to choose a local paper. Filter by title or path, then press
                   or --tuning <id> deletes one
   /keep           also keep the records of this chat session's replies (tasks that ran no plan)
   /new            start a new chat session; the agent forgets the earlier tasks
+  /resume         end this chat session and continue an earlier one in its own folder: lists them, or
+                  /resume <session folder>
   /help           show this help
   /quit           leave (or Ctrl-D)
 At the chat prompt Ctrl-C clears your draft. Press it twice within one second to quit.
@@ -99,7 +103,7 @@ class SkillControl:
 
 
 def run_chat(
-    new_session: Callable[[], ChatSession],
+    new_session: Callable[..., ChatSession],
     run_turn: Callable[[ChatSession, str], Turn],
     read: Read,
     write: Write = print,
@@ -110,17 +114,22 @@ def run_chat(
     skills: SkillControl | None = None,
     spend: Spend | None = None,
     auto: dict[str, bool] | None = None,
+    first: ChatSession | None = None,
 ) -> int:
     """Run the chat session until the researcher leaves. Returns the exit status.
 
+    `new_session()` starts a session and `new_session(<session folder>)` resumes one (/resume), raising
+    ResumeError if it cannot; `first` is a session already resumed (`chat --resume`).
+
     `auto["on"]` is auto mode: the turn approves every plan without asking. /auto switches it.
-    Each session is closed when it ends (/quit, /new, or an error): it writes session.md and names its folder.
+    Each session is closed when it ends (/quit, /new, /resume, or an error): it writes session.md and names its folder.
 
     `show_answers` prints each final answer after its task; leave it off when the live output already shows it.
     `limits` returns the active runtime limit in seconds and the LLM call limit that each following task gets.
     """
-    session = new_session()
-    write(f"Chat session {session.session_id} (folder: {session.dir}). /help lists the commands.")
+    session = first or new_session()
+    write(_resumed_note(session) if first else
+          f"Chat session {session.session_id} (folder: {session.dir}). /help lists the commands.")  # fmt: skip
     size = dir_size(session.runs_root)
     if size > LARGE_RUNS_BYTES:
         write(_disk_note(session.runs_root, size))
@@ -133,7 +142,7 @@ def run_chat(
 
 
 def _converse(
-    current: list[ChatSession], new_session: Callable[[], ChatSession], run_turn: Callable[[ChatSession, str], Turn],
+    current: list[ChatSession], new_session: Callable[..., ChatSession], run_turn: Callable[[ChatSession, str], Turn],
     read: Read, write: Write, show_answers: bool, models: ModelControl | None,
     limits: Callable[[], tuple[float, int]] | None, judge: Callable[[Path], None] | None, skills: SkillControl | None,
     spend: Spend | None, auto: dict[str, bool] | None,
@@ -169,6 +178,17 @@ def _converse(
                 session.close()
                 session = current[0] = new_session()
                 write(f"New chat session {session.session_id}; earlier tasks are forgotten.")
+            elif command == "/resume":
+                try:
+                    name = argument.strip() or pick_session(session.runs_root, read, write)
+                    resumed = new_session(name) if name else None  # checked before this session is closed
+                except ResumeError as e:
+                    write(f"! {e}")
+                    continue
+                if resumed is not None:
+                    session.close()
+                    session = current[0] = resumed
+                    write(_resumed_note(session))
             elif command == "/model":
                 write(_model_command(models, argument.strip()))
             elif command == "/effort":
@@ -198,6 +218,33 @@ def _converse(
                  else folder_summary(turn.folder) if turn.folder is not None else [])  # fmt: skip
         for out in lines:
             write(out)
+
+
+def pick_session(runs_root: Path, read: Read, write: Write) -> str | None:
+    """List the chat sessions that can be resumed, newest first, and ask which. Returns its folder name, or
+    None if there is none or the researcher picks none."""
+    rows = resumable_sessions(runs_root)[:RESUME_LIST]
+    if not rows:
+        write("No earlier chat session to resume.")
+        return None
+    for number, row in enumerate(rows, start=1):
+        when = str(row["started"] or "")[:16].replace("T", " ")
+        write(f"{number:>3}. {when}  {row['title'] or row['folder']}  "
+              f"({row['kept_tasks']} kept tasks, {row['requests']} requests)")  # fmt: skip
+    try:
+        answer = read("Resume which session? Its number, or Enter for none: ").strip()
+    except (EOFError, KeyboardInterrupt):
+        return None
+    if not answer:
+        return None
+    if not answer.isdigit() or not 1 <= int(answer) <= len(rows):
+        raise ResumeError(f"{answer!r} is not a number from 1 to {len(rows)}")
+    return str(rows[int(answer) - 1]["folder"])
+
+
+def _resumed_note(session: ChatSession) -> str:
+    return (f"Resumed the chat session in {session.dir}: {session.resumed} earlier requests (/tasks lists them). "
+            "/help lists the commands.")  # fmt: skip
 
 
 def _auto_command(auto: dict[str, bool] | None, argument: str) -> str:

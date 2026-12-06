@@ -5,7 +5,7 @@ append to it. Demonstration numbers and acceptance runs belong to their
 milestone in [development-plan.md](development-plan.md), and git records the
 history.
 
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-06
 
 ## What works
 
@@ -47,6 +47,11 @@ history.
   or `/keep` also keeps replies' records; `abc-harness clean` frees space, and
   `clean --task`/`--session` deletes evidence by name. The 19 tasks saved before
   this layout were moved with `scripts/migrate_layout.py`.
+- The experiment index (`runs/.cache/index.sqlite`) lists every session, request
+  and simulation run, rebuilt whole from the session folders; the agent queries
+  it with `query_experiments` (one read-only `SELECT`) and reads a kept task of
+  any session under `sessions/`. A session's trace records its kind.
+  ([design](experiment-index-plan.md), work item 1)
 - Fourteen models in the [model registry](../src/abc_harness/agent/model.py)
   (`deepseek-flash` default; `ABC_HARNESS_MODEL` and `ABC_HARNESS_EFFORT` in
   `.env`; missing keys fall back read-only to the host environment). In a
@@ -95,6 +100,10 @@ history.
   deliberately wrong strategy.
 - Semantic Scholar search has run only against a hand-written response; no
   key was available. Its venue names for FC, AFT, and ICBC are unchecked.
+- The experiment index has one live check: on 2026-12-06 an `ask` session
+  answered a question about earlier BlockSim runs from the index, naming the
+  earlier tasks and their `record/` folders and running nothing. No tuning
+  run has measured the harness with it yet.
 - `make test-live` on 2026-12-01: the Kimi tool-call tests timed out because
   api.moonshot.cn was unreachable from the maintainer's network, and
   `qwen3.8-flash` timed out; three agent tests with Claude failed and were not
@@ -103,5 +112,7 @@ history.
 
 ## Next
 
-No milestone is planned after M7. Open: more tuning rounds of the code tasks
-with the playground (C2 has no comparison yet), and the checks above.
+Resuming a chat session (`chat --resume`), work item 2 of the
+[experiment index plan](experiment-index-plan.md), on `feat/chat-resume` once
+work item 1 is merged into `dev`. Also open: more tuning rounds of the code
+tasks with the playground (C2 has no comparison yet), and the checks above.

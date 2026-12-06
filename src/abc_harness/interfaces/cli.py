@@ -31,7 +31,7 @@ from abc_harness.execution.limits import (
     Budget,
 )
 from abc_harness.execution.runner import DockerRunner, RunnerError, build_image
-from abc_harness.execution.sessions import SESSION_FILE, SessionFolder
+from abc_harness.execution.sessions import ASK, RUN, SESSION_FILE, TUNING, SessionFolder
 from abc_harness.execution.task import EXAMPLE_METRICS, TaskResult, run_task
 from abc_harness.execution.trace import summarize_events
 from abc_harness.interfaces.chat import ModelControl, SkillControl, clean_runs, judge_task, run_chat, terminal_reader
@@ -197,8 +197,8 @@ def build_parser() -> argparse.ArgumentParser:
     agent_options(tune, fixed=TUNE_AGENT)  # tuning runs compare with each other, so .env does not move them
     tune.set_defaults(quiet=False)
 
-    results = sub.add_parser("results", help="rebuild runs/README.md, and session.md for sessions a crash left "
-                                             "without one")  # fmt: skip
+    results = sub.add_parser("results", help="rebuild runs/README.md and the experiment index, and session.md "
+                                             "for sessions a crash left without one")  # fmt: skip
     results.add_argument("--runs-dir", type=Path, default=Path("runs"))
 
     trace = sub.add_parser("trace", help="inspect task traces")
@@ -345,7 +345,7 @@ def _tune(
 
     out_dir = args.runs_dir / "tuning" / run_id
     # A tuning run is one session: its trace, and every task it ran in a folder named by the task's ID.
-    session = SessionFolder(args.runs_dir, path=out_dir, index=False)
+    session = SessionFolder(args.runs_dir, path=out_dir, index=False, kind=TUNING)
 
     def run_one(task: dict[str, str]) -> Path:
         result = run_agent_task(
@@ -580,11 +580,14 @@ def main(argv: list[str] | None = None) -> int:
                           task=args.task, session=args.session, tuning=args.tuning)  # fmt: skip
 
     if args.command == "results":
+        from abc_harness.execution import experiment_index
         from abc_harness.execution.results import INDEX_FILE, rebuild
 
         written = rebuild(args.runs_dir)
         print(f"Wrote {args.runs_dir / INDEX_FILE}" + (f" and session.md for {len(written)} sessions a crash left "
                                                         "without one" if written else "") + ".")  # fmt: skip
+        if args.runs_dir.is_dir():
+            print(f"Rebuilt the experiment index, {experiment_index.rebuild(args.runs_dir)}.")
         return 0
 
     if args.command == "export":
@@ -639,7 +642,7 @@ def main(argv: list[str] | None = None) -> int:
         if unknown:
             print(f"error: no skill named {', '.join(unknown)} in {args.skills_dir}/", file=sys.stderr)
             return 2
-        session = SessionFolder(args.runs_dir, keep_replies=args.keep_replies)
+        session = SessionFolder(args.runs_dir, keep_replies=args.keep_replies, kind=ASK)
         result = run_agent_task(
             args.question,
             model,
@@ -676,7 +679,7 @@ def main(argv: list[str] | None = None) -> int:
     except (PlanError, SimulatorError, OSError, RunnerError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
-    session = SessionFolder(args.runs_dir)
+    session = SessionFolder(args.runs_dir, kind=RUN)
     result = run_task(
         args.plan,
         runner,

@@ -63,7 +63,8 @@ table or stay within a layer. Planning and literature are peers. The
 | Tools | [`tools/view_figure.py`](../src/abc_harness/tools/view_figure.py) | Shows the model one figure (or, for a PDF, a table) as an image and records that it was viewed. |
 | Tools | [`tools/read_file.py`](../src/abc_harness/tools/read_file.py) | Reads lines of a file, or lists a folder, under the roots in `tools/paths.py`, nothing else. |
 | Tools | [`tools/search_files.py`](../src/abc_harness/tools/search_files.py) | Searches the same paths: matching lines as `path:line: text` for a regular expression, or file names for a glob. |
-| Tools | [`tools/paths.py`](../src/abc_harness/tools/paths.py) | The readable roots on the host (`examples/`, `task/`, and in a chat session `previous/<task_id>/`; simulator source is read in the playground) and the path check shared by `read_file` and `search_files`. |
+| Tools | [`tools/paths.py`](../src/abc_harness/tools/paths.py) | The readable roots on the host (`examples/`, `task/`, in a chat session `previous/<task_id>/`, and `sessions/<session folder>/<task folder>/`, a kept task of any session; simulator source is read in the playground) and the path check shared by `read_file` and `search_files`. |
+| Tools | [`tools/query_experiments.py`](../src/abc_harness/tools/query_experiments.py) | Runs one `SELECT` on the experiment index, opened read-only: an authorizer refuses every other statement, and rows and time are capped. |
 | Tools | [`tools/ask_researcher.py`](../src/abc_harness/tools/ask_researcher.py) | Asks the researcher a question; the wait is not active time. |
 | Tools | [`tools/propose_plan.py`](../src/abc_harness/tools/propose_plan.py) | Check plan structure, simulator parameters and citations, then request a version-bound decision. |
 | Tools | [`tools/run_plan.py`](../src/abc_harness/tools/run_plan.py) | Run selected missing runs or remeasure selected saved output with a named script. |
@@ -75,7 +76,7 @@ table or stay within a layer. Planning and literature are peers. The
 | Execution | [`execution/runner.py`](../src/abc_harness/execution/runner.py) | Runner protocol, Docker builds, isolated containers and cleanup. |
 | Execution | [`execution/playground.py`](../src/abc_harness/execution/playground.py) | The playground's folders, its content scan, and the all-or-nothing copy-back to the host copy. |
 | Execution | [`execution/workspace.py`](../src/abc_harness/execution/workspace.py) | The temporary task workspace (original source, the host copy of the playground, source snapshots), snapshot diffs, keeping a snapshot as its changed files and rebuilding it, and the cache of files exported from images. |
-| Execution | [`execution/sessions.py`](../src/abc_harness/execution/sessions.py) | A session's folder: its trace, where kept tasks go, `session.md`, and its title when it ends. |
+| Execution | [`execution/sessions.py`](../src/abc_harness/execution/sessions.py) | A session's folder: its trace and the kind recorded at its start, where kept tasks go, `session.md`, its title when it ends, and when the experiment index is rebuilt. |
 | Execution | [`execution/record.py`](../src/abc_harness/execution/record.py) | Where a task folder's files are, and reading them back (manifest, results, plans, the task's trace events). |
 | Execution | [`execution/raw_archive.py`](../src/abc_harness/execution/raw_archive.py) | Pack a kept task's `record/raw/` into `raw.tar.gz` when it ends, and read files back from it. |
 | Execution | [`execution/figures.py`](../src/abc_harness/execution/figures.py) | Stage results and selected raw runs, execute figure scripts and archive images and logs. |
@@ -86,6 +87,7 @@ table or stay within a layer. Planning and literature are peers. The
 | Execution | [`execution/trace.py`](../src/abc_harness/execution/trace.py) | Writes the session's `trace.jsonl`, passes each redacted event to an optional listener (the live terminal output), and summarises it. |
 | Execution | [`execution/metrics.py`](../src/abc_harness/execution/metrics.py) | Snapshot metric scripts and measure saved raw output in the analysis environment. |
 | Execution | [`execution/results.py`](../src/abc_harness/execution/results.py) | Write `runs/README.md`, and rebuild it and a crashed session's `session.md` from the task manifests. |
+| Execution | [`execution/experiment_index.py`](../src/abc_harness/execution/experiment_index.py) | The experiment index, `runs/.cache/index.sqlite`: its schema, and the one function that rebuilds it whole from the session folders. |
 | Execution | [`execution/report.py`](../src/abc_harness/execution/report.py) | Write task artifacts and compute shared per-configuration statistics. |
 | Planning | [`planning/plan.py`](../src/abc_harness/planning/plan.py) | Plan format, validation, version hash, and the text the researcher reviews. |
 | Planning | [`planning/approval.py`](../src/abc_harness/planning/approval.py) | Records decisions in `approvals.jsonl` and refuses unapproved versions. |
@@ -160,7 +162,10 @@ Each chat request has its own approval and limits. The session supplies earlier
 task context and read-only access to those tasks. A task lives in memory until
 its first approval, when the harness creates its folder in the session folder;
 a task that started no approved run leaves its answer in `session.md` and its
-events in the session's trace ([what is kept](project-spec.md#what-each-task-saves)). The judge reads the saved
+events in the session's trace ([what is kept](project-spec.md#what-each-task-saves)). Nothing from other
+sessions enters the prompt: the agent looks earlier experiments up in the
+[experiment index](glossary.md#evidence) with `query_experiments` and reads a kept task's folder
+under `sessions/`. The index is rebuilt whole from the session folders and holds no evidence. The judge reads the saved
 answer and evidence. Tuning questions also supply reference points, reading-tool
 results and the number of proposed plans. See [what a task folder holds](#what-a-task-folder-holds).
 
@@ -188,7 +193,7 @@ recorded values.
 | `record/literature.json` | (agent tasks) searches, found and opened papers, figure lists, viewed figures, and the source of each full text |
 | `record/judge.jsonl` | on-demand or tuning judgments: score, reason, faulted sentences, judge model, prompt hash, tokens, and estimated cost |
 
-The trace is the session's: `<session folder>/trace.jsonl`, each event naming its task.
+The trace is the session's: `<session folder>/trace.jsonl`, opened by `session_started` with the session's kind, each task event naming its task.
 The transcript, playground logs and paper texts are held in memory. The source the
 containers need as files is the task workspace, `runs/.cache/tmp/<task_id>/` (under
 `runs/` because Docker mounts only shared folders), removed when the task ends:

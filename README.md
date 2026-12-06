@@ -88,7 +88,7 @@ ran has a folder in it with `report.md` (the results), `figures/`, and
 |---|---|
 | `abc chat` | a chat session; one task per request |
 | `abc ask "<question>"` | one question, then exit |
-| `abc results` | rebuild the list of sessions in `runs/README.md` |
+| `abc results` | rebuild the list of sessions in `runs/README.md` and the experiment index |
 | `abc export runs/<session>/<task>` | package a task's simulator source to send to someone |
 | `abc clean` | list files you can delete; add `--yes` to delete them |
 | `abc update` | update the harness |

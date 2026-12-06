@@ -1,4 +1,5 @@
-"""Read lines of an example plan, of a file of this task, or of an earlier task of the chat session."""
+"""Read lines of an example plan, of a file of this task, of an earlier task of the chat session, or of a kept
+task of any session."""
 
 from __future__ import annotations
 
@@ -19,7 +20,8 @@ SPEC: dict[str, Any] = {
     "`task/papers/<id>.txt` (paper texts you opened), `task/commands/<n>.log` (full playground output), and once "
     "a plan is approved `task/report.md`, `task/figures/` and `task/record/` (for example "
     "`task/record/raw/<run_id>/stdout.txt`); and in a chat session `previous/<task_id>/<path>` (an earlier task, "
-    "e.g. its report.md). Simulator source is not here: read and search it in your playground with run_command. "
+    "e.g. its report.md); and `sessions/<session folder>/<task folder>/<path>`, a kept task of any session, with "
+    "the folder as query_experiments gives it in `tasks.folder` (`report.md`, `figures/`, `record/`). Simulator source is not here: read and search it in your playground with run_command. "
     "Returns at most `limit` lines starting at line `offset`.",
     "input_schema": {
         "type": "object",

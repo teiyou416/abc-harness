@@ -19,6 +19,9 @@ change to the one file that covers it. This folder holds those files.
   what comes next. Rewritten whole rather than appended to.
 - [development-plan.md](development-plan.md): milestones in dependency order,
   each with a demonstration and acceptance checks.
+- [experiment-index-plan.md](experiment-index-plan.md): the agreed design for
+  the experiment index and for resuming a chat session; deleted once both are
+  merged.
 
 ## What we are building
 

@@ -2,9 +2,12 @@
 task saves").
 
 A chat session, one `abc-harness ask`, one `abc-harness run`, and one tuning run are each a session. The folder
-is created when the session starts, named by its start time, and holds `trace.jsonl` from the first event on.
+is created when the session starts, named by its start time, and holds `trace.jsonl` from the first event on:
+`session_started`, which records the session's kind.
 A task gets a folder in it only when it is kept (`place`). When the session ends, `close` writes `session.md`
-(every request with its full answer), adds a title to the folder name, and rebuilds `runs/README.md`.
+(every request with its full answer), adds a title to the folder name, and rebuilds `runs/README.md`. A session
+listed there also rebuilds the experiment index (execution/experiment_index.py) when it starts, when one of its
+kept tasks ends, and when it ends.
 """
 
 from __future__ import annotations
@@ -12,6 +15,7 @@ from __future__ import annotations
 import os
 import re
 import secrets
+import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -19,6 +23,8 @@ from pathlib import Path
 from typing import Any
 
 from abc_harness.execution.trace import TRACE_FILE, Trace, TraceFile
+
+CHAT, ASK, RUN, TUNING = "chat", "ask", "run", "tuning"  # a session's kind
 
 SESSION_FILE = "session.md"
 ACTIVE_FILE = "active.pid"  # in a running session's folder: the process ID that owns it
@@ -68,10 +74,11 @@ class Entry:
 
 class SessionFolder:
     """`path` puts the session in a given folder (a tuning run's) and keeps that name; tasks placed with a `name`
-    get that folder name instead of a number and their plan title."""
+    get that folder name instead of a number and their plan title. `kind` is CHAT, ASK, RUN or TUNING; a
+    session made without one (a task outside any session) records none."""
 
     def __init__(self, runs_root: Path, path: Path | None = None, keep_replies: bool = False,
-                 index: bool = True) -> None:  # fmt: skip
+                 index: bool = True, kind: str | None = None) -> None:  # fmt: skip
         self.runs_root = runs_root
         self.started = datetime.now().astimezone()
         self.session_id = f"{self.started:%Y%m%d-%H%M%S}-{secrets.token_hex(3)}"
@@ -80,12 +87,27 @@ class SessionFolder:
         self.dir.mkdir(parents=True, exist_ok=True)
         mark_active(self.dir)
         self.trace_file = TraceFile(self.dir / TRACE_FILE)
+        Trace(self.trace_file).event("session_started", session_id=self.session_id, kind=kind)
         self.keep_replies = keep_replies
-        self.index = index  # rebuild runs/README.md when the session ends
+        self.index = index  # list the session in runs/README.md and the experiment index
+        # A tuning run measures the harness, so the researcher's earlier experiments must not change its numbers.
+        self.reads_index = kind != TUNING
         self.entries: list[Entry] = []
         self.kept = 0
         self.title: str | None = None  # the first approved plan's title
         self.closed = False
+        self.reindex()
+
+    def reindex(self) -> None:
+        """Rebuild the experiment index, if it lists this session. A failure leaves the old index in place."""
+        if not self.index:
+            return
+        from abc_harness.execution.experiment_index import rebuild
+
+        try:
+            rebuild(self.runs_root)
+        except (OSError, sqlite3.Error):
+            pass  # the next session, or `abc-harness results`, rebuilds it
 
     def trace(self, task_id: str, redact: Callable[[str], str] | None = None,
               listener: Callable[[dict[str, Any]], None] | None = None) -> Trace:  # fmt: skip
@@ -136,6 +158,7 @@ class SessionFolder:
                 write_index(self.runs_root)
             except OSError:
                 pass  # `abc-harness results` rebuilds it
+            self.reindex()  # the folder has its final name now
         return self.dir
 
 

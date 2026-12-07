@@ -36,7 +36,15 @@ from abc_harness.interfaces.common.events import folder_summary
 from abc_harness.interfaces.common.keys import WHERE
 from abc_harness.interfaces.common.papers import paper_options
 from abc_harness.interfaces.web.page_chat import PageChat, Refused
-from abc_harness.tools.read_skill import NAME, SKILL_FILE, TEMPLATE, SkillError, check_skill, parse_skill
+from abc_harness.tools.read_skill import (
+    BUILTIN_TEMPLATE,
+    NAME,
+    SKILL_FILE,
+    TEMPLATE,
+    SkillError,
+    check_skill,
+    parse_skill,
+)
 
 STATIC = Path(__file__).parent / "static"
 STATIC_FILES = ("index.html", "style.css", "app.js", "markdown.js", "sessions.js", "chat.js", "papers.js", "keys.js",
@@ -218,7 +226,7 @@ class Dashboard:
                 note = f"Saved; this chat keeps its model for now: {e}"
         return {**keys.defaults(), "note": note}
 
-    # The researcher's own copies of SOUL.md and rules.md, in ~/.abc/prompts/; without one, the harness's
+    # The researcher's own copies of SOUL.md and rules.md, in prompts/ in ABC_HOME; without one, the harness's
 
     def prompts(self) -> dict[str, Any]:
         custom = custom_prompts()
@@ -259,6 +267,7 @@ class Dashboard:
                 error = str(e)
             rows.append({"name": path.parent.name, "text": path.read_text(encoding="utf-8"), "error": error})
         template = folder / TEMPLATE / SKILL_FILE
+        template = template if template.is_file() else BUILTIN_TEMPLATE
         return {"dir": str(folder), "skills": rows,
                 "template": template.read_text(encoding="utf-8") if template.is_file() else ""}  # fmt: skip
 

@@ -15,7 +15,7 @@ One immutable revision of a plan, identified by its content hash. An approval ap
 _Avoid_: plan draft, plan revision number
 
 **Skill**:
-The researcher's own instruction file, `skills/<name>/SKILL.md`, with a description saying when it applies. The agent reads it with `read_skill` when a request matches, or gets it whole when the researcher pins it. It guides the agent and never overrides the harness's rules.
+The researcher's own instruction file, `skills/<name>/SKILL.md` in the home folder, with a description saying when it applies. The agent reads it with `read_skill` when a request matches, or gets it whole when the researcher pins it. It guides the agent and never overrides the harness's rules.
 _Avoid_: plugin, prompt template, rule (rules.md is the harness's own)
 
 **Tuning run**:
@@ -124,6 +124,10 @@ _Avoid_: plot image, plotting container, matplotlib sandbox
 A model's score of whether a finished task's final answer is supported by its results, generated during tuning and recorded in `judge.jsonl`. Tuning questions are scored against their reference points and sources. It is advice labelled as model-assessed, never evidence, and never changes the task.
 _Avoid_: evaluation, grade, review (a review is the researcher's decision on a plan)
 
+**Home folder**:
+The one folder holding everything the researcher keeps: `.env`, `prompts/`, `skills/`, `papers/` and `runs/`. It is `ABC_HOME`, which the `abc` launcher sets to `~/.abc`; without it, the checkout the harness runs from. Which folder a command runs from does not matter.
+_Avoid_: working directory, data dir, workspace (that is a task's temporary folder)
+
 **Session folder**:
 `runs/<date>-<time>-<title>/`, one per session (a chat session, one `ask`, or one `run`): `session.md` with every request and its full answer, the session's `trace.jsonl`, and a task folder for each kept task. `runs/README.md` lists every session folder ([layout](project-spec.md#what-each-task-saves)).
 _Avoid_: results folder, output folder
@@ -141,7 +145,7 @@ A paper that a literature search returned during the task. Found papers and libr
 _Avoid_: source, reference
 
 **Local library**:
-The researcher's folder of PDFs (`papers/` unless `--library` names another). The agent sees every PDF in it listed by file name, and the harness parses one only when the agent opens it; the researcher points the agent at a paper by naming it in the request. A library paper the agent opened can be cited like a found paper. When the researcher asks, or a paper supports an approved plan, the agent can keep a paper it read in the library with `save_paper`, named by its title; the library's `index.json` records its arXiv id and DOI and prevents keeping it twice.
+The researcher's folder of PDFs (`papers/` in the home folder unless `--library` names another). The agent sees every PDF in it listed by file name, and the harness parses one only when the agent opens it; the researcher points the agent at a paper by naming it in the request. A library paper the agent opened can be cited like a found paper. When the researcher asks, or a paper supports an approved plan, the agent can keep a paper it read in the library with `save_paper`, named by its title; the library's `index.json` records its arXiv id and DOI and prevents keeping it twice.
 _Avoid_: paper folder, thesis folder, supplied paper
 
 **PDF parser image**:

@@ -27,3 +27,6 @@ results/
 !/skills/README.md
 !/skills/example/
 feedback/*
+
+# The researcher's copies of SOUL.md and rules.md (the dashboard's Manage page)
+/prompts/

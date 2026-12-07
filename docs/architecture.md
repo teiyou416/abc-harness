@@ -58,8 +58,8 @@ table or stay within a layer. Planning and literature are peers. The
 | Agent | [`agent/openai_model.py`](../src/abc_harness/agent/openai_model.py) | Translate between loop messages and stateless OpenAI Responses requests. |
 | Agent | [`agent/judge.py`](../src/abc_harness/agent/judge.py) | Prepare saved evidence, apply the appropriate rubric and record verdicts. |
 | Agent | [`agent/context.py`](../src/abc_harness/agent/context.py) | Token estimates, the in-memory task transcript and its index, and the message that starts a new window. |
-| Agent | [`agent/secrets.py`](../src/abc_harness/agent/secrets.py) | Reads API keys from `.env` (here, else `~/.abc/.env`), writes entries into it, and redacts keys from traces. |
-| Agent | [`agent/prompts/`](../src/abc_harness/agent/prompts/) | Identity, workflow, compaction instructions and both judge rubrics. The researcher's copy of `SOUL.md` or `rules.md` in `~/.abc/prompts/` replaces the harness's own. |
+| Agent | [`agent/secrets.py`](../src/abc_harness/agent/secrets.py) | Names the home folder (`ABC_HOME`, else the checkout), reads API keys from its `.env`, writes entries into it, and redacts keys from traces. |
+| Agent | [`agent/prompts/`](../src/abc_harness/agent/prompts/) | Identity, workflow, compaction instructions and both judge rubrics. The researcher's copy of `SOUL.md` or `rules.md` in the home folder's `prompts/` replaces the harness's own. |
 | Tools | [`tools/__init__.py`](../src/abc_harness/tools/__init__.py) | The explicit list of tools the agent can call. |
 | Tools | [`tools/base.py`](../src/abc_harness/tools/base.py) | `ToolContext` (shared task state), `ToolOutput` (a result with images), `ToolError` (refusal), `EndTask` (ends the task). |
 | Tools | [`tools/describe_simulator.py`](../src/abc_harness/tools/describe_simulator.py) | Returns a simulator's capability card. |
@@ -228,7 +228,7 @@ browser ──HTTP/SSE── server threads ──queues── main thread: chat
   `save_env_values`, all or nothing (a value with whitespace saves nothing),
   then reads `.env` again: the next task uses the key and redaction covers it
   at once. *Prompts* edits the researcher's copy of `SOUL.md` and `rules.md`
-  in `~/.abc/prompts/`, which replaces the harness's own for the next task
+  in the home folder's `prompts/`, which replaces the harness's own for the next task
   (the manifest names it in `custom_prompts`), or deletes it. *Skills*
   creates, edits and deletes `skills/<name>/SKILL.md`, each checked as the
   loader checks it before it is written. The dashboard starts without the

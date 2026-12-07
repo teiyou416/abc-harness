@@ -21,7 +21,7 @@ from abc_harness.agent.model import (
     ModelUnavailable,
     make_model,
 )
-from abc_harness.agent.secrets import Secrets, default_env_file, save_env_values
+from abc_harness.agent.secrets import Secrets, abc_home, default_env_file, save_env_values
 from abc_harness.execution.export import ExportError, export_task
 from abc_harness.execution.limits import (
     DEFAULT_CLOUD_LIMIT_USD,
@@ -47,7 +47,14 @@ from abc_harness.interfaces.terminal.display import color_diff, colors_on
 from abc_harness.literature.pdf import PARSER_IMAGE
 from abc_harness.planning.approval import AutoApprove
 from abc_harness.planning.plan import Plan, PlanError, load_plan
-from abc_harness.simulators import DOCKER_DIR, PLAYGROUND_DOCKERFILE, PLAYGROUND_IMAGE, SIMULATORS, SimulatorError
+from abc_harness.simulators import (
+    DOCKER_DIR,
+    PLAYGROUND_DOCKERFILE,
+    PLAYGROUND_IMAGE,
+    REPO_ROOT,
+    SIMULATORS,
+    SimulatorError,
+)
 from abc_harness.tools.read_skill import SkillError, load_skills, skill_name
 
 Read = Callable[[str], str]
@@ -69,14 +76,13 @@ def all_images() -> dict[str, tuple[str, Path, Path]]:
     runs = {name: (sim.image_tag, sim.dockerfile, DOCKER_DIR) for name, sim in sorted(SIMULATORS.items())}
     return runs | TOOL_IMAGES
 
-DEFAULT_LIBRARY_DIR = Path("papers")
-DEFAULT_SKILLS_DIR = Path("skills")
-IMAGE_VERSIONS_DOC = Path("docs/image-versions.md")
+IMAGE_VERSIONS_DOC = REPO_ROOT / "docs" / "image-versions.md"
+TUNING_TASKS = REPO_ROOT / "examples" / "tuning" / "testset_1.toml"
 TUNE_AGENT = ("deepseek-flash", "high")  # the agent of the current tuning series (docs/test/tuning.md)
 # The researcher's defaults in .env; the first-run key setup writes the model, and the dashboard's Manage page
 # either. --model and --effort override them.
 MODEL_SETTING, EFFORT_SETTING = "ABC_HARNESS_MODEL", "ABC_HARNESS_EFFORT"
-ENV_FILE_HELP = "file holding API keys (default: .env here if it exists, else ~/.abc/.env)"
+ENV_FILE_HELP = "file holding API keys (default: .env in ABC_HOME)"
 RUNNER_SETTING, RUNNERS, DEFAULT_RUNNER = "ABC_HARNESS_RUNNER", ("docker", "modal"), "modal"
 MODAL_TOKEN_NAMES = ("MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET")
 # Developer mode: each task's ID when it starts and its run statistics when it ends. --dev turns it on for one
@@ -135,6 +141,7 @@ def _read_optional(read: Read, prompt: str) -> str:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    home = abc_home()  # every default path is in it, wherever the command runs from
     parser = argparse.ArgumentParser(prog="abc-harness", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -147,7 +154,7 @@ def build_parser() -> argparse.ArgumentParser:
     versions.add_argument("--out", type=Path, default=IMAGE_VERSIONS_DOC)
 
     def task_options(p: argparse.ArgumentParser) -> None:
-        p.add_argument("--runs-dir", type=Path, default=Path("runs"), help="where session folders go")
+        p.add_argument("--runs-dir", type=Path, default=home / "runs", help="where session folders go (default: runs/ in ABC_HOME)")
         p.add_argument("--time-limit-seconds", type=float, default=DEFAULT_TIME_LIMIT_SECONDS,
                        help="active runtime limit per task (default: 7200)")  # fmt: skip
         p.add_argument("--quiet", action="store_true",
@@ -180,10 +187,10 @@ def build_parser() -> argparse.ArgumentParser:
         if fixed:
             p.set_defaults(model=fixed[0], effort=fixed[1])
         p.add_argument("--llm-call-limit", type=int, default=DEFAULT_LLM_CALL_LIMIT, help="per task")
-        p.add_argument("--skills-dir", type=Path, default=DEFAULT_SKILLS_DIR, metavar="DIR",
-                       help="your skills, one skills/<name>/SKILL.md each (default: skills)")  # fmt: skip
-        p.add_argument("--library", type=Path, default=DEFAULT_LIBRARY_DIR, metavar="DIR",
-                       help="the local library: PDFs the agent may open; name a paper in your request to have it read (default: papers)")  # fmt: skip
+        p.add_argument("--skills-dir", type=Path, default=home / "skills", metavar="DIR",
+                       help="your skills, one <name>/SKILL.md each (default: skills/ in ABC_HOME)")  # fmt: skip
+        p.add_argument("--library", type=Path, default=home / "papers", metavar="DIR",
+                       help="the local library: PDFs the agent may open; name a paper in your request to have it read (default: papers/ in ABC_HOME)")  # fmt: skip
         task_options(p)
 
     ask = sub.add_parser("ask", help="describe an experiment; the agent drafts a plan for your approval")
@@ -217,7 +224,7 @@ def build_parser() -> argparse.ArgumentParser:
                             "finding out why an answer went wrong")  # fmt: skip
     tune = sub.add_parser("tune", help="run the tuning tasks unattended, judge each answer, and sum up the metrics; "
                                        "the script approves every first plan itself")  # fmt: skip
-    tune.add_argument("--tasks", type=Path, default=Path("examples/tuning/testset_1.toml"))
+    tune.add_argument("--tasks", type=Path, default=TUNING_TASKS)
     tune.add_argument("--only", nargs="+", metavar="ID",
                       help="run only these tasks (a partial run), by ID, such as Q1 or C2")
     tune.add_argument("--mode", nargs="+", choices=["easy", "medium", "hard", "all"],
@@ -232,13 +239,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     results = sub.add_parser("results", help="rebuild runs/README.md and the experiment index, and session.md "
                                              "for sessions a crash left without one")  # fmt: skip
-    results.add_argument("--runs-dir", type=Path, default=Path("runs"))
+    results.add_argument("--runs-dir", type=Path, default=home / "runs")
 
     trace = sub.add_parser("trace", help="inspect task traces")
     trace_sub = trace.add_subparsers(dest="trace_command", required=True)
     clean = sub.add_parser("clean", help="free disk space in runs/: working files a crash left and kept replies of "
                                          "ended sessions, or a task, session or tuning run you name")  # fmt: skip
-    clean.add_argument("--runs-dir", type=Path, default=Path("runs"))
+    clean.add_argument("--runs-dir", type=Path, default=home / "runs")
     named = clean.add_mutually_exclusive_group()
     named.add_argument("--task", metavar="FOLDER", help="delete this task folder and its evidence")
     named.add_argument("--session", metavar="FOLDER", help="delete this session folder: its tasks, session.md, trace")
@@ -246,7 +253,7 @@ def build_parser() -> argparse.ArgumentParser:
     clean.add_argument("--yes", action="store_true", help="remove without asking; without it, only list")
     export = sub.add_parser("export", help="package a task's modified simulator source")
     export.add_argument("task", type=Path, help="a task folder: runs/<session folder>/<task folder>")
-    export.add_argument("--runs-dir", type=Path, default=Path("runs"))
+    export.add_argument("--runs-dir", type=Path, default=home / "runs")
     export.add_argument("--runner", choices=RUNNERS,
                         help=f"where to get the original source if it is not cached (default: {RUNNER_SETTING} in .env)")
     export.add_argument("--env-file", type=Path, help=ENV_FILE_HELP)

@@ -614,11 +614,14 @@ SKILL = "---\nname: formal-tone\ndescription: Use for every answer\n---\nWrite f
 
 
 def test_a_skill_is_created_edited_and_deleted(tmp_path, served):
-    from abc_harness.tools.read_skill import load_skills
+    from abc_harness.tools.read_skill import BUILTIN_TEMPLATE, load_skills
 
     skills = tmp_path / "skills"
     client = served(Dashboard(tmp_path / "runs", lambda s: s, skills_dir=skills))
-    assert client.json("GET", "/api/skills")[1]["skills"] == []
+    listing = client.json("GET", "/api/skills")[1]
+    assert listing["skills"] == []
+    # An installed harness keeps skills outside its checkout, so the template comes from the harness's own.
+    assert listing["template"] == BUILTIN_TEMPLATE.read_text(encoding="utf-8") != ""
     status, listing = client.json("POST", "/api/skills", {"name": "formal-tone", "action": "create", "text": SKILL})
     assert status == 200 and [s["name"] for s in listing["skills"]] == ["formal-tone"]
     assert load_skills(skills)["formal-tone"].body == "Write formally."

@@ -52,7 +52,7 @@ READING_TOOLS = ("describe_simulator", "read_paper", "read_file", "search_papers
 TRACE_RESULT_CHARS = 2000
 
 
-# The researcher may replace these two with their own copy in prompts/ in ABC_HOME (the dashboard's Manage page edits
+# The researcher may replace these two with their own copy in ~/.abc/prompts/ (the dashboard's Manage page edits
 # it); the others are the harness's own.
 EDITABLE_PROMPTS = ("SOUL.md", "rules.md")
 

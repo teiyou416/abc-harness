@@ -226,7 +226,7 @@ class Dashboard:
                 note = f"Saved; this chat keeps its model for now: {e}"
         return {**keys.defaults(), "note": note}
 
-    # The researcher's own copies of SOUL.md and rules.md, in prompts/ in ABC_HOME; without one, the harness's
+    # The researcher's own copies of SOUL.md and rules.md, in ~/.abc/prompts/; without one, the harness's
 
     def prompts(self) -> dict[str, Any]:
         custom = custom_prompts()

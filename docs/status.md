@@ -62,7 +62,7 @@ history.
   model is set, `ask` and `chat` first offer the model list and save the
   choice as `ABC_HARNESS_MODEL`; the keys are not tested on entry.
   `install.sh` installs into `~/.abc` with an `abc` command (`abc update`);
-  everything kept is in the home folder (`~/.abc`, a checkout in development). `uninstall.sh`
+  everything kept is in the home folder (`~/.abc`, in development too). `uninstall.sh`
   removes the checkout and the launcher, keeps the rest of `~/.abc`, and refuses if the
   checkout holds local changes. Tested on macOS only.
   `kimi-k3.1-pro` ran a full BlockSim task (2026-11-23); OpenAI and Qwen models

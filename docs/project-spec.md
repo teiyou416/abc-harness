@@ -131,7 +131,7 @@ See [execution environment](architecture.md#execution-environment).
 
 ## What each task saves
 
-Everything the researcher keeps is in the [home folder](glossary.md#evidence): `.env`, `prompts/`, `skills/`, `papers/` and `runs/`, wherever a command runs from. An installed harness's home folder is `~/.abc`, beside its checkout in `~/.abc/app`; a developer's checkout without `ABC_HOME` is its own home folder. A relative `ABC_HOME` is refused, since it would put a new home folder in every folder a command runs from. `--env-file`, `--library`, `--skills-dir` and `--runs-dir` name other ones.
+Everything the researcher keeps is in the [home folder](glossary.md#evidence): `.env`, `prompts/`, `skills/`, `papers/` and `runs/`, wherever a command runs from. It is `~/.abc` unless `ABC_HOME` names another, for an installed harness (its code in `~/.abc/app`) and a developer's checkout alike, so a checkout holds only code. A relative `ABC_HOME` is refused, since it would put a new home folder in every folder a command runs from. `--env-file`, `--library`, `--skills-dir` and `--runs-dir` name other ones.
 
 Give each task an ID and, once it is kept, a task folder in its session's folder. Save the approved plan and all decisions, cited sources, simulator revisions and image digest, configuration, code changes, validation results, random seeds where available, raw output, figures with the scripts that drew them, and a short report. Each of these is saved once.
 

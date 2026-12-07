@@ -14,17 +14,15 @@ import os
 import re
 from pathlib import Path
 
-# The researcher's home: `.env`, prompts/, skills/, papers/ and runs/ all live in it, wherever a command runs from.
-# The `abc` launcher install.sh writes sets ABC_HOME to ~/.abc; without it, the checkout the harness runs from
-# is the home, so a developer's repository keeps its own files.
+# The researcher's home: `.env`, prompts/, skills/, papers/ and runs/ all live in it, wherever a command runs from
+# and whether the harness is installed or a developer's checkout. ABC_HOME overrides ~/.abc.
 HOME_SETTING = "ABC_HOME"
-CHECKOUT = Path(__file__).resolve().parents[3]
 
 
 def abc_home() -> Path:
     setting = os.environ.get(HOME_SETTING)
     if not setting:
-        return CHECKOUT
+        return Path.home() / ".abc"
     home = Path(setting).expanduser()
     if not home.is_absolute():  # e.g. "Users/me/.abc": it would make a new home in every folder a command runs from
         raise ValueError(f"{HOME_SETTING} must be an absolute path, not {setting!r}; for example ~/.abc")

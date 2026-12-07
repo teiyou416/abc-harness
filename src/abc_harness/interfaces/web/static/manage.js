@@ -1,6 +1,6 @@
 // The Manage view: four tabs. Settings saves the defaults every new chat, ask and dashboard start with to .env;
 // API keys (keys.js) saves the keys; Prompts edits the researcher's own copy of SOUL.md and rules.md in
-// prompts/ in ABC_HOME; Skills creates, edits and deletes skills/<name>/SKILL.md. Each tab reads the server again
+// ~/.abc/prompts/; Skills creates, edits and deletes skills/<name>/SKILL.md. Each tab reads the server again
 // when it opens, so a change made elsewhere shows.
 "use strict";
 

@@ -206,7 +206,9 @@ browser ──HTTP/SSE── server threads ──queues── main thread: chat
   terminal with no task running quits.
 - **Output.** Each trace event goes through a `Console`, as in the terminal;
   its lines, its status line and the loop's own lines go to the page as
-  server-sent events, the last 2000 kept for a page that connects later. A
+  server-sent events, the last 2000 kept for a page that connects later; the
+  agent's final reply comes with kind `answer`, and the page renders it as
+  Markdown, as it does `session.md`. A
   mark starts each opened session's output, and a resumed session shows its
   earlier requests from `session.md` first. The status line carries what the
   running task has used of its limits.

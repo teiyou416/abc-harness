@@ -336,6 +336,9 @@ def test_a_question_is_answered_from_the_page(tmp_path):
         assert prompt["question"] == "Which delay?"
         client.json("POST", "/api/answer", {"id": prompt["id"], "answer": "60 seconds"})
         wait_for(client, idle)
+        lines = [i for i in events(client, lambda i: i.get("kind") == "answer") if i["type"] == "line"]
+        assert lines[-1]["kind"] == "answer" and "60 seconds" in lines[-1]["text"]  # the page renders it as Markdown
+        assert all("kind" not in i for i in lines[:-1] if i["text"].startswith("›"))
 
     chat = drive(tmp_path, model, script)
     assert "60 seconds" in chat.loop.session.turns[0].summary

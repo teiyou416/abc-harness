@@ -6,7 +6,8 @@ the agent. A question or a plan to approve becomes the pending prompt, which the
 POST /api/answer. Stop sends SIGINT to the process itself, the path Ctrl-C takes in the terminal: the task stops,
 its containers are removed and its report is written. The output the page shows is what the terminal shows, as
 plain text: the lines `common.events.EventText` gives for each trace event, its status, and the lines the loop
-writes after each task.
+writes after each task. The one exception is the agent's final reply (kind `answer`), which the page renders as
+Markdown.
 """
 
 from __future__ import annotations
@@ -176,8 +177,8 @@ class PageChat:
 
     def _event(self, event: dict[str, Any]) -> None:
         status, lines = self.event_text(event)
-        for _, text in lines:
-            self._line(text)
+        for kind, text in lines:
+            self._line(text, kind)
         if status is not None:
             self._set_status(status[0])
 
@@ -226,8 +227,8 @@ class PageChat:
                 self.cond.wait(timeout)
             return [item for item in self.log if item["seq"] > seq]
 
-    def _line(self, text: str) -> None:
-        self.publish({"type": "line", "text": text})
+    def _line(self, text: str, kind: str = "") -> None:
+        self.publish({"type": "line", "text": text, **({"kind": kind} if kind else {})})
 
     def _set_status(self, text: str) -> None:
         if text != self.status:

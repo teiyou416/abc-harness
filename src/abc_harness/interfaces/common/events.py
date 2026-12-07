@@ -22,9 +22,10 @@ from abc_harness.execution.trace import MODEL_CALL_EVENTS, summarize_events
 Write = Callable[[str], None]
 
 # What a lasting line is, which sets its color in the terminal:
-# text: plain; tool: a tool call (cyan marker); ok: a success (green marker); warn: a problem the researcher
-# should see (red); note: an outcome the agent handles itself (dim).
-Kind = Literal["text", "tool", "ok", "warn", "note"]
+# text: plain; answer: the agent's final reply, in Markdown (plain in the terminal, rendered on the dashboard);
+# tool: a tool call (cyan marker); ok: a success (green marker); warn: a problem the researcher should see (red);
+# note: an outcome the agent handles itself (dim).
+Kind = Literal["text", "answer", "tool", "ok", "warn", "note"]
 
 
 class Animation(Enum):
@@ -72,7 +73,7 @@ class EventText:
         if event == "model_call":
             self._pending_tools = list(e.get("tool_uses") or [])
             if e.get("stop_reason") == "end_turn" and not self._pending_tools and e.get("text"):
-                return gone, [("text", e["text"].strip())]
+                return gone, [("answer", e["text"].strip())]
             return None, []
         if event == "tool_started":
             name = e.get("name", "")

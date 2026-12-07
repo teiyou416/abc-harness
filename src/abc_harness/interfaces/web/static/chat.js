@@ -182,7 +182,7 @@
     if (!problem.hidden) {
       const names = missing.length ? missing.join(" and ") : `the key for ${state.model}`;
       problem.replaceChildren(`A request needs ${names}, which ${missing.length > 1 ? "are" : "is"} not set yet. `,
-        el("button", { type: "button", class: "link-inline", onclick: () => App.show("keys") }, "Add it under Keys."));
+        el("button", { type: "button", class: "link-inline", onclick: () => App.show("manage", "keys") }, "Add it under Manage, API keys."));
     }
     $("send").disabled = state.busy;
     $("stop").hidden = !state.running;

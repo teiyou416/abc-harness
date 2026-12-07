@@ -45,9 +45,9 @@ as defined there, and add a term there before using a new one.
    the snapshot, parameters, metrics, or validation check needs a new plan version and
    fresh approval. The execution image is
    not part of the approval; the manifest records the ones each task used.
-   Only `abc-harness tune` and auto mode (`--auto` or `/auto on`, which the
-   researcher turns on) approve without a review, and their records and
-   reports say so ([tuning](docs/test/tuning.md)).
+   Only `abc-harness tune` and auto mode (`--auto`, `/auto on` or `ABC_HARNESS_AUTO`
+   in `.env`, which the researcher sets) approve without a review, and their
+   records and reports say so ([tuning](docs/test/tuning.md)).
 4. **Enforce limits in code.** The agent's commands run only in its playground;
    on the host, its tools write only the task's own records. A run uses exactly the
    approved source snapshot, checked by hash. The harness itself

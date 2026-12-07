@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 import shutil
 from types import SimpleNamespace
@@ -167,6 +168,20 @@ def test_prompt_hashes_follow_prompt_content(tmp_path, monkeypatch):
     changed = prompt_hashes()
     assert changed["SOUL.md"] != manifest["prompts"]["SOUL.md"]
     assert changed["rules.md"] == manifest["prompts"]["rules.md"]
+    assert manifest["custom_prompts"] == {}
+
+
+def test_the_researchers_copy_of_a_prompt_replaces_the_harnesss_and_is_recorded(tmp_path):
+    custom = agent_module.custom_prompt_dir()
+    custom.mkdir(parents=True)
+    (custom / "SOUL.md").write_text("# My agent\nBe brief.\n")
+    (custom / "compact.md").write_text("ignored: not a prompt the researcher edits")
+    model = ScriptedModel([text_turn("ok")])
+    manifest = run(model, tmp_path, small_limits(soft_limit=10**6)).manifest
+    assert model.requests[0]["system"].startswith("# My agent\nBe brief.")
+    assert manifest["custom_prompts"] == {"SOUL.md": str(custom / "SOUL.md")}
+    assert manifest["prompts"]["SOUL.md"] == hashlib.sha256(b"# My agent\nBe brief.\n").hexdigest()
+    assert manifest["prompts"]["compact.md"] == hashlib.sha256(agent_module.builtin_prompt("compact.md").encode()).hexdigest()
 
 
 def test_anthropic_request_enables_caching_and_omits_empty_tools():

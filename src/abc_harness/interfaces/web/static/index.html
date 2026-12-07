@@ -10,6 +10,7 @@
   <script src="/static/chat.js" defer></script>
   <script src="/static/papers.js" defer></script>
   <script src="/static/sessions.js" defer></script>
+  <script src="/static/manage.js" defer></script>
   <script src="/static/keys.js" defer></script>
 </head>
 <body>
@@ -22,7 +23,7 @@
     </div>
     <ol id="session-list"></ol>
     <div class="history-foot">
-      <button type="button" id="open-keys" class="quiet">Keys</button>
+      <button type="button" id="open-manage" class="quiet">Manage</button>
     </div>
   </aside>
 
@@ -72,22 +73,78 @@
       <div id="reader-body"></div>
     </section>
 
-    <section id="keys" class="view" hidden>
-      <form id="keys-form" autocomplete="off">
-        <div class="reader-head">
-          <h2>Keys</h2>
-          <button type="button" class="reader-back">Back to chat</button>
+    <section id="manage" class="view" hidden>
+      <div class="reader-head">
+        <h2>Manage</h2>
+        <button type="button" class="reader-back">Back to chat</button>
+      </div>
+      <div class="tabs" role="tablist" aria-label="What to manage">
+        <button type="button" role="tab" id="tab-settings" aria-controls="panel-settings" aria-selected="true">Settings</button>
+        <button type="button" role="tab" id="tab-keys" aria-controls="panel-keys" aria-selected="false" tabindex="-1">API keys</button>
+        <button type="button" role="tab" id="tab-prompts" aria-controls="panel-prompts" aria-selected="false" tabindex="-1">Prompts</button>
+        <button type="button" role="tab" id="tab-skills" aria-controls="panel-skills" aria-selected="false" tabindex="-1">Skills</button>
+      </div>
+
+      <form id="panel-settings" class="panel" role="tabpanel" aria-labelledby="tab-settings">
+        <p class="lede">What every new chat, <code>ask</code> and dashboard starts with, saved to <code class="env-file"></code>. Saving also switches this chat to them; the switches under the request box change this chat only.</p>
+        <div class="settings-grid">
+          <label class="setting">
+            <input type="checkbox" id="default-auto">
+            <span><strong>Auto mode</strong><span class="muted">Approve every plan without asking you. Each plan is still shown, and its record and report say auto mode approved it.</span></span>
+          </label>
+          <label class="setting">
+            <input type="checkbox" id="default-developer">
+            <span><strong>Developer mode</strong><span class="muted">Show each task's ID when it starts and its run statistics when it ends.</span></span>
+          </label>
+          <label class="field">Default model <select id="default-model"></select></label>
+          <label class="field">Default effort <select id="default-effort"></select></label>
         </div>
-        <p class="lede">Paste a key and save. Keys go to <code id="env-file"></code>, readable only by you. This page never shows a key again, and the next task uses it.</p>
+        <p id="auto-warning" class="banner warn" hidden>With auto mode saved, every new chat and ask approves its plans by itself, Modal runs included, until you turn it off here.</p>
+        <div class="panel-foot"><button type="submit" class="primary">Save settings</button></div>
+      </form>
+
+      <form id="panel-keys" class="panel" role="tabpanel" aria-labelledby="tab-keys" autocomplete="off" hidden>
+        <p class="lede">Paste a key and save. Keys go to <code class="env-file"></code>, readable only by you. This page never shows a key again, and the next task uses it.</p>
         <table id="key-table">
           <thead><tr><th>Provider</th><th>Key</th><th>Status</th><th>New value</th></tr></thead>
           <tbody></tbody>
         </table>
-        <div class="keys-foot">
-          <label class="field">Default model, used the next time chat, ask or the dashboard starts <select id="default-model"></select></label>
-          <button type="submit" class="primary">Save keys</button>
-        </div>
+        <div class="panel-foot"><button type="submit" class="primary">Save keys</button></div>
       </form>
+
+      <div id="panel-prompts" class="panel" role="tabpanel" aria-labelledby="tab-prompts" hidden>
+        <p class="lede">The agent's identity (<code>SOUL.md</code>) and how it works in this harness (<code>rules.md</code>). Your copy is saved in <code id="prompt-dir"></code> and the next task runs with it; its record names the prompts that were yours. Approval, the limits and the approved source snapshot are enforced in code, whatever these say.</p>
+        <div class="editor-head">
+          <div class="segmented" id="prompt-pick"></div>
+          <span id="prompt-origin" class="badge"></span>
+        </div>
+        <label for="prompt-source" class="visually-hidden">Prompt text</label>
+        <textarea id="prompt-source" class="code-edit" rows="24" spellcheck="false"></textarea>
+        <div class="panel-foot">
+          <button type="button" id="prompt-reset" class="danger">Use the harness's own</button>
+          <button type="button" id="prompt-save" class="primary">Save prompt</button>
+        </div>
+      </div>
+
+      <div id="panel-skills" class="panel" role="tabpanel" aria-labelledby="tab-skills" hidden>
+        <p class="lede">Your own instructions to the agent, in <code id="skills-dir"></code>. Every task lists them by description and the agent reads one when your request matches it. A skill is checked before it is saved: its <code>name</code> matches its folder, it has a <code>description</code>, and its instructions are at most 20,000 characters.</p>
+        <div class="skills">
+          <div class="skill-list">
+            <button type="button" id="skill-new">New skill</button>
+            <ol id="skill-list"></ol>
+          </div>
+          <div class="skill-editor">
+            <label class="field" id="skill-name-field">Name <input id="skill-name" spellcheck="false" placeholder="formal-tone"></label>
+            <p id="skill-error" class="banner" hidden></p>
+            <label for="skill-text" class="visually-hidden">SKILL.md</label>
+            <textarea id="skill-text" class="code-edit" rows="22" spellcheck="false"></textarea>
+            <div class="panel-foot">
+              <button type="button" id="skill-delete" class="danger">Delete skill</button>
+              <button type="button" id="skill-save" class="primary">Save skill</button>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
   </main>
 

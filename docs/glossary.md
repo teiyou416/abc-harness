@@ -23,7 +23,7 @@ One unattended pass over the fixed tuning tasks (`abc-harness tune`) to measure 
 _Avoid_: benchmark (a comparison of models, which this is not), eval
 
 **Auto mode**:
-The researcher's choice to have every plan approved without a review: `ask --auto`, `chat --auto`, or `/auto on` in chat. The plan is still shown and the agent's questions still reach the researcher; the approval record and the report name auto mode as the approver.
+The researcher's choice to have every plan approved without a review: `ask --auto`, `chat --auto`, or `/auto on` in chat, or `ABC_HARNESS_AUTO=1` in `.env` for every `ask`, `chat` and dashboard. The plan is still shown and the agent's questions still reach the researcher; the approval record and the report name auto mode as the approver.
 _Avoid_: unattended mode (that is a tuning run), yolo
 
 **Developer mode**:

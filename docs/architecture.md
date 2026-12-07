@@ -59,7 +59,7 @@ table or stay within a layer. Planning and literature are peers. The
 | Agent | [`agent/judge.py`](../src/abc_harness/agent/judge.py) | Prepare saved evidence, apply the appropriate rubric and record verdicts. |
 | Agent | [`agent/context.py`](../src/abc_harness/agent/context.py) | Token estimates, the in-memory task transcript and its index, and the message that starts a new window. |
 | Agent | [`agent/secrets.py`](../src/abc_harness/agent/secrets.py) | Reads API keys from `.env` (here, else `~/.abc/.env`), writes entries into it, and redacts keys from traces. |
-| Agent | [`agent/prompts/`](../src/abc_harness/agent/prompts/) | Identity, workflow, compaction instructions and both judge rubrics. |
+| Agent | [`agent/prompts/`](../src/abc_harness/agent/prompts/) | Identity, workflow, compaction instructions and both judge rubrics. The researcher's copy of `SOUL.md` or `rules.md` in `~/.abc/prompts/` replaces the harness's own. |
 | Tools | [`tools/__init__.py`](../src/abc_harness/tools/__init__.py) | The explicit list of tools the agent can call. |
 | Tools | [`tools/base.py`](../src/abc_harness/tools/base.py) | `ToolContext` (shared task state), `ToolOutput` (a result with images), `ToolError` (refusal), `EndTask` (ends the task). |
 | Tools | [`tools/describe_simulator.py`](../src/abc_harness/tools/describe_simulator.py) | Returns a simulator's capability card. |
@@ -221,12 +221,19 @@ browser ──HTTP/SSE── server threads ──queues── main thread: chat
   column shows: a panel icon for the sessions, an arrow for the files (left
   to show, right to hide). The browser remembers which; on a narrower window
   a column is a drawer instead.
-- **Keys.** The page saves a provider key, the Modal token or the default
-  model through `save_env_values` to the same `.env` the CLI uses, all or
-  nothing (a value with whitespace saves nothing), then reads `.env` again: the
-  next task uses the key and redaction covers it at once. The dashboard starts
-  without the model's key or the Modal token and makes the model and the
-  runner when they are there.
+- **Manage.** One view with four tabs. *Settings* saves auto mode, developer
+  mode, the default model and its effort (`ABC_HARNESS_AUTO`, `_DEV`,
+  `_MODEL`, `_EFFORT`) to the same `.env` the CLI uses, and switches the open
+  chat to them. *API keys* saves a provider key or the Modal token through
+  `save_env_values`, all or nothing (a value with whitespace saves nothing),
+  then reads `.env` again: the next task uses the key and redaction covers it
+  at once. *Prompts* edits the researcher's copy of `SOUL.md` and `rules.md`
+  in `~/.abc/prompts/`, which replaces the harness's own for the next task
+  (the manifest names it in `custom_prompts`), or deletes it. *Skills*
+  creates, edits and deletes `skills/<name>/SKILL.md`, each checked as the
+  loader checks it before it is written. The dashboard starts without the
+  model's key or the Modal token and makes the model and the runner when they
+  are there.
 
 | Method and path | Does |
 |---|---|
@@ -239,6 +246,9 @@ browser ──HTTP/SSE── server threads ──queues── main thread: chat
 | `GET /api/sessions/<folder>/<file>`, `/api/summary/<folder>/<task>` | one file on the allowlist; a kept task's run statistics |
 | `GET /api/papers` | the local library's papers for the request box's `@` menu: each one's label (the library folder's name and the path inside it) and title |
 | `GET /api/keys`, `POST /api/keys` | per provider key and Modal token: set or not set, and the default model; `{values: {NAME: value}, default_model}` |
+| `GET /api/defaults`, `POST /api/defaults` | auto mode, developer mode, model and effort in `.env`, and each model's efforts; `{auto, developer, model, effort}`, all four or nothing |
+| `GET /api/prompts`, `POST /api/prompts` | `SOUL.md` and `rules.md` as the next task gets them, and whether each is the researcher's copy; `{name, text}` or `{name, reset: true}` |
+| `GET /api/skills`, `POST /api/skills` | every skill's `SKILL.md`, why one cannot be used, and the template; `{name, action: "create" \| "save" \| "delete", text}` |
 
 Guards, in `interfaces/web/server.py`:
 

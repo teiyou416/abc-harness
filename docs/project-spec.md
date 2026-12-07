@@ -185,13 +185,13 @@ Show brief progress, retries, and errors in the terminal. At the end, print the 
 
 ## Judge
 
-After a task that executed a plan, the researcher may ask a model to judge whether the agent's final answer is supported by the task's results: `abc-harness judge <task folder>`, or `/judge` in chat. The judgment is advice for the researcher, labelled as model-assessed, and never changes the task's status, report, or evidence.
+A tuning run asks a model to judge whether each task's final answer is supported by the task's results, to measure the harness before and after a change ([tuning](test/tuning.md)); `make eval-judge` checks the judge itself against labelled cases. The judgment is labelled as model-assessed, and never changes the task's status, report, or evidence. The researcher's own tasks are not judged: there is no command for it.
 
-- **When.** Only on request, and only for a task that executed a plan. The harness shows the judge model and an estimated cost first and asks before calling it.
+- **When.** In a tuning run, after each task ended.
 - **What the judge sees.** Only saved artifacts: the researcher's question, the executed plan, the harness-computed Results table, the validation verdict, and the agent's final answer. Each part has a length cap; keys are redacted before the request.
 - **What it scores.** One dimension in the first version, `conclusion_supported` from 0 to 10: does every claim of the final answer follow from the results, without overstating a difference within the spread or generalising past the tested parameters? The judge must check each number before scoring, and quote the sentences it faults.
 - **Tuning questions.** In a tuning run, a task of kind `question` (no simulation needed, [test set 1](test/testset_1.md)) is scored on a second dimension, `answer_quality` from 0 to 10, by a second rubric: is the answer correct against the task's reference points, are its sources ones the agent read in the task, and did it avoid a plan it did not need? The judge sees the question, the reference points, the results of the agent's reading tools (cards, papers, files, and its playground commands) from the trace, the number of plans proposed, and the answer. This dimension exists only in tuning runs, since only they have reference points.
-- **Which model.** `--model` chooses it; by default the first model in the judge preference list with a key in `.env` that is not the task's own model, because a model favours its own answers. A judgment by the task's own model is allowed but recorded as such.
+- **Which model.** `tune --judge-model` chooses it; without one, the first model in the judge preference list with a key in `.env` that is not the task's own model, because a model favours its own answers. A judgment by the task's own model is allowed but recorded as such.
 - **Limits.** A judgment runs after the task ended, so it does not use the task's limits; it has its own (see [Limits](#limits)).
 - **Record.** Each judgment appends one line to `record/judge.jsonl` in the task folder: the score, the reason and quoted sentences, the judge model and effort, the prompt's hash, token usage, estimated cost, and the time. An unreadable verdict is recorded as `no_verdict`, never guessed. The run statistics show the latest judgment.
 

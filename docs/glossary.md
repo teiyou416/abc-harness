@@ -117,7 +117,7 @@ _Avoid_: plot image, plotting container, matplotlib sandbox
 ## Evidence
 
 **Judgment**:
-A model's score of whether a finished task's final answer is supported by its results, requested through `abc-harness judge` or `/judge`, or generated during tuning and recorded in `judge.jsonl`. Tuning questions are scored against their reference points and sources. It is advice labelled as model-assessed, never evidence, and never changes the task.
+A model's score of whether a finished task's final answer is supported by its results, generated during tuning and recorded in `judge.jsonl`. Tuning questions are scored against their reference points and sources. It is advice labelled as model-assessed, never evidence, and never changes the task.
 _Avoid_: evaluation, grade, review (a review is the researcher's decision on a plan)
 
 **Session folder**:

@@ -21,7 +21,7 @@ This file keeps the decisions, what is out of scope, and what is left.
 ## Out of scope
 
 Several researchers or remote access; watching a terminal session live from
-the browser; `/judge`, `/clean` and `/keep` (they stay in the terminal);
+the browser; `/clean` and `/keep` (they stay in the terminal);
 pinning skills and the `@` paper picker; testing a key when it is saved;
 recording which entry point approved a plan (approvals from the page record
 `researcher`, as in the terminal).

@@ -268,7 +268,7 @@ recorded values.
 | `record/code/` | metric and validation scripts by content hash; `snapshot-<hash>.diff` and `snapshot-<hash>.tar.gz`, each approved snapshot's diff against the original source and its changed files; `runs.diff`, every run's parameter and seed edits |
 | `record/manifest.json` | simulator commit, image IDs with each image's versions (Python and system packages), command, limits, PDF parses, skills, and task status |
 | `record/literature.json` | (agent tasks) searches, found and opened papers, figure lists, viewed figures, and the source of each full text |
-| `record/judge.jsonl` | on-demand or tuning judgments: score, reason, faulted sentences, judge model, prompt hash, tokens, and estimated cost |
+| `record/judge.jsonl` | tuning judgments: score, reason, faulted sentences, judge model, prompt hash, tokens, and estimated cost |
 
 The trace is the session's: `<session folder>/trace.jsonl`, opened by `session_started` with the session's kind, each task event naming its task.
 The transcript, playground logs and paper texts are held in memory. The source the

@@ -236,13 +236,6 @@ class Spend:
                 self._last_model = str(event.get("model") or self._last_model)
                 _add_call(event, self._last_model, self.models, self.priced, self.unpriced)
 
-    def add_judgment(self, record: dict[str, Any]) -> None:
-        with self._lock:
-            if record.get("estimated_cost"):
-                self.priced.add(str(record.get("judge_model") or "judge"))
-            for currency, amount in (record.get("estimated_cost") or {}).items():
-                self.models[currency] = self.models.get(currency, 0.0) + float(amount)
-
     def short(self) -> str:
         """For the bottom line of the input box: `model JPY 66.9 · Modal JPY 12.7`."""
         return f"model {jpy(to_jpy(self.models))}{'+?' if self.unpriced else ''} · Modal {usd_in_jpy(self.cloud_usd)}"

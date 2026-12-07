@@ -76,8 +76,8 @@ history.
   `abc-harness image versions` writes [image-versions.md](image-versions.md).
   Modal runs up to 16 simulation sandboxes in parallel and keeps one playground
   per task, closed during human waits. [M5.4]
-- `abc-harness judge` and `/judge` score finished tasks into `judge.jsonl`;
-  `make eval-judge` checks 36 gold cases (27 `conclusion_supported`, 9
+- A tuning run judges each task into `judge.jsonl` (`/judge` and `abc-harness
+  judge` were removed on 2026-12-07); `make eval-judge` checks 36 gold cases (27 `conclusion_supported`, 9
   `answer_quality` with unreviewed agent-drafted labels; 33 non-grey scored,
   all agreed by `deepseek-v4-pro` on 2026-11-27). [M5.2]
 - `abc-harness tune` (`make tune`) runs [test set 1](test/testset_1.md)

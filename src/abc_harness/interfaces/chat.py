@@ -37,10 +37,9 @@ from abc_harness.execution.cleanup import (
     plan_task_removal,
     plan_tuning_removal,
 )
-from abc_harness.execution.money import jpy, to_jpy
 from abc_harness.execution.results import write_index
 from abc_harness.execution.sessions import ResumeError
-from abc_harness.interfaces.console import Spend, Write, judgment_lines
+from abc_harness.interfaces.console import Spend, Write
 from abc_harness.interfaces.session_loop import ModelControl, SessionLoop, SkillControl
 from abc_harness.interfaces.terminal import ECHO_BAND, RESET, colors_on, splash
 from abc_harness.literature.library import LIBRARY_INDEX, library_pdfs
@@ -58,7 +57,6 @@ Type @ in a request to choose a local paper. Filter by title or path, then press
   /skills [name]  list your skills, or pin one to your next request only; /skills off [name] unpins
   /auto [on|off]  approve every plan without asking (auto mode), or ask again; shows the mode without an argument
   /status         show the model, effort, limits, tasks, estimated cost, and disk use
-  /judge [n]      ask a model whether task n's answer (default: the latest with a plan) follows from its results
   /clean          free disk space: list what can go, then ask; /clean --task <folder>, --session <folder>,
                   or --tuning <id> deletes one
   /keep           also keep the records of this chat session's replies (tasks that ran no plan)
@@ -83,7 +81,6 @@ def run_chat(
     show_answers: bool = False,
     models: ModelControl | None = None,
     limits: Callable[[], tuple[float, int]] | None = None,
-    judge: Callable[[Path], None] | None = None,
     skills: SkillControl | None = None,
     spend: Spend | None = None,
     auto: dict[str, bool] | None = None,
@@ -111,15 +108,15 @@ def run_chat(
     if size > LARGE_RUNS_BYTES:
         write(_disk_note(session.runs_root, size))
     try:
-        return _converse(loop, read, write, show_answers, models, limits, judge, skills, spend, auto, choose)
+        return _converse(loop, read, write, show_answers, models, limits, skills, spend, auto, choose)
     finally:
         loop.close()  # the session open when the chat ends, however it ends
 
 
 def _converse(
     loop: SessionLoop, read: Read, write: Write, show_answers: bool, models: ModelControl | None,
-    limits: Callable[[], tuple[float, int]] | None, judge: Callable[[Path], None] | None, skills: SkillControl | None,
-    spend: Spend | None, auto: dict[str, bool] | None, choose: Choose | None,
+    limits: Callable[[], tuple[float, int]] | None, skills: SkillControl | None, spend: Spend | None,
+    auto: dict[str, bool] | None, choose: Choose | None,
 ) -> int:
     while True:
         session = loop.session
@@ -141,8 +138,6 @@ def _converse(
                 write(_task_list(session))
             elif command == "/status":
                 write(_status(session, models, limits, spend, auto))
-            elif command == "/judge":
-                _judge_command(session, argument.strip(), judge, write)
             elif command == "/clean":
                 _clean_command(session.runs_root, argument.strip(), read, write)
             elif command == "/keep":
@@ -294,76 +289,6 @@ def _status(
     lines.append(f"Tasks that ran a plan: {tasks}{by_status}; replies: {len(session.turns) - tasks}; "
                  "/tasks lists both")  # fmt: skip
     return "\n".join(lines)
-
-
-def _judge_command(
-    session: ChatSession, argument: str, judge: Callable[[Path], None] | None, write: Write
-) -> None:
-    if judge is None:
-        write("! this chat cannot judge tasks")
-        return
-    if argument:
-        if not argument.isdigit() or not 1 <= int(argument) <= len(session.turns):
-            write(f"! /judge takes a task number from /tasks (1 to {len(session.turns)}), not {argument!r}")
-            return
-        turn = session.turns[int(argument) - 1]
-    else:
-        planned = [t for t in session.turns if not t.is_reply]
-        if not planned:
-            write("! no task in this chat session ran a plan to judge")
-            return
-        turn = planned[-1]
-    if turn.folder is None:
-        write(f"! task {turn.task_id} was not kept, so there are no results to judge")
-        return
-    judge(turn.folder)
-
-
-def judge_task(
-    task_dir: Path, model_name: str | None, make: Callable[[str], Any], has_key: Callable[[str], bool],
-    confirm: Callable[[], bool], redact: Callable[[str], str], write: Write = print,
-    on_record: Callable[[dict[str, Any]], None] | None = None,
-) -> int:
-    """Check the task can be judged, show the judge and its estimated cost, and judge it if `confirm()` says yes.
-
-    `make(name)` builds the judge's model client. Returns the exit status: 0 judged or declined, 1 the judge
-    gave no verdict, 2 the task cannot be judged or no judge model is available.
-    """
-    from abc_harness.agent.judge import JUDGE_EFFORT, JudgeRefused, default_model, judge, prepare
-    from abc_harness.agent.model import ModelUnavailable
-
-    try:
-        prepared = prepare(task_dir, redact)
-    except JudgeRefused as e:
-        write(f"! cannot judge {task_dir.name}: {e}")
-        return 2
-    name = model_name or default_model(prepared.task_model, has_key)
-    if name is None:
-        write("! no judge model: add a key for a model other than the task's own to .env, or pass --model")
-        return 2
-    try:
-        model = make(name)
-    except ModelUnavailable as e:
-        write(f"! {e}")
-        return 2
-    same = " (the task's own model, which tends to favour its own answers)" if name == prepared.task_model else ""
-    estimate = prepared.estimate(name)
-    if estimate:
-        typical, most, currency = estimate
-        cost = (f"about {jpy(to_jpy({currency: typical}))}, at most {jpy(to_jpy({currency: most}))} "
-                "at list prices")
-    else:
-        cost = "cost unknown (no list price)"
-    write(f"Judge {task_dir.name} with {name}{same}, effort {JUDGE_EFFORT}: {cost}.")
-    if not confirm():
-        write("Not judged.")
-        return 0
-    record = judge(prepared, model)
-    if on_record is not None:
-        on_record(record)  # the chat's running cost
-    for line in judgment_lines(record):
-        write(line)
-    return 0 if record["status"] == "scored" else 1
 
 
 def _clean_command(runs_root: Path, argument: str, read: Read, write: Write) -> None:

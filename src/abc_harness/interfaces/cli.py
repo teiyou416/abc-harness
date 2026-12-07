@@ -36,7 +36,6 @@ from abc_harness.execution.trace import summarize_events
 from abc_harness.interfaces.chat import (
     choose_row,
     clean_runs,
-    judge_task,
     pick_session,
     run_chat,
     terminal_reader,
@@ -220,12 +219,6 @@ def build_parser() -> argparse.ArgumentParser:
 
     trace = sub.add_parser("trace", help="inspect task traces")
     trace_sub = trace.add_subparsers(dest="trace_command", required=True)
-    judge = sub.add_parser("judge", help="ask a model whether a finished task's answer follows from its results")
-    judge.add_argument("task", help="a task folder: runs/<session folder>/<task folder>")
-    judge.add_argument("--runs-dir", type=Path, default=Path("runs"))
-    judge.add_argument("--model", help="the judge model (default: the first one with a key that is not the task's own)")
-    judge.add_argument("--env-file", type=Path, help=ENV_FILE_HELP)
-    judge.add_argument("--yes", action="store_true", help="judge without asking after the cost estimate")
     clean = sub.add_parser("clean", help="free disk space in runs/: working files a crash left and kept replies of "
                                          "ended sessions, or a task, session or tuning run you name")  # fmt: skip
     clean.add_argument("--runs-dir", type=Path, default=Path("runs"))
@@ -273,11 +266,6 @@ def _chat(
             if console:
                 console.idle()  # a stopped task must not leave the status line over the prompt
 
-    def judge(task_dir: Path) -> None:
-        judge_task(task_dir, None, lambda name: make_model(name, JUDGE_EFFORT, key),
-                   lambda name: key(name) is not None, lambda: _confirm_yes(read), redact,
-                   on_record=spend.add_judgment)  # fmt: skip
-
     read = terminal_reader(args.runs_dir / ".chat_history", status, setup.models, skills, cost=spend.short,
                            library_dir=args.library)
     print(f"ABC Harness chat with {model.name}.")
@@ -295,7 +283,7 @@ def _chat(
             print(f"error: {e}", file=sys.stderr)
             return 2
     return run_chat(new_session, turn, read, show_answers=args.quiet, models=setup.models, limits=setup.limits,
-                    judge=judge, skills=skills, spend=spend, auto=setup.auto, first=first, choose=choose)  # fmt: skip
+                    skills=skills, spend=spend, auto=setup.auto, first=first, choose=choose)  # fmt: skip
 
 
 def _dashboard(args: argparse.Namespace) -> int:
@@ -604,14 +592,6 @@ def main(argv: list[str] | None = None) -> int:
             tag, dockerfile, context = images[name]
             print(f"Built {tag} ({build_image(dockerfile, context, tag)})")
         return check_playground() if args.only == "all" else 0
-
-    if args.command == "judge":
-        task_dir = Path(args.task) if Path(args.task).is_dir() else args.runs_dir / args.task
-        secrets = Secrets.load(args.env_file, names=API_KEY_NAMES)
-        key = _key_lookup(secrets)
-        return judge_task(task_dir, args.model, lambda name: make_model(name, JUDGE_EFFORT, key),
-                          lambda name: key(name) is not None, lambda: args.yes or _confirm_yes(input),
-                          secrets.redact)  # fmt: skip
 
     if args.command == "clean":
         return clean_runs(args.runs_dir, confirm=lambda: args.yes, dry_run_hint="Run again with --yes to remove them.",

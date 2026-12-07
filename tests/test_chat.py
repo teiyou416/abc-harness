@@ -292,7 +292,7 @@ def test_status_command_shows_settings_tasks_and_cost(tmp_path):
     assert "Modal this chat: an estimated JPY 0.0" in after
 
 
-def test_the_chat_cost_adds_model_calls_summaries_modal_and_judgments():
+def test_the_chat_cost_adds_model_calls_summaries_and_modal():
     spend = Spend()
     assert spend.short() == "model JPY 0.0 · Modal JPY 0.0"
     usage = {"input_tokens": 1_000_000, "output_tokens": 0}
@@ -301,11 +301,10 @@ def test_the_chat_cost_adds_model_calls_summaries_modal_and_judgments():
     spend({"event": "cloud_cost", "usd": 0.05, "total_usd": 0.05})
     spend({"event": "cloud_cost", "usd": 0.03, "total_usd": 0.08})
     spend({"event": "tool_call", "tool": "read_file"})
-    spend.add_judgment({"judge_model": "deepseek-v4-pro", "estimated_cost": {"CNY": 0.5}})
     from abc_harness.agent.model import price_for
     from abc_harness.execution.money import jpy, to_jpy
     once = price_for("claude-opus-5-5").cost(usage, None)
-    models = jpy(to_jpy({"USD": 2 * once, "CNY": 0.5}))  # one total in yen, whatever each model is priced in
+    models = jpy(to_jpy({"USD": 2 * once}))  # one total in yen, whatever each model is priced in
     assert spend.short() == f"model {models} · Modal JPY 12.7"  # $0.08 at 0.006281 USD per yen
     spend({"event": "model_call", "model": "no-such-model", "usage": usage})
     assert spend.short().startswith(f"model {models}+?")

@@ -200,5 +200,5 @@ containers need as files is the task workspace, `runs/.cache/tmp/<task_id>/` (un
 `original/` (the simulator source from the run image), `playground/` (the host copy of
 the playground's `src/` and `analysis/`), `scratch/` (the Docker playground's builds and
 trials), `snapshots/` (each plan version's source snapshot, which its runs use), and
-`runs/` (each simulation run's source copy). `export` rebuilds a snapshot from the
-original source and its changed files in `record/code/` and checks the hash.
+`runs/` (each simulation run's source copy). `export` rebuilds a snapshot from
+`record/code/` ([how](project-spec.md#code-changes)).

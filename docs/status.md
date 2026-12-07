@@ -32,8 +32,8 @@ history.
   script (exit 0 passes), and a task may run up to 4 plans in selected batches
   or remeasure saved runs. [M7, M7.1]
 - `make_figure` draws result figures; `search_files` searches task and example
-  files; `chat` tracks tasks across a session (`/tasks`, `/model`, `/effort`,
-  `/skills`, `/auto`, `/status`, `/judge`, `/clean`, `/keep`, `/new`). [M5.1]
+  files; `chat` tracks tasks across a session and has slash commands (`/help`
+  lists them). [M5.1]
 - Researcher skills (`skills/<name>/SKILL.md`, [guide](../skills/README.md))
   are listed for `read_skill` or pinned to one request (`ask --skill`,
   `/skills <name>`), and recorded with their SHA-256.
@@ -45,14 +45,13 @@ history.
   until its first approval; its workspace is a temporary folder removed when it
   ends, and its raw output is packed into `record/raw.tar.gz`. `--keep-replies`
   or `/keep` also keeps replies' records; `abc-harness clean` frees space, and
-  `clean --task`/`--session` deletes evidence by name. The 19 tasks saved before
-  this layout were moved with `scripts/migrate_layout.py`.
+  `clean --task`/`--session` deletes evidence by name.
 - The experiment index (`runs/.cache/index.sqlite`) lists every session, request
   and simulation run, rebuilt whole from the session folders; the agent queries
   it with `query_experiments` (one read-only `SELECT`) and reads a kept task of
   any session under `sessions/`. A session's trace records its kind.
 - `chat --resume` and `/resume` continue an earlier chat session (kind `chat`
-  or `unknown`) in its own folder; `session.md` keeps its earlier requests as
+  or `unknown`, picked with the arrow keys on a terminal) in its own folder; `session.md` keeps its earlier requests as
   written. It is written as each request ends, and `abc-harness results` or
   the next resume adds a request a crash cut off, as `unfinished`.
 - Fourteen models in the [model registry](../src/abc_harness/agent/model.py)
@@ -94,7 +93,8 @@ history.
 - Two acceptance checks have run only with test doubles: a deliberately
   omitted run reported as missing, and a task stopped by a limit (time,
   calls, or cloud spend) on the Modal runner.
-- The harness has run only on macOS with Apple silicon and Docker Desktop.
+- The harness has run only on macOS with Apple silicon and Docker Desktop;
+  CI also runs the offline checks on Ubuntu 24.04.
 - Docker Desktop's default memory fits a PDF parse or a simulation run, not
   both at once; raise it as [Limits](project-spec.md#limits) says.
 - MinerU quality was measured on two arXiv papers only.

@@ -87,7 +87,7 @@ fails on:
 |---|---|
 | a lint error in `src/` or `tests/` | `ruff check` |
 | a failing test that needs neither Docker nor an API key | `pytest` |
-| this file over 100 lines, a broken relative link or heading anchor, an unindexed doc, a gotcha without `Retire when:`, an import from a higher layer, a module missing from the module map | `tests/test_rulebook.py` |
+| this file over 100 lines, `docs/status.md` over 120 lines, more than 40 gotchas, a broken relative link or heading anchor, an unindexed doc, a gotcha without `Retire when:`, an import from a higher layer, a module missing from the module map | `tests/test_rulebook.py` |
 
 Judge evaluations run separately with `make eval-judge`. Integration tests are also skipped by `make check`. Run them
 with `make test-docker`, `make test-modal`, and `make test-live` when a change

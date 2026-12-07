@@ -366,8 +366,30 @@ section.view { flex: 1; min-height: 0; }
   border-radius: 8px;
   padding: 0.35rem 0.45rem 0.45rem;
   box-shadow: 0 6px 20px -16px rgb(23 33 43 / 0.55);
+  position: relative;
 }
 #request-form:focus-within { border-color: var(--slate); }
+/* The @ menu: the library's papers, opening upward over the log. */
+#paper-menu {
+  position: absolute;
+  left: 0.45rem;
+  right: 0.45rem;
+  bottom: calc(100% + 0.3rem);
+  max-height: 16rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0.25rem 0;
+  list-style: none;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  box-shadow: 0 10px 28px -18px rgb(23 33 43 / 0.7);
+  z-index: 5;
+}
+#paper-menu li { display: flex; flex-direction: column; gap: 0.1rem; padding: 0.35rem 0.6rem; cursor: pointer; }
+#paper-menu li.active { background: var(--paper); box-shadow: inset 2px 0 0 var(--gold); }
+#paper-menu .paper-title { font-size: 0.86rem; color: var(--ink); }
+#paper-menu .paper-path { font-family: var(--mono); font-size: 0.72rem; color: var(--slate); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #request { border: 0; resize: none; padding: 0.5rem 0.55rem; background: none; }
 #request:focus-visible { outline: none; }
 .toolbar { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }

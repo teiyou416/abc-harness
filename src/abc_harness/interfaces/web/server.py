@@ -32,10 +32,11 @@ from abc_harness.execution.experiment_index import session_rows
 from abc_harness.execution.sessions import SESSION_FILE
 from abc_harness.interfaces.common.events import folder_summary
 from abc_harness.interfaces.common.keys import WHERE
+from abc_harness.interfaces.common.papers import paper_options
 from abc_harness.interfaces.web.page_chat import PageChat, Refused
 
 STATIC = Path(__file__).parent / "static"
-STATIC_FILES = ("index.html", "style.css", "app.js", "markdown.js", "sessions.js", "chat.js", "keys.js")
+STATIC_FILES = ("index.html", "style.css", "app.js", "markdown.js", "sessions.js", "chat.js", "papers.js", "keys.js")
 DEFAULT_PORT, PORT_TRIES = 8765, 10  # when the port is busy, try the next 9
 MAX_BODY = 1 << 20
 # What the page may load: its own files and nothing else. The page has no inline script or style.
@@ -155,6 +156,13 @@ class Dashboard:
         if self.chat is None:
             raise Refused(HTTPStatus.NOT_FOUND, "this dashboard has no chat")
         return self.chat
+
+    def papers(self) -> dict[str, Any]:
+        """The local library's papers for the request box's @ menu: each one's label, which the page puts in the
+        request, and its title, which the page shows."""
+        folder = self.chat_or_refuse().setup.library_dir
+        options = paper_options(folder) if folder is not None else []
+        return {"papers": [{"label": label, "title": title} for label, title in options]}
 
     # Reading the sessions in runs/
 
@@ -313,6 +321,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_events(app.chat_or_refuse())
         if path == "/api/keys":
             return self._send_json(app.keys_or_refuse().listing())
+        if path == "/api/papers":
+            return self._send_json(app.papers())
         parts = path.split("/")
         if len(parts) == 4 and parts[:3] == ["", "api", "sessions"]:
             return self._send_json(app.session(parts[3]))

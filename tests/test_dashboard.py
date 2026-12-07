@@ -99,6 +99,28 @@ def session_and_task(runs):
     return session, task
 
 
+def test_the_paper_menu_lists_the_library_by_title_and_label(tmp_path, served):
+    library = tmp_path / "papers"
+    (library / "FC").mkdir(parents=True)
+    (library / "FC" / "Draft Copy.pdf").touch()
+    (library / "Manual.PDF").touch()
+    (library / "index.json").write_text(json.dumps({"a" * 64: {"path": "FC/Draft Copy.pdf", "title": "Consensus Latency"}}))
+    setup = ChatSetup(None, FakeRunner(), key=lambda _name: None, literature=None, redact=lambda s: s,
+                      library_dir=library, skills_dir=tmp_path / "skills", time_limit_seconds=600, llm_call_limit=50,
+                      cloud_limit_usd=3.0)  # fmt: skip
+    chat = PageChat(setup, lambda resume=None: ChatSession(tmp_path / "runs", resume=resume), ("scripted-model", "high"))
+    client = served(Dashboard(tmp_path / "runs", lambda s: s, chat))
+    # The label is what Send puts in the request, the same text the terminal's @ menu inserts.
+    assert client.json("GET", "/api/papers") == (200, {"papers": [
+        {"label": "papers/FC/Draft Copy.pdf", "title": "Consensus Latency"},
+        {"label": "papers/Manual.PDF", "title": "Manual"},
+    ]})
+    setup.library_dir = tmp_path / "missing"
+    assert client.json("GET", "/api/papers") == (200, {"papers": []})
+    assert served(Dashboard(tmp_path / "runs", lambda s: s)).get("/api/papers")[0] == 404
+    assert client.get("/static/papers.js")[0] == 200
+
+
 def test_the_page_and_its_files_are_served_with_a_strict_policy(runs, served):
     client = served(Dashboard(runs, lambda s: s))
     status, headers, body = client.get("/")

@@ -41,6 +41,7 @@ table or stay within a layer. Planning and literature are peers. The
 | Entry | [`interfaces/cli.py`](../src/abc_harness/interfaces/cli.py) | Argument parsing, runner and model selection, approval prompts, command dispatch; starts the terminal chat or the dashboard. |
 | Entry | [`interfaces/common/events.py`](../src/abc_harness/interfaces/common/events.py) | What to say about a task, for any front end: the line and status for each trace event, the task summary, the chat's running cost, and estimated costs. |
 | Entry | [`interfaces/common/session_loop.py`](../src/abc_harness/interfaces/common/session_loop.py) | What every chat task gets (model and effort switching, auto mode, pinned skills, limits, running cost) and the open chat session (new, resume, run a request, stop it on Ctrl-C), for any front end. |
+| Entry | [`interfaces/common/papers.py`](../src/abc_harness/interfaces/common/papers.py) | The local library's papers as the researcher picks them with `@`: each one's label and title, for the terminal and the dashboard. |
 | Entry | [`interfaces/common/keys.py`](../src/abc_harness/interfaces/common/keys.py) | Where to get each API key, shown by the terminal prompt and the dashboard. |
 | Entry | [`interfaces/terminal/chat.py`](../src/abc_harness/interfaces/terminal/chat.py) | The terminal chat: interactive prompt, slash commands, picking a session to resume, skill selection. |
 | Entry | [`interfaces/terminal/console.py`](../src/abc_harness/interfaces/terminal/console.py) | Live terminal output of a task: the event text from `common/events.py`, drawn under the status line. |
@@ -230,6 +231,7 @@ browser ──HTTP/SSE── server threads ──queues── main thread: chat
 | `POST /api/session`, `/api/settings` | `{action: "new"}` or `{action: "resume", folder}`; `{auto}`, `{model}`, `{effort}` |
 | `GET /api/sessions`, `/api/sessions/<folder>` | the sessions in `runs/`; one session's files on the allowlist, each kept task's run statistics, and its file tree (every file's path, and whether it opens) |
 | `GET /api/sessions/<folder>/<file>`, `/api/summary/<folder>/<task>` | one file on the allowlist; a kept task's run statistics |
+| `GET /api/papers` | the local library's papers for the request box's `@` menu: each one's label (the library folder's name and the path inside it) and title |
 | `GET /api/keys`, `POST /api/keys` | per provider key and Modal token: set or not set, and the default model; `{values: {NAME: value}, default_model}` |
 
 Guards, in `interfaces/web/server.py`:

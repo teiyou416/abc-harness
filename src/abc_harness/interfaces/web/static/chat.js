@@ -215,11 +215,12 @@
 
   async function send(event) {
     event.preventDefault();
-    const text = $("request").value.trim();
+    const text = App.papers.expand($("request").value.trim());
     if (!text) return;
     try {
       await api("/api/request", { text });
       $("request").value = "";
+      App.papers.clear();
     } catch (error) {
       notice(error.message, true);
     }
@@ -245,6 +246,7 @@
   document.addEventListener("DOMContentLoaded", () => {
     $("request-form").addEventListener("submit", send);
     $("request").addEventListener("keydown", (event) => {
+      if (App.papers.key(event)) return;
       if (event.key === "Enter" && !event.shiftKey && !event.isComposing) send(event);
     });
     $("stop").addEventListener("click", async () => {

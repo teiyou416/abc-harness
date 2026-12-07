@@ -8,6 +8,7 @@
   <script src="/static/markdown.js" defer></script>
   <script src="/static/app.js" defer></script>
   <script src="/static/chat.js" defer></script>
+  <script src="/static/papers.js" defer></script>
   <script src="/static/sessions.js" defer></script>
   <script src="/static/keys.js" defer></script>
 </head>
@@ -49,7 +50,7 @@
         </div>
         <form id="request-form">
           <label for="request" class="visually-hidden">Research request</label>
-          <textarea id="request" rows="3" placeholder="Describe an experiment or ask a question. Enter sends, Shift+Enter adds a line."></textarea>
+          <textarea id="request" rows="3" placeholder="Describe an experiment or ask a question. @ picks a paper from the local library. Enter sends, Shift+Enter adds a line."></textarea>
           <div class="toolbar">
             <label class="chip"><span class="visually-hidden">Model</span><select id="model"></select></label>
             <label class="chip"><span class="visually-hidden">Effort</span><select id="effort"></select></label>

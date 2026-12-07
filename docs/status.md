@@ -117,4 +117,4 @@ Open: more tuning rounds of the code tasks with the playground
 (C2 has no comparison yet), and the checks above.
 
 In progress: [M9](development-plan.md#m9-dashboard-planned), the dashboard
-([design](dashboard.md)); step 1, the shared session loop, is done.
+([design](dashboard.md)); `abc-harness dashboard` reads sessions (steps 1 and 2).

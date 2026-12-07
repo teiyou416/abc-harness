@@ -42,6 +42,10 @@ _Avoid_: experiment, trial, job
 Everything from starting `abc-harness chat` until leaving it (or `/new`), and what is added when it is resumed later (`chat --resume`, `/resume`). Each request in it runs as its own task; the next task learns about the earlier ones from the session summary. Its kept tasks are saved together in one session folder.
 _Avoid_: conversation, thread, conversation task
 
+**Dashboard**:
+The local web page `abc-harness dashboard` serves on 127.0.0.1, next to the terminal: it reads the sessions in `runs/` ([design](dashboard.md)). One researcher on one machine; no accounts.
+_Avoid_: web UI, GUI, frontend, console (Console is the terminal's live output)
+
 **Session summary**:
 The block at the start of each later task in a chat session, written by the harness from the earlier tasks' records: their requests, plans, results, figures and answers. The earlier tasks are readable under `previous/<task_id>/`: a kept task from its folder, a chat reply from memory. In a resumed chat session the requests from before come from `session.md`, and a chat reply among them has its question and answer in the summary and no files.
 _Avoid_: chat history, memory

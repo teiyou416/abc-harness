@@ -154,7 +154,7 @@ what each task gets (`ChatSetup`); the terminal chat drives them, and
 
 ### Step 2: server and reading
 
-`abc dashboard` starts, opens the browser, and lists sessions with their
+Done: `abc dashboard` starts, opens the browser, and lists sessions with their
 `session.md`, reports and figures. Guards and file allowlist in place.
 
 ### Step 3: chat in the page

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ABC Harness</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/markdown.js" defer></script>
+  <script src="/static/app.js" defer></script>
+  <script src="/static/sessions.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>ABC Harness</h1>
+    <nav id="tabs">
+      <button type="button" data-tab="sessions">Sessions</button>
+    </nav>
+    <span id="spend"></span>
+  </header>
+  <main>
+    <section id="sessions" class="tab" hidden>
+      <div class="split">
+        <aside>
+          <div class="aside-head"><h2>Sessions</h2><button type="button" id="sessions-refresh">Refresh</button></div>
+          <ol id="session-list"></ol>
+        </aside>
+        <article id="session-view"><p class="muted">Pick a session to read its session.md, reports and figures.</p></article>
+      </div>
+    </section>
+  </main>
+  <div id="toast" hidden></div>
+</body>
+</html>

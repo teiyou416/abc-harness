@@ -41,6 +41,8 @@ table or stay within a layer. Planning and literature are peers. The
 | Entry | [`interfaces/cli.py`](../src/abc_harness/interfaces/cli.py) | Argument parsing, runner and model selection, approval prompts, command dispatch. |
 | Entry | [`interfaces/chat.py`](../src/abc_harness/interfaces/chat.py) | The terminal chat: interactive prompt, slash commands, picking a session to resume, skill selection. |
 | Entry | [`interfaces/session_loop.py`](../src/abc_harness/interfaces/session_loop.py) | What every chat task gets (model and effort switching, auto mode, pinned skills, limits, running cost) and the open chat session (new, resume, run a request, stop it on Ctrl-C), for any entry point. |
+| Entry | [`interfaces/dashboard.py`](../src/abc_harness/interfaces/dashboard.py) | `abc-harness dashboard`: the local web server on 127.0.0.1, its Host, Origin and JSON guards, the allowlist of session files it serves, and redaction of every response. |
+| Entry | [`interfaces/static/`](../src/abc_harness/interfaces/static/) | The dashboard page: HTML, CSS, and one script per view, with no build step and nothing loaded from elsewhere. |
 | Entry | [`interfaces/tuning.py`](../src/abc_harness/interfaces/tuning.py) | Load and filter tuning tasks, approve plans, collect scores and trace statistics. |
 | Entry | [`interfaces/console.py`](../src/abc_harness/interfaces/console.py) | What to say about each trace event, task summary and estimated costs. |
 | Entry | [`interfaces/key_setup.py`](../src/abc_harness/interfaces/key_setup.py) | First-run prompt for the model (when none is set) and the keys a command lacks; saves them to `.env`. |

@@ -147,7 +147,7 @@ branch from `dev`:
 1. Shared session logic: the terminal's behaviour is unchanged and the
    existing chat tests pass unchanged. Done (`interfaces/session_loop.py`).
 2. Server and reading: sessions, `session.md`, reports and figures; Host,
-   Origin and file guards.
+   Origin and file guards. Done.
 3. Chat in the page: request, live progress, clarification, approve, revise
    and reject, Stop, new and resume, auto mode, model and effort.
 4. Keys page: per provider key and Modal token, set or not set, default model.

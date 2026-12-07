@@ -191,6 +191,12 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--keep-replies", action="store_true",
                        help="keep the record of a task that runs no plan (normally only kept tasks stay): for "
                             "finding out why an answer went wrong")  # fmt: skip
+    dashboard = sub.add_parser("dashboard", help="a local web page next to the chat: read the sessions in runs/")
+    dashboard.add_argument("--port", type=int, default=8765,
+                           help="where to listen on 127.0.0.1 (default: 8765; if busy, the next free of 9 more)")  # fmt: skip
+    dashboard.add_argument("--no-browser", action="store_true", help="do not open the page in the browser")
+    dashboard.add_argument("--runs-dir", type=Path, default=Path("runs"), help="where session folders go")
+    dashboard.add_argument("--env-file", type=Path, help=ENV_FILE_HELP)
     tune = sub.add_parser("tune", help="run the tuning tasks unattended, judge each answer, and sum up the metrics; "
                                        "the script approves every first plan itself")  # fmt: skip
     tune.add_argument("--tasks", type=Path, default=Path("examples/tuning/testset_1.toml"))
@@ -589,6 +595,12 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         print(f"Exported: {archive}")
         return 0
+
+    if args.command == "dashboard":
+        from abc_harness.interfaces.dashboard import Dashboard, serve
+
+        secrets = Secrets.load(args.env_file, names=(*API_KEY_NAMES, *MODAL_TOKEN_NAMES, S2_KEY))
+        return serve(Dashboard(args.runs_dir, secrets.redact), args.port, open_browser=not args.no_browser)
 
     if args.command == "trace":
         from abc_harness.execution import record

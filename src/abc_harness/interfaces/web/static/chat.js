@@ -163,6 +163,7 @@
     }));
     $("effort").replaceChildren(...state.efforts.map((level) => el("option", { value: level, selected: level === state.effort }, level)));
     $("auto").checked = state.auto;
+    $("developer").checked = state.developer;
     $("auto-banner").hidden = !state.auto;
     document.body.classList.toggle("auto-on", state.auto);
     rings(state.limits, state.usage);
@@ -268,6 +269,7 @@
     $("model").addEventListener("change", (event) => settings({ model: event.target.value }));
     $("effort").addEventListener("change", (event) => settings({ effort: event.target.value }));
     $("auto").addEventListener("change", (event) => settings({ auto: event.target.checked }));
+    $("developer").addEventListener("change", (event) => settings({ developer: event.target.checked }));
     connect();
     setInterval(() => { if (state && state.running && !document.hidden) refresh(); }, 5000);
   });

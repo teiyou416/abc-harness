@@ -55,6 +55,7 @@ Type @ in a request to choose a local paper. Filter by title or path, then press
   /effort [level] show the effort, or set it for the following tasks
   /skills [name]  list your skills, or pin one to your next request only; /skills off [name] unpins
   /auto [on|off]  approve every plan without asking (auto mode), or ask again; shows the mode without an argument
+  /dev [on|off]   developer mode: also show each task's ID and run statistics; shows the mode without an argument
   /status         show the model, effort, limits, tasks, estimated cost, and disk use
   /clean          free disk space: list what can go, then ask; /clean --task <folder>, --session <folder>,
                   or --tuning <id> deletes one
@@ -85,6 +86,7 @@ def run_chat(
     auto: dict[str, bool] | None = None,
     first: ChatSession | None = None,
     choose: Choose | None = None,
+    developer: dict[str, bool] | None = None,
 ) -> int:
     """Run the chat session until the researcher leaves. Returns the exit status.
 
@@ -92,6 +94,7 @@ def run_chat(
     ResumeError if it cannot; `first` is a session already resumed (`chat --resume`).
 
     `auto["on"]` is auto mode: the turn approves every plan without asking. /auto switches it.
+    `developer["on"]` is developer mode: each task's run statistics follow it. /dev switches it.
     Each session is closed when it ends (/quit, /new, /resume, or an error): it writes session.md and names its folder.
 
     `choose` is the picker /resume opens (`choose_row` on a terminal); without it /resume lists the sessions by number.
@@ -99,7 +102,7 @@ def run_chat(
     `show_answers` prints each final answer after its task; leave it off when the live output already shows it.
     `limits` returns the active runtime limit in seconds and the LLM call limit that each following task gets.
     """
-    loop = SessionLoop(new_session, run_turn, skills, first)
+    loop = SessionLoop(new_session, run_turn, skills, first, developer)
     session = loop.session
     write(_resumed_note(session) if first else
           f"Chat session {session.session_id} (folder: {session.dir}). /help lists the commands.")  # fmt: skip
@@ -136,7 +139,7 @@ def _converse(
             elif command == "/tasks":
                 write(_task_list(session))
             elif command == "/status":
-                write(_status(session, models, limits, spend, auto))
+                write(_status(session, models, limits, spend, auto, loop.developer))
             elif command == "/clean":
                 _clean_command(session.runs_root, argument.strip(), read, write)
             elif command == "/keep":
@@ -158,6 +161,8 @@ def _converse(
                 write(_effort_command(models, argument.strip().lower()))
             elif command == "/auto":
                 write(_auto_command(auto, argument.strip().lower()))
+            elif command == "/dev":
+                write(_developer_command(loop.developer, argument.strip().lower()))
             elif command == "/skills":
                 write(_skills_command(skills, argument.strip()))
             else:
@@ -248,6 +253,16 @@ def _auto_command(auto: dict[str, bool] | None, argument: str) -> str:
     return "Auto mode is off: you approve each plan. /auto on approves them without asking."
 
 
+def _developer_command(developer: dict[str, bool], argument: str) -> str:
+    if argument in ("on", "off"):
+        developer["on"] = argument == "on"
+    elif argument:
+        return "! /dev takes on or off"
+    if developer["on"]:
+        return "Developer mode is on: each task shows its ID when it starts and its run statistics when it ends."
+    return "Developer mode is off. /dev on shows each task's ID and run statistics."
+
+
 def _task_list(session: ChatSession) -> str:
     if not session.turns:
         return "No task yet in this chat session."
@@ -259,12 +274,14 @@ def _task_list(session: ChatSession) -> str:
 
 def _status(
     session: ChatSession, models: ModelControl | None, limits: Callable[[], tuple[float, int]] | None,
-    spend: Spend | None = None, auto: dict[str, bool] | None = None,
+    spend: Spend | None = None, auto: dict[str, bool] | None = None, developer: dict[str, bool] | None = None,
 ) -> str:
     lines = [f"Chat session {session.session_id} (folder: {session.dir})"]
     if auto is not None:
         lines.append("Auto mode: on, plans are approved without asking you (/auto off)" if auto["on"]
                      else "Auto mode: off, you approve each plan")  # fmt: skip
+    if developer is not None and developer["on"]:
+        lines.append("Developer mode: on, tasks show their ID and run statistics (/dev off)")
     if models is not None:
         effort = f", effort {models.effort()}" if models.effort else ""
         lines.append(f"Model: {models.current()}{effort} (for the following tasks)")
@@ -457,6 +474,9 @@ def completions(
         return [(name, about, len(word)) for name, about in options if name.startswith(word)]
     if command == "/auto":
         options = [("on", "approve every plan without asking"), ("off", "ask me to approve each plan")]
+        return [(name, about, len(argument)) for name, about in options if name.startswith(argument)]
+    if command == "/dev":
+        options = [("on", "show each task's ID and run statistics"), ("off", "hide them")]
         return [(name, about, len(argument)) for name, about in options if name.startswith(argument)]
     if models is None or " " in argument:
         return []

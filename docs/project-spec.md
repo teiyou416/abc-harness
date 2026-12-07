@@ -175,7 +175,7 @@ A chat session (`abc-harness chat`) holds several tasks: each researcher request
 
 After a plan runs, the agent may draw static figures of the task's results. It writes a matplotlib script, which the harness runs in the analysis environment with the results read-only and no network. The script, PNG, and SVG are kept together, and the report shows each figure with its caption and a link to its script, so every plotted value can be traced to the results. Include enough information to rerun the experiment.
 
-Show brief progress, retries, and errors in the terminal. At the end, print the run statistics: time, model calls and tokens, tool calls, and completed simulation runs. Record token usage when the provider supplies it and label cost estimates as estimates.
+Show brief progress, retries, and errors in the terminal. At the end, print where the report is; in [developer mode](glossary.md) also print the run statistics: time, model calls and tokens, tool calls, and completed simulation runs. Record token usage when the provider supplies it and label cost estimates as estimates.
 
 ## Skills
 

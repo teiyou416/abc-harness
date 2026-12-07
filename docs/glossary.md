@@ -26,6 +26,10 @@ _Avoid_: benchmark (a comparison of models, which this is not), eval
 The researcher's choice to have every plan approved without a review: `ask --auto`, `chat --auto`, or `/auto on` in chat. The plan is still shown and the agent's questions still reach the researcher; the approval record and the report name auto mode as the approver.
 _Avoid_: unattended mode (that is a tuning run), yolo
 
+**Developer mode**:
+The researcher's choice to also see what only someone working on the harness needs: each task's ID when it starts and its run statistics (time, model calls and tokens, tools, estimated cost) when it ends. `--dev` on `run`, `ask`, `chat` or `dashboard`, `ABC_HARNESS_DEV=1` in `.env`, `/dev on` in chat, or Dev on the dashboard. Off, a task ends with where its report is, and its status if it did not finish. It changes only what is shown; every record is written either way.
+_Avoid_: debug mode, verbose
+
 **Metric script**:
 The agent's `analysis/metrics.py`, which computes the plan's metrics from one run's raw output. Every metric value records the script's SHA-256.
 _Avoid_: analysis code, metric parser

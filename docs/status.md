@@ -69,8 +69,8 @@ history.
   pass the live tool-call test only, and `qwen3.8-flash` intermittently fails
   it by calling a second tool instead of answering. [M5.1]
 - Per-task limits enforce active runtime, LLM calls, and on Modal estimated
-  cloud spend ($3 default, `--cloud-limit-usd`); the terminal and `/status`
-  show live progress, statistics, and estimated model/Modal cost. [M5.1, M5.4]
+  cloud spend ($3 default, `--cloud-limit-usd`); the terminal and `/status` show live progress and estimated
+  model/Modal cost, and [developer mode](glossary.md) each task's ID and run statistics. [M5.1, M5.4]
 - Execution images share Python 3.11 and a pinned analysis environment; tasks
   record the image IDs and `images/<name>.txt` they ran, and
   `abc-harness image versions` writes [image-versions.md](image-versions.md).

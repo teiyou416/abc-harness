@@ -54,7 +54,8 @@
           <div class="toolbar">
             <label class="chip"><span class="visually-hidden">Model</span><select id="model"></select></label>
             <label class="chip"><span class="visually-hidden">Effort</span><select id="effort"></select></label>
-            <label class="chip toggle" title="Approve every plan without asking"><input type="checkbox" id="auto"><span>Auto</span></label>
+            <label class="chip toggle auto-chip" title="Approve every plan without asking"><input type="checkbox" id="auto"><span>Auto</span></label>
+            <label class="chip toggle" title="Developer mode: show each task's ID and its run statistics"><input type="checkbox" id="developer"><span>Dev</span></label>
             <span class="spacer"></span>
             <button type="button" class="danger" id="stop" hidden>Stop task</button>
             <button type="submit" class="primary" id="send">Send</button>

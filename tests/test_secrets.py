@@ -86,6 +86,23 @@ def test_a_wrong_default_in_env_names_the_line_to_fix(tmp_path):
         _defaults(tmp_path, "ABC_HARNESS_EFFORT=huge\n")
 
 
+def test_developer_mode_comes_from_dev_or_env(tmp_path):
+    from abc_harness.interfaces import cli
+
+    def developer(env, *flags):
+        (tmp_path / ".env").write_text(env)
+        args = cli.build_parser().parse_args(["chat", *flags, "--env-file", str(tmp_path / ".env")])
+        return cli.developer_mode(args, Secrets.load(args.env_file).get(cli.DEV_SETTING) if env else None)
+
+    assert developer("") is False
+    assert developer("", "--dev") is True
+    assert developer("ABC_HARNESS_DEV=1\n") is True
+    assert developer("ABC_HARNESS_DEV=off\n") is False
+    assert developer("ABC_HARNESS_DEV=0\n", "--dev") is True
+    with pytest.raises(ValueError, match="ABC_HARNESS_DEV in"):
+        developer("ABC_HARNESS_DEV=maybe\n")
+
+
 def test_the_default_model_is_not_redacted(tmp_path):
     (tmp_path / ".env").write_text("ABC_HARNESS_MODEL=deepseek-v4-pro\n")
     secrets = Secrets.load(tmp_path / ".env", names=("ABC_HARNESS_MODEL",))

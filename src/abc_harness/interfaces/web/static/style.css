@@ -414,8 +414,9 @@ section.view { flex: 1; min-height: 0; }
   cursor: pointer;
   border: 1px solid transparent;
 }
-.chip.toggle input { margin: 0; accent-color: var(--red); }
-body.auto-on .chip.toggle { color: var(--red); border-color: var(--red); background: var(--red-wash); font-weight: 600; }
+.chip.toggle input { margin: 0; }
+.auto-chip input { accent-color: var(--red); }
+body.auto-on .auto-chip { color: var(--red); border-color: var(--red); background: var(--red-wash); font-weight: 600; }
 .toolbar button { padding: 0.3rem 0.9rem; }
 
 /* The reader: a file of the workspace, or a session opened only to read */

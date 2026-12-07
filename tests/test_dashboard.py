@@ -313,8 +313,9 @@ def test_a_request_runs_through_approval_and_its_output_arrives_over_sse(tmp_pat
         assert client.json("POST", "/api/answer", {"id": "wrong", "decision": "approve"})[0] == 409
         assert client.json("POST", "/api/answer", {"id": plan["id"], "decision": "approve"})[0] == 200
         assert wait_for(client, idle)["usage"] is None  # no task runs
-        lines = [i["text"] for i in events(client, lambda i: "Run statistics" in i.get("text", "")) if i["type"] == "line"]
+        lines = [i["text"] for i in events(client, lambda i: "Report:" in i.get("text", "")) if i["type"] == "line"]
         assert lines[1] == "› Run it." and any("approved" in line for line in lines)
+        assert not any("Run statistics" in line or line.startswith("Task ") for line in lines)  # developer mode is off
         later = events(client, lambda i: True, last_seen=3)
         assert later[0]["seq"] == 4  # a reconnecting page gets what it missed
         restarted = events(client, lambda i: True, last_seen=10**6)
@@ -370,6 +371,18 @@ def test_auto_mode_from_the_page_approves_without_a_prompt(tmp_path):
     chat = drive(tmp_path, ScriptedModel(experiment()), script)
     (turn,) = chat.loop.session.turns
     assert read_decisions(turn.folder / "record")[-1].decided_by == AUTO_MODE
+
+
+def test_developer_mode_from_the_page_shows_the_task_id_and_run_statistics(tmp_path):
+    def script(client, chat):
+        assert client.json("POST", "/api/settings", {"developer": "yes"})[0] == 400
+        client.json("POST", "/api/settings", {"developer": True})
+        assert client.json("GET", "/api/state")[1]["developer"] is True
+        client.json("POST", "/api/request", {"text": "Run it."})
+        lines = [i["text"] for i in events(client, lambda i: "Run statistics" in i.get("text", "")) if i["type"] == "line"]
+        assert any(line.startswith("Task ") for line in lines)
+
+    drive(tmp_path, ScriptedModel(experiment()), script, auto=True)
 
 
 def test_stop_ends_the_running_task_with_its_report_and_the_chat_goes_on(tmp_path):

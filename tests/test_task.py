@@ -182,7 +182,7 @@ def test_cli_rejection_starts_no_container(write_plan, tmp_path, monkeypatch, ca
     monkeypatch.setattr(subprocess, "run", inspect_only)
     answers = iter(["reject", ""])
     monkeypatch.setattr("builtins.input", lambda _prompt: next(answers))
-    code = cli.main(["run", str(write_plan()), "--runs-dir", str(tmp_path / "runs"), "--runner", "docker"])
+    code = cli.main(["run", str(write_plan()), "--runs-dir", str(tmp_path / "runs"), "--runner", "docker", "--dev"])
     out = capsys.readouterr().out
     assert code == 0
     # A rejected plan ran nothing, so the task is not kept: its session folder holds only session.md and the trace.

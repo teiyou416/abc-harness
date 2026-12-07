@@ -20,13 +20,5 @@ results/
 .env.*
 !.env.example
 
-/papers/
-
-# The researcher's own skills; only the guide and the template are in the repository
-/skills/*
-!/skills/README.md
-!/skills/example/
 feedback/*
 
-# The researcher's copies of SOUL.md and rules.md (the dashboard's Manage page)
-/prompts/

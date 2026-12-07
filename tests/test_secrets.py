@@ -203,11 +203,11 @@ def test_every_default_path_is_in_abc_home_wherever_the_command_runs(tmp_path, m
     assert cli.build_parser().parse_args(["clean"]).runs_dir == home / "runs"
 
 
-def test_abc_home_without_the_setting_is_the_checkout(monkeypatch):
+def test_abc_home_without_the_setting_is_dot_abc_in_the_home_directory(monkeypatch):
     from abc_harness.agent.secrets import abc_home
 
     monkeypatch.delenv("ABC_HOME")
-    assert (abc_home() / "src" / "abc_harness" / "__init__.py").is_file()
+    assert abc_home() == Path.home() / ".abc"
 
 
 def test_key_setup_creates_abc_home_when_saving(tmp_path, monkeypatch):
@@ -263,3 +263,20 @@ def test_no_model_choice_when_one_is_set(tmp_path, no_host_keys, monkeypatch):
     cli.offer_key_setup(_args(tmp_path, "chat", "--runner", "docker", "--model", "claude-sonnet-5-5"),
                         interactive=True)  # fmt: skip
     assert asked == [["ANTHROPIC_API_KEY"]]
+
+
+@pytest.mark.parametrize("setting", ["Users/me/.abc", ".abc"])
+def test_a_relative_abc_home_is_refused(monkeypatch, setting):
+    from abc_harness.agent.secrets import abc_home
+
+    monkeypatch.setenv("ABC_HOME", setting)
+    with pytest.raises(ValueError, match="absolute"):
+        abc_home()
+    assert cli.main(["results"]) == 2
+
+
+def test_abc_home_may_start_with_a_tilde(monkeypatch):
+    from abc_harness.agent.secrets import abc_home
+
+    monkeypatch.setenv("ABC_HOME", "~/.abc")
+    assert abc_home() == Path.home() / ".abc"

@@ -59,8 +59,8 @@ as defined there, and add a term there before using a new one.
    own timeout); LLM calls; and, on the Modal runner, estimated cloud spend.
    At any limit, stop active work, remove the task's containers or sandboxes,
    and preserve partial results.
-5. **Keep credentials private.** Every API key lives in `.env` in the home
-   folder, `~/.abc` once installed (gitignored; `.env.example` lists the names); a key missing
+5. **Keep credentials private.** Every API key lives in `~/.abc/.env`, the
+   home folder's (`.env.example` lists the names); a key missing
    there may be read from the host environment. Pass each key only to the client that needs it, never
    through `os.environ`. Keep keys out of containers, traces, artifacts, and
    version control.

@@ -4,7 +4,9 @@ ScriptedModel (docs/project-spec.md, "Code changes" and "Playground")."""
 from __future__ import annotations
 
 import json
+import sys
 import tarfile
+from dataclasses import replace
 
 import pytest
 from doubles.fake_runner import FakeClock, FakeRunner
@@ -22,6 +24,7 @@ from abc_harness.agent.loop import run_agent_task
 from abc_harness.execution.export import ExportError, export_task
 from abc_harness.execution.limits import Budget
 from abc_harness.execution.runner import RunnerError, RunOutcome
+from abc_harness.interfaces.cli import prompt_decision
 from abc_harness.planning.plan import Plan, PlanError, validate_plan
 
 STRATEGY = "Models/Bitcoin/Strategy.py"
@@ -98,6 +101,23 @@ def test_edits_flag_needs_a_code_change():
     del data["code_change"], data["validation"]
     with pytest.raises(PlanError, match="only when the plan has a code change"):
         validate_plan(data)
+
+
+@pytest.mark.parametrize(("tty", "no_color"), [(True, False), (True, True), (False, False)])
+def test_review_diff_colors_follow_terminal_settings(monkeypatch, tty, no_color):
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: tty)
+    if no_color:
+        monkeypatch.setenv("NO_COLOR", "")
+    else:
+        monkeypatch.delenv("NO_COLOR", raising=False)
+    diff = "--- a/src/model.py\n+++ b/src/model.py\n@@ -1,2 +1,2 @@\n keep\n-old\n+new\n"
+    plan = replace(validate_plan(filled(edit_plan())), code_diff=diff)
+    output = []
+    prompt_decision(plan, read=lambda _: "approve", write=output.append)
+    if tty and not no_color:
+        assert " keep\n\x1b[31m-old\x1b[0m\n\x1b[32m+new\x1b[0m\n" in output[0]
+    else:
+        assert output[0] == plan.render()
 
 
 def test_review_shows_the_change_validation_and_which_source_each_configuration_runs():
@@ -181,6 +201,14 @@ def test_a_changed_playground_must_be_described_and_an_unchanged_one_must_not(tm
     assert runner.runs == []
 
 
+def test_a_field_the_harness_would_drop_from_code_change_refuses_the_plan(tmp_path):
+    plan = edit_plan()
+    nested = {**plan, "code_change": {**plan["code_change"], "validation": plan.pop("validation")}}
+    _, runner, model = run([change(), tool_turn("propose_plan", nested), text_turn("ok")], tmp_path)
+    assert "code_change takes only `description`, but it also has validation" in said(model, 2)
+    assert "next to code_change" in said(model, 2) and runner.runs == []
+
+
 def test_the_review_warns_about_rewritten_files_and_lists_files_left_out(tmp_path):
     reviewed = []
     steps = [
@@ -238,6 +266,38 @@ def test_failed_validation_stops_the_task_before_any_configuration(tmp_path):
     assert all(r.status == "missing" for r in result.runs)
     assert "the check script]" in (result.folder / "report.md").read_text()
     assert "**failed**" in (result.folder / "report.md").read_text()
+
+
+def test_validation_runs_execute_in_parallel_on_a_parallel_runner(tmp_path):
+    import threading
+    import time
+
+    class Parallel(FakeRunner):
+        parallel_runs = 4
+
+        def __init__(self) -> None:
+            super().__init__()
+            self.active = self.most = 0
+            self.count = threading.Lock()
+
+        def run(self, *args, **kwargs):
+            with self.count:
+                self.active += 1
+                self.most = max(self.most, self.active)
+            try:
+                time.sleep(0.05)
+                return super().run(*args, **kwargs)
+            finally:
+                with self.count:
+                    self.active -= 1
+
+    plan = edit_plan(configurations=[{"name": "selfish"}], seeds=[1],
+                     validation={**edit_plan()["validation"], "seeds": [7, 8, 9]})
+    result, runner, _ = run(coding_steps(plan), tmp_path, Parallel())
+    assert result.status == "completed", result.stop_reason
+    assert runner.most > 1 and len(runner.runs) == 4
+    validations = json.loads((result.folder / "record" / "results.json").read_text())["validations"]
+    assert validations[-1]["passed"] is True and validations[-1]["n"] == 3
 
 
 EVENT_CHECK = """import json, os, sys

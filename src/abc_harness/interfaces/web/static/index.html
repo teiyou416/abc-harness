@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ABC Harness</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/markdown.js" defer></script>
+  <script src="/static/app.js" defer></script>
+  <script src="/static/chat.js" defer></script>
+  <script src="/static/papers.js" defer></script>
+  <script src="/static/sessions.js" defer></script>
+  <script src="/static/manage.js" defer></script>
+  <script src="/static/keys.js" defer></script>
+</head>
+<body>
+  <aside id="history" aria-label="Sessions">
+    <div class="brand"><span class="coin" aria-hidden="true">₿</span>ABC Harness</div>
+    <button type="button" id="new-session" class="new-session">New session</button>
+    <div class="history-head">
+      <h2>Sessions</h2>
+      <button type="button" id="sessions-refresh" class="quiet" title="Read runs/ again">Refresh</button>
+    </div>
+    <ol id="session-list"></ol>
+    <div class="history-foot">
+      <button type="button" id="open-manage" class="quiet">Manage</button>
+    </div>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <button type="button" id="toggle-history" class="pane-toggle" aria-controls="history" aria-expanded="false" title="Hide or show the sessions"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5" fill="none" stroke="currentColor"/><rect class="pane" x="3" y="4" width="3" height="8" rx="0.5"/></svg><span class="visually-hidden">Sessions</span></button>
+      <p id="session-label"></p>
+      <button type="button" id="toggle-files" class="pane-toggle" aria-controls="workspace" aria-expanded="false" title="Hide or show the session files"><svg class="arrow" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M10 3.5 5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="visually-hidden">Files</span></button>
+    </div>
+
+    <section id="chat" class="view" hidden>
+      <div id="auto-banner" class="banner warn" hidden>Auto mode is on: every plan is approved without asking you, and its record and report say so.</div>
+      <div id="problem" class="banner" hidden></div>
+      <div id="log" aria-live="polite"></div>
+      <div id="status" hidden></div>
+      <div id="prompt" hidden>
+        <div id="prompt-body"></div>
+        <textarea id="prompt-text" rows="2"></textarea>
+        <div class="buttons" id="prompt-buttons"></div>
+      </div>
+      <div class="composer">
+        <div class="meter">
+          <div id="limits" role="group" aria-label="What a task has left of its limits"></div>
+          <span id="spend" title="Estimated cost of this chat"></span>
+        </div>
+        <form id="request-form">
+          <label for="request" class="visually-hidden">Research request</label>
+          <textarea id="request" rows="3" placeholder="Describe an experiment or ask a question. @ picks a paper from the local library. Enter sends, Shift+Enter adds a line."></textarea>
+          <div class="toolbar">
+            <label class="chip"><span class="visually-hidden">Model</span><select id="model"></select></label>
+            <label class="chip"><span class="visually-hidden">Effort</span><select id="effort"></select></label>
+            <label class="chip toggle auto-chip" title="Approve every plan without asking"><input type="checkbox" id="auto"><span>Auto</span></label>
+            <label class="chip toggle" title="Developer mode: show each task's ID and its run statistics"><input type="checkbox" id="developer"><span>Dev</span></label>
+            <span class="spacer"></span>
+            <button type="button" class="danger" id="stop" hidden>Stop task</button>
+            <button type="submit" class="primary" id="send">Send</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <section id="reader" class="view" hidden>
+      <div class="reader-head">
+        <p id="reader-path"></p>
+        <button type="button" id="reader-close">Back to chat</button>
+      </div>
+      <div id="reader-body"></div>
+    </section>
+
+    <section id="manage" class="view" hidden>
+      <div class="reader-head">
+        <h2>Manage</h2>
+        <button type="button" class="reader-back">Back to chat</button>
+      </div>
+      <div class="tabs" role="tablist" aria-label="What to manage">
+        <button type="button" role="tab" id="tab-settings" aria-controls="panel-settings" aria-selected="true">Settings</button>
+        <button type="button" role="tab" id="tab-keys" aria-controls="panel-keys" aria-selected="false" tabindex="-1">API keys</button>
+        <button type="button" role="tab" id="tab-prompts" aria-controls="panel-prompts" aria-selected="false" tabindex="-1">Prompts</button>
+        <button type="button" role="tab" id="tab-skills" aria-controls="panel-skills" aria-selected="false" tabindex="-1">Skills</button>
+      </div>
+
+      <form id="panel-settings" class="panel" role="tabpanel" aria-labelledby="tab-settings">
+        <p class="lede">What every new chat, <code>ask</code> and dashboard starts with, saved to <code class="env-file"></code>. Saving also switches this chat to them; the switches under the request box change this chat only.</p>
+        <div class="settings-grid">
+          <label class="setting">
+            <input type="checkbox" id="default-auto">
+            <span><strong>Auto mode</strong><span class="muted">Approve every plan without asking you. Each plan is still shown, and its record and report say auto mode approved it.</span></span>
+          </label>
+          <label class="setting">
+            <input type="checkbox" id="default-developer">
+            <span><strong>Developer mode</strong><span class="muted">Show each task's ID when it starts and its run statistics when it ends.</span></span>
+          </label>
+          <label class="field">Default model <select id="default-model"></select></label>
+          <label class="field">Default effort <select id="default-effort"></select></label>
+        </div>
+        <p id="auto-warning" class="banner warn" hidden>With auto mode saved, every new chat and ask approves its plans by itself, Modal runs included, until you turn it off here.</p>
+        <div class="panel-foot"><button type="submit" class="primary">Save settings</button></div>
+      </form>
+
+      <form id="panel-keys" class="panel" role="tabpanel" aria-labelledby="tab-keys" autocomplete="off" hidden>
+        <p class="lede">Paste a key and save. Keys go to <code class="env-file"></code>, readable only by you. This page never shows a key again, and the next task uses it.</p>
+        <table id="key-table">
+          <thead><tr><th>Provider</th><th>Key</th><th>Status</th><th>New value</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="panel-foot"><button type="submit" class="primary">Save keys</button></div>
+      </form>
+
+      <div id="panel-prompts" class="panel" role="tabpanel" aria-labelledby="tab-prompts" hidden>
+        <p class="lede">The agent's identity (<code>SOUL.md</code>) and how it works in this harness (<code>rules.md</code>). Your copy is saved in <code id="prompt-dir"></code> and the next task runs with it; its record names the prompts that were yours. Approval, the limits and the approved source snapshot are enforced in code, whatever these say.</p>
+        <div class="editor-head">
+          <div class="segmented" id="prompt-pick"></div>
+          <span id="prompt-origin" class="badge"></span>
+        </div>
+        <label for="prompt-source" class="visually-hidden">Prompt text</label>
+        <textarea id="prompt-source" class="code-edit" rows="24" spellcheck="false"></textarea>
+        <div class="panel-foot">
+          <button type="button" id="prompt-reset" class="danger">Use the harness's own</button>
+          <button type="button" id="prompt-save" class="primary">Save prompt</button>
+        </div>
+      </div>
+
+      <div id="panel-skills" class="panel" role="tabpanel" aria-labelledby="tab-skills" hidden>
+        <p class="lede">Your own instructions to the agent, in <code id="skills-dir"></code>. Every task lists them by description and the agent reads one when your request matches it. A skill is checked before it is saved: its <code>name</code> matches its folder, it has a <code>description</code>, and its instructions are at most 20,000 characters.</p>
+        <div class="skills">
+          <div class="skill-list">
+            <button type="button" id="skill-new">New skill</button>
+            <ol id="skill-list"></ol>
+          </div>
+          <div class="skill-editor">
+            <label class="field" id="skill-name-field">Name <input id="skill-name" spellcheck="false" placeholder="formal-tone"></label>
+            <p id="skill-error" class="banner" hidden></p>
+            <label for="skill-text" class="visually-hidden">SKILL.md</label>
+            <textarea id="skill-text" class="code-edit" rows="22" spellcheck="false"></textarea>
+            <div class="panel-foot">
+              <button type="button" id="skill-delete" class="danger">Delete skill</button>
+              <button type="button" id="skill-save" class="primary">Save skill</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <aside id="workspace" aria-label="Session files">
+    <div class="workspace-head">
+      <h2>Workspace</h2>
+      <p id="workspace-folder" class="muted"></p>
+    </div>
+    <div id="tree"></div>
+  </aside>
+  <div id="scrim" hidden></div>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>

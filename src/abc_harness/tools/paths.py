@@ -1,7 +1,9 @@
 """The paths the agent may read, shared by read_file and search_files.
 
-Roots: `examples/` (example plans); `task/`, this task; and in a chat session `previous/<task_id>/`, an earlier
-task of the same session. Under `task/` the agent reads its task folder once the task is kept (`report.md`,
+Roots: `examples/` (example plans); `task/`, this task; in a chat session `previous/<task_id>/`, an earlier
+task of the same session; and `sessions/<session folder>/<task folder>/`, a kept task of any session, as the
+experiment index names it (nothing else of a session: not `session.md`, the trace, `replies/`, tuning runs or
+`.cache/`). Under `task/` the agent reads its task folder once the task is kept (`report.md`,
 `figures/`, `record/`), and files the harness holds in memory and never saves: the transcript (`history.md`,
 `history-index.md`), paper texts (`papers/`) and playground logs (`commands/`). An earlier task offers its
 folder, if kept, and its transcript and report from memory. Simulator source is read in the playground
@@ -14,10 +16,12 @@ import posixpath
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from abc_harness.execution import record
 from abc_harness.tools.base import PreviousTask, ToolContext, ToolError
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-ROOTS_HINT = ("path must start with examples/, task/, or previous/<task_id>/; read simulator source in the playground "
+ROOTS_HINT = ("path must start with examples/, task/, previous/<task_id>/, or sessions/<session folder>/<task folder>/ "
+              "(a kept task of any session; query_experiments lists them); read simulator source in the playground "
               "with run_command")
 
 
@@ -60,6 +64,12 @@ def resolve(ctx: ToolContext, path: str) -> Location:
             earlier = PreviousTask(earlier)
         location = Location(f"previous/{task_id}", rest, earlier.folder.resolve() if earlier.folder else None,
                             dict(earlier.files))  # fmt: skip
+    elif head == "sessions":
+        if not ctx.task.session.reads_index:
+            raise ToolError("sessions/ is not available in a tuning run")
+        session, _, rest = rest.partition("/")
+        task, _, rest = rest.partition("/")
+        location = Location(f"sessions/{session}/{task}", rest, _kept_task(ctx.task.session.runs_root, session, task))
     else:
         raise ToolError(ROOTS_HINT)
     location.rel = "" if location.rel in ("", ".") else posixpath.normpath(location.rel)
@@ -69,6 +79,17 @@ def resolve(ctx: ToolContext, path: str) -> Location:
     if location.rel.startswith(".."):
         raise ToolError(f"{path} is outside {location.prefix}/")
     return location
+
+
+def _kept_task(runs_root: Path, session: str, task: str) -> Path:
+    """The folder of a kept task, named by its session folder and task folder directly under the runs folder."""
+    plain = all(name and not name.startswith(".") and "\\" not in name for name in (session, task))
+    folder = (runs_root / session / task).resolve()
+    if (not plain or session == "tuning" or folder.parent.parent != runs_root.resolve()
+            or not record.is_task_folder(folder)):  # fmt: skip
+        raise ToolError("sessions/ holds kept tasks only, as sessions/<session folder>/<task folder>/...; "
+                        "query_experiments gives each one's path in tasks.folder")  # fmt: skip
+    return folder
 
 
 def agent_path(root: Path, prefix: str, file: Path) -> str:

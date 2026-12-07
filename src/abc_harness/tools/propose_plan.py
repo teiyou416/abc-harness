@@ -49,8 +49,8 @@ PLAN_SCHEMA: dict[str, Any] = {
             "description": "Only when the simulator lacks a capability the question needs and you changed its "
             "source in the playground. The harness takes /work/src/<simulator>/ as it is now as the plan's source "
             "snapshot and shows the researcher its diff; the runs use exactly that snapshot. Leave this out when "
-            "/work/src/<simulator>/ matches the original. A validation check is optional; without one the review "
-            "and report say the edited source is not validated.",
+            "/work/src/<simulator>/ matches the original. It takes only `description`: a validation check is the "
+            "plan's separate `validation` field, not a part of code_change.",
             "properties": {
                 "description": {"type": "string", "description": "What the change does and why, file by file."},
             },
@@ -58,7 +58,9 @@ PLAN_SCHEMA: dict[str, Any] = {
         },
         "validation": {
             "type": "object",
-            "description": "Optional, only with code_change. A check the harness runs on the source snapshot "
+            "description": "Optional, only with code_change, and a field of the plan itself, next to code_change, "
+            "not inside it; without one the review and report say the edited source is not validated. A check "
+            "the harness runs on the source snapshot "
             "before any configuration: it runs the simulator with these params and seeds, measures each run with "
             "your metric script, then runs `script`, which must exit 0 to pass. If it fails, no configuration "
             "runs; fix the code in the playground and propose a new plan version.",
@@ -190,6 +192,12 @@ def _code_change(ctx: ToolContext, data: dict[str, Any]) -> Snapshot | None:
     if not snapshot:
         raise ToolError(f"plan refused: code_change is given, but /work/src/{simulator}/ in your playground matches "
                         "the original. Change the source with run_command first, or leave code_change out.")  # fmt: skip
+    # A field the harness would drop is refused, so a check or a note put here by mistake is not lost unseen.
+    extra = sorted(set(change) - {"description", "source_snapshot", "files"}) if isinstance(change, dict) else []
+    if extra:
+        raise ToolError(f"plan refused: code_change takes only `description`, but it also has {', '.join(extra)}. "
+                        "A validation check goes in the plan's own `validation` field, next to code_change, not "
+                        "inside it; `edits` goes on a configuration; put any other text in `description`.")
     description = change.get("description") if isinstance(change, dict) else None
     data["code_change"] = {"description": description, "source_snapshot": snapshot.sha256, "files": snapshot.files}
     return snapshot

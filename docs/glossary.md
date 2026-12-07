@@ -15,7 +15,7 @@ One immutable revision of a plan, identified by its content hash. An approval ap
 _Avoid_: plan draft, plan revision number
 
 **Skill**:
-The researcher's own instruction file, `skills/<name>/SKILL.md`, with a description saying when it applies. The agent reads it with `read_skill` when a request matches, or gets it whole when the researcher pins it. It guides the agent and never overrides the harness's rules.
+The researcher's own instruction file, `skills/<name>/SKILL.md` in the home folder, with a description saying when it applies. The agent reads it with `read_skill` when a request matches, or gets it whole when the researcher pins it. It guides the agent and never overrides the harness's rules.
 _Avoid_: plugin, prompt template, rule (rules.md is the harness's own)
 
 **Tuning run**:
@@ -23,8 +23,12 @@ One unattended pass over the fixed tuning tasks (`abc-harness tune`) to measure 
 _Avoid_: benchmark (a comparison of models, which this is not), eval
 
 **Auto mode**:
-The researcher's choice to have every plan approved without a review: `ask --auto`, `chat --auto`, or `/auto on` in chat. The plan is still shown and the agent's questions still reach the researcher; the approval record and the report name auto mode as the approver.
+The researcher's choice to have every plan approved without a review: `ask --auto`, `chat --auto`, or `/auto on` in chat, or `ABC_HARNESS_AUTO=1` in `.env` for every `ask`, `chat` and dashboard. The plan is still shown and the agent's questions still reach the researcher; the approval record and the report name auto mode as the approver.
 _Avoid_: unattended mode (that is a tuning run), yolo
+
+**Developer mode**:
+The researcher's choice to also see what only someone working on the harness needs: each task's ID when it starts and its run statistics (time, model calls and tokens, tools, estimated cost) when it ends. `--dev` on `run`, `ask`, `chat` or `dashboard`, `ABC_HARNESS_DEV=1` in `.env`, `/dev on` in chat, or Dev on the dashboard. Off, a task ends with where its report is, and its status if it did not finish. It changes only what is shown; every record is written either way.
+_Avoid_: debug mode, verbose
 
 **Metric script**:
 The agent's `analysis/metrics.py`, which computes the plan's metrics from one run's raw output. Every metric value records the script's SHA-256.
@@ -39,11 +43,15 @@ One simulator invocation for one configuration and one seed. A task usually cont
 _Avoid_: experiment, trial, job
 
 **Chat session**:
-Everything from starting `abc-harness chat` until leaving it (or `/new`). Each request in it runs as its own task; the next task learns about the earlier ones from the session summary. Its kept tasks are saved together in one session folder.
+Everything from starting `abc-harness chat` until leaving it (or `/new`), and what is added when it is resumed later (`chat --resume`, `/resume`). Each request in it runs as its own task; the next task learns about the earlier ones from the session summary. Its kept tasks are saved together in one session folder.
 _Avoid_: conversation, thread, conversation task
 
+**Dashboard**:
+The local web page `abc-harness dashboard` serves on 127.0.0.1, next to the terminal: it does what `chat` does, reads the sessions in `runs/`, and saves keys to `.env` ([how it works](architecture.md#dashboard)). One researcher on one machine; no accounts.
+_Avoid_: web UI, GUI, frontend, console (Console is the terminal's live output)
+
 **Session summary**:
-The block at the start of each later task in a chat session, written by the harness from the earlier tasks' records: their requests, plans, results, figures and answers. The earlier tasks are readable under `previous/<task_id>/`: a kept task from its folder, a chat reply from memory.
+The block at the start of each later task in a chat session, written by the harness from the earlier tasks' records: their requests, plans, results, figures and answers. The earlier tasks are readable under `previous/<task_id>/`: a kept task from its folder, a chat reply from memory. In a resumed chat session the requests from before come from `session.md`, and a chat reply among them has its question and answer in the summary and no files.
 _Avoid_: chat history, memory
 
 **Chat reply**:
@@ -113,12 +121,20 @@ _Avoid_: plot image, plotting container, matplotlib sandbox
 ## Evidence
 
 **Judgment**:
-A model's score of whether a finished task's final answer is supported by its results, requested through `abc-harness judge` or `/judge`, or generated during tuning and recorded in `judge.jsonl`. Tuning questions are scored against their reference points and sources. It is advice labelled as model-assessed, never evidence, and never changes the task.
+A model's score of whether a finished task's final answer is supported by its results, generated during tuning and recorded in `judge.jsonl`. Tuning questions are scored against their reference points and sources. It is advice labelled as model-assessed, never evidence, and never changes the task.
 _Avoid_: evaluation, grade, review (a review is the researcher's decision on a plan)
+
+**Home folder**:
+The one folder holding everything the researcher keeps: `.env`, `prompts/`, `skills/`, `papers/` and `runs/`. It is `ABC_HOME`, which the `abc` launcher sets to `~/.abc`; without it, the checkout the harness runs from. Which folder a command runs from does not matter.
+_Avoid_: working directory, data dir, workspace (that is a task's temporary folder)
 
 **Session folder**:
 `runs/<date>-<time>-<title>/`, one per session (a chat session, one `ask`, or one `run`): `session.md` with every request and its full answer, the session's `trace.jsonl`, and a task folder for each kept task. `runs/README.md` lists every session folder ([layout](project-spec.md#what-each-task-saves)).
 _Avoid_: results folder, output folder
+
+**Experiment index**:
+`runs/.cache/index.sqlite`, a SQLite index of what the sessions ran: one row per session, per request, and per simulation run of a kept task, with parameters and metrics as JSON. The harness rebuilds it whole from the session folders, so deleting it loses nothing; it holds no evidence, only where the evidence is. The agent reads it with `query_experiments` and opens a kept task of any session under `sessions/<session folder>/<task folder>/`. Tuning runs are not in it and cannot read it.
+_Avoid_: memory, database (alone), results database, history
 
 **Task folder**:
 `<session folder>/<NN>-<plan title>/`, a kept task: `report.md` and `figures/` for reading, `record/` for the evidence the report links to. A measurement's source is always its `record/`; the task's events are in the session's trace.
@@ -129,7 +145,7 @@ A paper that a literature search returned during the task. Found papers and libr
 _Avoid_: source, reference
 
 **Local library**:
-The researcher's folder of PDFs (`papers/` unless `--library` names another). The agent sees every PDF in it listed by file name, and the harness parses one only when the agent opens it; the researcher points the agent at a paper by naming it in the request. A library paper the agent opened can be cited like a found paper. When the researcher asks, or a paper supports an approved plan, the agent can keep a paper it read in the library with `save_paper`, named by its title; the library's `index.json` records its arXiv id and DOI and prevents keeping it twice.
+The researcher's folder of PDFs (`papers/` in the home folder unless `--library` names another). The agent sees every PDF in it listed by file name, and the harness parses one only when the agent opens it; the researcher points the agent at a paper by naming it in the request. A library paper the agent opened can be cited like a found paper. When the researcher asks, or a paper supports an approved plan, the agent can keep a paper it read in the library with `save_paper`, named by its title; the library's `index.json` records its arXiv id and DOI and prevents keeping it twice.
 _Avoid_: paper folder, thesis folder, supplied paper
 
 **PDF parser image**:

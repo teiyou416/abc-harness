@@ -59,9 +59,8 @@ so their numbers stay comparable with earlier runs.
 Simulation tasks keep `conclusion_supported` (0 to 10, the judge prompt in
 `agent/prompts/judge.md`).
 
-Question tasks get `answer_quality`, 0 to 10. The judge gets the question,
-the final answer, the reference points, and excerpts of the papers and cards
-the agent read, and checks three things:
+Question tasks get `answer_quality`, 0 to 10. What the judge sees is in
+[project-spec.md](../project-spec.md#judge). It checks three things:
 
 1. **Correct**: the answer agrees with the reference points and with what was
    read; no invented number or claim.

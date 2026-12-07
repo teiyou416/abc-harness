@@ -11,6 +11,8 @@ runs each task in [examples/tuning/testset_1.toml](../../examples/tuning/testset
 once, unattended:
 
 - No skills are loaded, so a researcher's skills never change the numbers.
+- The experiment index is not offered (`query_experiments` and `sessions/`),
+  so the researcher's earlier experiments never change the numbers either.
 - The tuning script approves every plan a task proposes and answers every question
   from the agent with a fixed reply telling it to decide and state its
   assumption. `approvals.jsonl` and `report.md` name the tuning script as the
@@ -31,7 +33,7 @@ once, unattended:
   dollars, and left out CNY-priced calls.
 
 Each run writes `runs/tuning/<run_id>/` (`meta.json`, `results.jsonl`,
-`summary.md`, and one directory per task, kept out of `results/`;
+`summary.md`, and one directory per task;
 `abc-harness clean --tuning <run_id>` deletes the task directories and keeps the rest). Copy `summary.md` under [Runs](#runs), newest last, and commit
 it with the change it measures.
 

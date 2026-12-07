@@ -20,8 +20,7 @@ from abc_harness.agent.judge import (
 from abc_harness.agent.loop import TRACE_RESULT_CHARS
 from abc_harness.agent.model import ModelDeadlineExceeded
 from abc_harness.agent.session import ChatSession
-from abc_harness.interfaces.chat import judge_task, run_chat
-from abc_harness.interfaces.console import folder_summary
+from abc_harness.interfaces.common.events import folder_summary
 
 ANSWER = "The 60 s delay clearly raised the stale rate from 0.20 to 0.30."
 VERDICT = json.dumps({"conclusion_supported": 4, "reason": "Two runs cannot support 'clearly'.",
@@ -130,33 +129,6 @@ def test_verdicts_are_parsed_strictly(text, expected):
     assert (verdict["score"] if verdict else None) == expected
     if verdict and expected == 10:
         assert verdict["faulted"] == ["a"]
-
-
-def test_judging_shows_the_cost_first_and_can_be_declined(tmp_path):
-    _, task_dir = finished_task(tmp_path)
-    out = []
-    model = judge_model(VERDICT)
-    code = judge_task(task_dir, None, lambda name: model, lambda k: k == "ANTHROPIC_API_KEY", lambda: False,
-                      lambda s: s, out.append)  # fmt: skip
-    assert code == 0 and out[-1] == "Not judged." and not (task_dir / "record" / "judge.jsonl").exists()
-    assert out[0].startswith(f"Judge {task_dir.name} with claude-sonnet-5-5, effort low: about JPY ")
-    assert model.calls == []
-
-    out.clear()
-    assert judge_task(task_dir, None, lambda name: model, lambda k: True, lambda: True, lambda s: s, out.append) == 0
-    assert any("conclusion_supported 4/10" in line for line in out)
-
-
-def test_judge_in_chat_takes_the_latest_task_with_a_plan_or_a_number(tmp_path):
-    session, task_dir = finished_task(tmp_path)
-    session.run_turn("thanks", ScriptedModel([text_turn("You're welcome.")]), FakeRunner(), lambda q: "",
-                     lambda p: ("approve", ""))  # fmt: skip
-    judged, out = [], []
-    inputs = iter(["/judge", "/judge 2", "/judge 9", "/quit"])
-    run_chat(lambda: session, lambda s, t: None, lambda _p: next(inputs), out.append, judge=judged.append)
-    assert judged == [task_dir]  # the reply was not kept, so it has nothing to judge
-    assert f"! task {session.turns[1].task_id} was not kept, so there are no results to judge" in out
-    assert "! /judge takes a task number from /tasks (1 to 2), not '9'" in out
 
 
 def test_an_answer_with_its_own_headings_is_judged_and_checked_whole(tmp_path):

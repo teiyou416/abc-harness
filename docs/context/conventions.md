@@ -26,7 +26,7 @@ When unsure which tier applies, ask. A question costs less than rework.
 
 The package `src/abc_harness/` has one folder per layer: `agent/`, `tools/`,
 `execution/`, `planning/`, `literature/`, and `simulators/`, with
-`interfaces/` (the command line, its chat mode, and terminal output) on top. The
+`interfaces/` (the command line, the terminal chat, and the dashboard) on top. The
 [module map](../architecture.md#module-map) says what every file does.
 
 - A module imports only from its own layer or a lower one (order: entry,
@@ -36,8 +36,10 @@ The package `src/abc_harness/` has one folder per layer: `agent/`, `tools/`,
   callback, as `execution/task.py` takes the review function.
 - A new module gets a row in the module map in the same commit.
 - Put a new file in an existing folder. Add a folder only when a group of files
-  shares one job that no folder has. A new entry point, such as a web page,
-  goes in `interfaces/` next to `cli.py` and `chat.py`.
+  shares one job that no folder has.
+- In `interfaces/`, terminal code goes in `terminal/` and dashboard code in
+  `web/`; neither imports the other. What both need goes in `common/`, which
+  imports neither. `cli.py` parses the command and starts either one.
 
 - A new simulator is a run image Dockerfile with an entrypoint (`docker/<name>/abc_run.py`
   installed as `/opt/abc-harness/run`), the matching source, toolchain and

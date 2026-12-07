@@ -30,6 +30,7 @@ from abc_harness.agent.context import (
     task_state,
 )
 from abc_harness.agent.model import CONNECT_TIMEOUT_SECONDS, MAX_RETRIES, ModelClient, ModelDeadlineExceeded, ModelTurn
+from abc_harness.agent.secrets import abc_home
 from abc_harness.execution.limits import Budget, LimitReached
 from abc_harness.execution.runner import Runner, RunnerError
 from abc_harness.execution.sessions import SessionFolder
@@ -47,12 +48,31 @@ PROMPT_FILES = ("SOUL.md", "rules.md", "compact.md")
 # Tools whose results the trace keeps whole and the judge sees as what the agent read; run_command is how the agent
 # reads simulator source in its playground.
 READING_TOOLS = ("describe_simulator", "read_paper", "read_file", "search_papers", "search_files", "view_figure",
-                 "run_command")
+                 "run_command", "query_experiments")
 TRACE_RESULT_CHARS = 2000
 
 
-def _prompt(name: str) -> str:
+# The researcher may replace these two with their own copy in prompts/ in ABC_HOME (the dashboard's Manage page edits
+# it); the others are the harness's own.
+EDITABLE_PROMPTS = ("SOUL.md", "rules.md")
+
+
+def custom_prompt_dir() -> Path:
+    return abc_home() / "prompts"
+
+
+def builtin_prompt(name: str) -> str:
     return resources.files("abc_harness.agent").joinpath(f"prompts/{name}").read_text(encoding="utf-8")
+
+
+def custom_prompts() -> dict[str, Path]:
+    """The editable prompts the researcher has replaced, by name, with the file each comes from."""
+    return {name: path for name in EDITABLE_PROMPTS if (path := custom_prompt_dir() / name).is_file()}
+
+
+def _prompt(name: str) -> str:
+    custom = custom_prompts().get(name)
+    return custom.read_text(encoding="utf-8") if custom else builtin_prompt(name)
 
 
 def system_prompt() -> str:
@@ -61,7 +81,8 @@ def system_prompt() -> str:
 
 
 def prompt_hashes() -> dict[str, str]:
-    """SHA-256 of each prompt file, recorded in the manifest so a task names the prompts it ran with."""
+    """SHA-256 of each prompt the task runs with, recorded in the manifest; `custom_prompts` names the ones that
+    came from the researcher's own copy."""
     return {name: hashlib.sha256(_prompt(name).encode("utf-8")).hexdigest() for name in PROMPT_FILES}
 
 
@@ -83,10 +104,14 @@ class Agent:
     def tool_specs(self) -> list[dict[str, Any]]:
         """The tools sent to the model. read_skill only when the researcher has skills: offered with none, a
         model called it with the example name from its description. view_figure only to a model that sees
-        images: offered to one that does not, it was called and refused (the tool still refuses if called)."""
+        images: offered to one that does not, it was called and refused (the tool still refuses if called).
+        query_experiments not in a tuning run, whose numbers must not depend on the researcher's earlier
+        experiments."""
         hidden = {"read_skill"} if not self.tools.skills else set()
         if not self.tools.sees_images:
             hidden.add("view_figure")
+        if not self.task.session.reads_index:
+            hidden.add("query_experiments")
         return [t for t in TOOLS if t["name"] not in hidden]
 
     # ----- the loop -----
@@ -269,7 +294,8 @@ def run_agent_task(
     task = Task(runner, runs_root, budget, redact=redact, on_event=on_event, session=session,
                 folder_name=folder_name, mode="agent", question=question, model=model.name,
                 effort=getattr(model, "effort", None),
-                prompts=prompt_hashes(), context_limits=limits.__dict__,
+                prompts=prompt_hashes(), custom_prompts={n: str(p) for n, p in custom_prompts().items()},
+                context_limits=limits.__dict__,
                 literature_services=literature.services if literature else [],
                 session_id=session.session_id if session else None,
                 previous_tasks=list(previous_tasks), local_library=str(library_dir) if library_dir else None)  # fmt: skip

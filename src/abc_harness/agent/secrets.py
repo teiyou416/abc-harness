@@ -14,18 +14,21 @@ import os
 import re
 from pathlib import Path
 
-DEFAULT_ENV_FILE = Path(".env")
-# Where install.sh puts the harness and the researcher's own `.env`; ABC_HOME overrides it.
+# The researcher's home: `.env`, prompts/, skills/, papers/ and runs/ all live in it, wherever a command runs from.
+# The `abc` launcher install.sh writes sets ABC_HOME to ~/.abc; without it, the checkout the harness runs from
+# is the home, so a developer's repository keeps its own files.
 HOME_SETTING = "ABC_HOME"
+CHECKOUT = Path(__file__).resolve().parents[3]
 
 
 def abc_home() -> Path:
-    return Path(os.environ.get(HOME_SETTING) or Path.home() / ".abc")
+    return Path(os.environ.get(HOME_SETTING) or CHECKOUT)
 
 
 def default_env_file() -> Path:
-    """`.env` in the working directory if there is one, else the one under ~/.abc that install.sh set up."""
-    return DEFAULT_ENV_FILE if DEFAULT_ENV_FILE.exists() else abc_home() / ".env"
+    return abc_home() / ".env"
+
+
 REDACTED = "[REDACTED]"
 # Values shorter than this are not treated as secrets when redacting, so a
 # placeholder such as "x" cannot blank out every "x" in a trace.

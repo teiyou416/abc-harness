@@ -86,6 +86,39 @@ def test_a_wrong_default_in_env_names_the_line_to_fix(tmp_path):
         _defaults(tmp_path, "ABC_HARNESS_EFFORT=huge\n")
 
 
+def test_developer_mode_comes_from_dev_or_env(tmp_path):
+    from abc_harness.interfaces import cli
+
+    def developer(env, *flags):
+        (tmp_path / ".env").write_text(env)
+        args = cli.build_parser().parse_args(["chat", *flags, "--env-file", str(tmp_path / ".env")])
+        return cli.developer_mode(args, Secrets.load(args.env_file).get(cli.DEV_SETTING) if env else None)
+
+    assert developer("") is False
+    assert developer("", "--dev") is True
+    assert developer("ABC_HARNESS_DEV=1\n") is True
+    assert developer("ABC_HARNESS_DEV=off\n") is False
+    assert developer("ABC_HARNESS_DEV=0\n", "--dev") is True
+    with pytest.raises(ValueError, match="ABC_HARNESS_DEV in"):
+        developer("ABC_HARNESS_DEV=maybe\n")
+
+
+def test_auto_mode_comes_from_auto_or_env(tmp_path):
+    from abc_harness.interfaces import cli
+
+    def auto(env, *flags):
+        (tmp_path / ".env").write_text(env)
+        args = cli.build_parser().parse_args(["chat", *flags, "--env-file", str(tmp_path / ".env")])
+        return cli.auto_mode(args, Secrets.load(args.env_file).get(cli.AUTO_SETTING) if env else None)
+
+    assert auto("") is False
+    assert auto("", "--auto") is True
+    assert auto("ABC_HARNESS_AUTO=1\n") is True
+    assert auto("ABC_HARNESS_AUTO=0\n") is False
+    with pytest.raises(ValueError, match="ABC_HARNESS_AUTO in"):
+        auto("ABC_HARNESS_AUTO=maybe\n")
+
+
 def test_the_default_model_is_not_redacted(tmp_path):
     (tmp_path / ".env").write_text("ABC_HARNESS_MODEL=deepseek-v4-pro\n")
     secrets = Secrets.load(tmp_path / ".env", names=("ABC_HARNESS_MODEL",))
@@ -133,7 +166,7 @@ def test_missing_keys_names_only_what_the_command_uses(tmp_path, no_host_keys):
 
 
 def test_key_setup_saves_what_the_researcher_pastes(tmp_path, no_host_keys):
-    from abc_harness.interfaces.key_setup import ask_for_keys
+    from abc_harness.interfaces.terminal.key_setup import ask_for_keys
 
     answers, shown = iter(["sk-pasted-key", " ak-token-id ", "as-token-secret"]), []
     assert ask_for_keys(["DEEPSEEK_API_KEY", "MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET"], tmp_path / ".env",
@@ -145,7 +178,7 @@ def test_key_setup_saves_what_the_researcher_pastes(tmp_path, no_host_keys):
 
 
 def test_key_setup_saves_nothing_when_cancelled(tmp_path):
-    from abc_harness.interfaces.key_setup import ask_for_keys
+    from abc_harness.interfaces.terminal.key_setup import ask_for_keys
 
     answers = iter(["sk-pasted-key", ""])
     assert not ask_for_keys(["DEEPSEEK_API_KEY", "MODAL_TOKEN_ID"], tmp_path / ".env",
@@ -158,13 +191,23 @@ def test_no_key_setup_outside_a_terminal(tmp_path, no_host_keys):
     assert not (tmp_path / ".env").exists()
 
 
-def test_env_file_is_the_local_one_else_the_one_under_abc_home(tmp_path, monkeypatch):
+def test_every_default_path_is_in_abc_home_wherever_the_command_runs(tmp_path, monkeypatch):
     from abc_harness.agent.secrets import abc_home, default_env_file
 
     monkeypatch.chdir(tmp_path)
-    assert default_env_file() == abc_home() / ".env"
-    (tmp_path / ".env").write_text("")
-    assert default_env_file() == Path(".env")
+    (tmp_path / ".env").write_text("")  # a .env in the working folder is not read
+    home = abc_home()
+    assert default_env_file() == home / ".env"
+    args = cli.build_parser().parse_args(["chat"])
+    assert (args.runs_dir, args.library, args.skills_dir) == (home / "runs", home / "papers", home / "skills")
+    assert cli.build_parser().parse_args(["clean"]).runs_dir == home / "runs"
+
+
+def test_abc_home_without_the_setting_is_the_checkout(monkeypatch):
+    from abc_harness.agent.secrets import abc_home
+
+    monkeypatch.delenv("ABC_HOME")
+    assert (abc_home() / "src" / "abc_harness" / "__init__.py").is_file()
 
 
 def test_key_setup_creates_abc_home_when_saving(tmp_path, monkeypatch):
@@ -188,7 +231,7 @@ def test_install_script_is_valid_sh():
 
 
 def test_first_run_asks_for_the_model_before_its_key(tmp_path, no_host_keys, monkeypatch):
-    from abc_harness.interfaces import key_setup
+    from abc_harness.interfaces.terminal import key_setup
 
     shown: list[str] = []
     choose, ask = key_setup.choose_model, key_setup.ask_for_keys
@@ -202,7 +245,7 @@ def test_first_run_asks_for_the_model_before_its_key(tmp_path, no_host_keys, mon
 
 
 def test_choose_model_takes_a_number_enter_or_nothing_off_the_list():
-    from abc_harness.interfaces.key_setup import choose_model
+    from abc_harness.interfaces.terminal.key_setup import choose_model
 
     models = [("deepseek-flash", "DeepSeek"), ("claude-sonnet-5-5", "Anthropic")]
     pick = lambda answer: choose_model(models, "deepseek-flash", read=lambda p: answer, show=lambda line: None)
@@ -212,7 +255,7 @@ def test_choose_model_takes_a_number_enter_or_nothing_off_the_list():
 
 
 def test_no_model_choice_when_one_is_set(tmp_path, no_host_keys, monkeypatch):
-    from abc_harness.interfaces import key_setup
+    from abc_harness.interfaces.terminal import key_setup
 
     asked: list[list[str]] = []
     monkeypatch.setattr(key_setup, "choose_model", lambda models, default: pytest.fail("asked for a model"))

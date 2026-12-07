@@ -7,7 +7,7 @@ import json
 import sys
 import tempfile
 from collections.abc import Callable
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
 
@@ -19,10 +19,9 @@ from abc_harness.agent.model import (
     EFFORTS,
     MODELS,
     ModelUnavailable,
-    closest_effort,
     make_model,
 )
-from abc_harness.agent.secrets import Secrets, default_env_file, save_env_values
+from abc_harness.agent.secrets import Secrets, abc_home, default_env_file, save_env_values
 from abc_harness.execution.export import ExportError, export_task
 from abc_harness.execution.limits import (
     DEFAULT_CLOUD_LIMIT_USD,
@@ -31,15 +30,31 @@ from abc_harness.execution.limits import (
     Budget,
 )
 from abc_harness.execution.runner import DockerRunner, RunnerError, build_image
-from abc_harness.execution.sessions import SESSION_FILE, SessionFolder
+from abc_harness.execution.sessions import ASK, RUN, SESSION_FILE, TUNING, ResumeError, SessionFolder
 from abc_harness.execution.task import EXAMPLE_METRICS, TaskResult, run_task
 from abc_harness.execution.trace import summarize_events
-from abc_harness.interfaces.chat import ModelControl, SkillControl, clean_runs, judge_task, run_chat, terminal_reader
-from abc_harness.interfaces.console import Console, Spend, task_summary
+from abc_harness.interfaces.common.events import task_end
+from abc_harness.interfaces.common.session_loop import AUTO_MODE, ChatSetup
+from abc_harness.interfaces.terminal.chat import (
+    choose_row,
+    clean_runs,
+    pick_session,
+    run_chat,
+    terminal_reader,
+)
+from abc_harness.interfaces.terminal.console import Console
+from abc_harness.interfaces.terminal.display import color_diff, colors_on
 from abc_harness.literature.pdf import PARSER_IMAGE
 from abc_harness.planning.approval import AutoApprove
 from abc_harness.planning.plan import Plan, PlanError, load_plan
-from abc_harness.simulators import DOCKER_DIR, PLAYGROUND_DOCKERFILE, PLAYGROUND_IMAGE, SIMULATORS, SimulatorError
+from abc_harness.simulators import (
+    DOCKER_DIR,
+    PLAYGROUND_DOCKERFILE,
+    PLAYGROUND_IMAGE,
+    REPO_ROOT,
+    SIMULATORS,
+    SimulatorError,
+)
 from abc_harness.tools.read_skill import SkillError, load_skills, skill_name
 
 Read = Callable[[str], str]
@@ -61,17 +76,22 @@ def all_images() -> dict[str, tuple[str, Path, Path]]:
     runs = {name: (sim.image_tag, sim.dockerfile, DOCKER_DIR) for name, sim in sorted(SIMULATORS.items())}
     return runs | TOOL_IMAGES
 
-DEFAULT_LIBRARY_DIR = Path("papers")
-DEFAULT_SKILLS_DIR = Path("skills")
-IMAGE_VERSIONS_DOC = Path("docs/image-versions.md")
+IMAGE_VERSIONS_DOC = REPO_ROOT / "docs" / "image-versions.md"
+TUNING_TASKS = REPO_ROOT / "examples" / "tuning" / "testset_1.toml"
 TUNE_AGENT = ("deepseek-flash", "high")  # the agent of the current tuning series (docs/test/tuning.md)
-# The researcher's defaults in .env; the first-run key setup writes the model, nothing else writes either. --model
-# and --effort override them.
+# The researcher's defaults in .env; the first-run key setup writes the model, and the dashboard's Manage page
+# either. --model and --effort override them.
 MODEL_SETTING, EFFORT_SETTING = "ABC_HARNESS_MODEL", "ABC_HARNESS_EFFORT"
-ENV_FILE_HELP = "file holding API keys (default: .env here if it exists, else ~/.abc/.env)"
+ENV_FILE_HELP = "file holding API keys (default: .env in ABC_HOME)"
 RUNNER_SETTING, RUNNERS, DEFAULT_RUNNER = "ABC_HARNESS_RUNNER", ("docker", "modal"), "modal"
 MODAL_TOKEN_NAMES = ("MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET")
-AUTO_MODE = "auto mode"  # who approves when the researcher turned on --auto or /auto  # the researcher's skills, one <name>/SKILL.md each  # the researcher's local papers, read on demand
+# Developer mode: each task's ID when it starts and its run statistics when it ends. --dev turns it on for one
+# command, this setting in .env for every command.
+DEV_SETTING = "ABC_HARNESS_DEV"
+# Auto mode for every ask, chat and dashboard: --auto turns it on for one command, this setting in .env (which the
+# researcher writes, or the dashboard's Manage page) for every one. Tuning approves by itself and ignores it.
+AUTO_SETTING = "ABC_HARNESS_AUTO"
+SWITCH_VALUES = {"1": True, "true": True, "on": True, "0": False, "false": False, "off": False}
 
 
 def prompt_decision(
@@ -85,6 +105,8 @@ def prompt_decision(
     read = read or input
     choices = "approve/revise/reject" if allow_revise else "approve/reject"
     shown = choices.replace("approve", "approve(default)", 1)
+    if plan.code_diff and colors_on():
+        plan = replace(plan, code_diff=color_diff(plan.code_diff))
     write(plan.render())
     write("")
     while True:
@@ -119,6 +141,7 @@ def _read_optional(read: Read, prompt: str) -> str:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    home = abc_home()  # every default path is in it, wherever the command runs from
     parser = argparse.ArgumentParser(prog="abc-harness", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -131,7 +154,7 @@ def build_parser() -> argparse.ArgumentParser:
     versions.add_argument("--out", type=Path, default=IMAGE_VERSIONS_DOC)
 
     def task_options(p: argparse.ArgumentParser) -> None:
-        p.add_argument("--runs-dir", type=Path, default=Path("runs"), help="where session folders go")
+        p.add_argument("--runs-dir", type=Path, default=home / "runs", help="where session folders go (default: runs/ in ABC_HOME)")
         p.add_argument("--time-limit-seconds", type=float, default=DEFAULT_TIME_LIMIT_SECONDS,
                        help="active runtime limit per task (default: 7200)")  # fmt: skip
         p.add_argument("--quiet", action="store_true",
@@ -148,6 +171,11 @@ def build_parser() -> argparse.ArgumentParser:
                      "(default: examples/metrics/<simulator>.py)")  # fmt: skip
     task_options(run)
 
+    def developer_option(p: argparse.ArgumentParser) -> None:
+        p.add_argument("--dev", action="store_true",
+                       help=f"developer mode: show each task's ID and its run statistics (time, model calls and "
+                            f"tokens, tools, cost); {DEV_SETTING}=1 in .env turns it on for every command")  # fmt: skip
+
     def agent_options(p: argparse.ArgumentParser, fixed: tuple[str, str] | None = None) -> None:
         """`fixed` is a (model, effort) pair that ignores .env, for runs that must compare with earlier ones."""
         model_help = f"default: {fixed[0]}, whatever .env says" if fixed else \
@@ -159,10 +187,10 @@ def build_parser() -> argparse.ArgumentParser:
         if fixed:
             p.set_defaults(model=fixed[0], effort=fixed[1])
         p.add_argument("--llm-call-limit", type=int, default=DEFAULT_LLM_CALL_LIMIT, help="per task")
-        p.add_argument("--skills-dir", type=Path, default=DEFAULT_SKILLS_DIR, metavar="DIR",
-                       help="your skills, one skills/<name>/SKILL.md each (default: skills)")  # fmt: skip
-        p.add_argument("--library", type=Path, default=DEFAULT_LIBRARY_DIR, metavar="DIR",
-                       help="the local library: PDFs the agent may open; name a paper in your request to have it read (default: papers)")  # fmt: skip
+        p.add_argument("--skills-dir", type=Path, default=home / "skills", metavar="DIR",
+                       help="your skills, one <name>/SKILL.md each (default: skills/ in ABC_HOME)")  # fmt: skip
+        p.add_argument("--library", type=Path, default=home / "papers", metavar="DIR",
+                       help="the local library: PDFs the agent may open; name a paper in your request to have it read (default: papers/ in ABC_HOME)")  # fmt: skip
         task_options(p)
 
     ask = sub.add_parser("ask", help="describe an experiment; the agent drafts a plan for your approval")
@@ -172,16 +200,31 @@ def build_parser() -> argparse.ArgumentParser:
     agent_options(ask)
     chat = sub.add_parser("chat", help="a chat session with the agent; each request runs as its own task")
     agent_options(chat)
+    chat.add_argument("--resume", nargs="?", const="", metavar="SESSION_FOLDER",
+                      help="continue an earlier chat session in its own folder: lists the recent ones to pick "
+                           "from, or takes the session folder's name")  # fmt: skip
+    dashboard = sub.add_parser("dashboard", help="a local web page next to the terminal: chat with the agent and "
+                                                 "read the sessions in runs/")  # fmt: skip
+    agent_options(dashboard)
+    for p in (run, ask, chat, dashboard):
+        developer_option(p)
+    dashboard.add_argument("--port", type=int, default=8765,
+                           help="where to listen on 127.0.0.1 (default: 8765; if busy, the next free of 9 more)")  # fmt: skip
+    dashboard.add_argument("--no-browser", action="store_true", help="do not open the page in the browser")
+    dashboard.add_argument("--auto", action="store_true",
+                           help=f"start in auto mode: approve every plan without asking you; the page can turn it "
+                                f"off (default: {AUTO_SETTING} in .env, else off)")  # fmt: skip
     for p in (ask, chat):
         p.add_argument("--auto", action="store_true",
                        help="auto mode: approve every plan without asking you; the plan is still shown, and its "
-                            "approval record and report say auto mode approved it")  # fmt: skip
+                            f"approval record and report say auto mode approved it (default: {AUTO_SETTING} in "
+                            ".env, else off)")  # fmt: skip
         p.add_argument("--keep-replies", action="store_true",
                        help="keep the record of a task that runs no plan (normally only kept tasks stay): for "
                             "finding out why an answer went wrong")  # fmt: skip
     tune = sub.add_parser("tune", help="run the tuning tasks unattended, judge each answer, and sum up the metrics; "
                                        "the script approves every first plan itself")  # fmt: skip
-    tune.add_argument("--tasks", type=Path, default=Path("examples/tuning/testset_1.toml"))
+    tune.add_argument("--tasks", type=Path, default=TUNING_TASKS)
     tune.add_argument("--only", nargs="+", metavar="ID",
                       help="run only these tasks (a partial run), by ID, such as Q1 or C2")
     tune.add_argument("--mode", nargs="+", choices=["easy", "medium", "hard", "all"],
@@ -194,21 +237,15 @@ def build_parser() -> argparse.ArgumentParser:
     agent_options(tune, fixed=TUNE_AGENT)  # tuning runs compare with each other, so .env does not move them
     tune.set_defaults(quiet=False)
 
-    results = sub.add_parser("results", help="rebuild runs/README.md, and session.md for sessions a crash left "
-                                             "without one")  # fmt: skip
-    results.add_argument("--runs-dir", type=Path, default=Path("runs"))
+    results = sub.add_parser("results", help="rebuild runs/README.md and the experiment index, and session.md "
+                                             "for sessions a crash left without one")  # fmt: skip
+    results.add_argument("--runs-dir", type=Path, default=home / "runs")
 
     trace = sub.add_parser("trace", help="inspect task traces")
     trace_sub = trace.add_subparsers(dest="trace_command", required=True)
-    judge = sub.add_parser("judge", help="ask a model whether a finished task's answer follows from its results")
-    judge.add_argument("task", help="a task folder: runs/<session folder>/<task folder>")
-    judge.add_argument("--runs-dir", type=Path, default=Path("runs"))
-    judge.add_argument("--model", help="the judge model (default: the first one with a key that is not the task's own)")
-    judge.add_argument("--env-file", type=Path, help=ENV_FILE_HELP)
-    judge.add_argument("--yes", action="store_true", help="judge without asking after the cost estimate")
     clean = sub.add_parser("clean", help="free disk space in runs/: working files a crash left and kept replies of "
                                          "ended sessions, or a task, session or tuning run you name")  # fmt: skip
-    clean.add_argument("--runs-dir", type=Path, default=Path("runs"))
+    clean.add_argument("--runs-dir", type=Path, default=home / "runs")
     named = clean.add_mutually_exclusive_group()
     named.add_argument("--task", metavar="FOLDER", help="delete this task folder and its evidence")
     named.add_argument("--session", metavar="FOLDER", help="delete this session folder: its tasks, session.md, trace")
@@ -216,7 +253,7 @@ def build_parser() -> argparse.ArgumentParser:
     clean.add_argument("--yes", action="store_true", help="remove without asking; without it, only list")
     export = sub.add_parser("export", help="package a task's modified simulator source")
     export.add_argument("task", type=Path, help="a task folder: runs/<session folder>/<task folder>")
-    export.add_argument("--runs-dir", type=Path, default=Path("runs"))
+    export.add_argument("--runs-dir", type=Path, default=home / "runs")
     export.add_argument("--runner", choices=RUNNERS,
                         help=f"where to get the original source if it is not cached (default: {RUNNER_SETTING} in .env)")
     export.add_argument("--env-file", type=Path, help=ENV_FILE_HELP)
@@ -231,70 +268,93 @@ def _chat(
 ) -> int:
     from abc_harness.agent.session import ChatSession
 
-    current = {"model": model}
-    auto = {"on": args.auto}
-
-    skills = SkillControl(lambda: {n: s.description for n, s in load_skills(args.skills_dir).items()}, [])
+    setup = ChatSetup(model, runner, key, literature, redact, args.library, args.skills_dir,
+                      args.time_limit_seconds, args.llm_call_limit, args.cloud_limit_usd,
+                      auto={"on": args.auto}, developer={"on": args.dev})  # fmt: skip
+    skills, spend = setup.skills, setup.spend  # spend: this chat's running cost, shown at the right of the input box
 
     def status() -> str:
-        m = current["model"]
+        m = setup.model
         pinned = f" · skills (next task): {', '.join(skills.pinned)}" if skills.pinned else ""
-        mode = " · AUTO-APPROVE (/auto off)" if auto["on"] else ""
+        mode = " · AUTO-APPROVE (/auto off)" if setup.auto["on"] else ""
         return f"{m.name} · effort {m.effort}{mode}{pinned} · /help for commands · Alt+Enter for a new line"
 
     console = None if args.quiet else Console()
-    spend = Spend()  # this chat's running cost, shown at the right of the input box; gone when the chat ends
-
-    def on_event(event: dict[str, Any]) -> None:
-        spend(event)
-        if console:
-            console(event)
-
-    def switch(name: str, effort: str | None = None) -> str | None:
-        try:
-            # Switching models keeps the effort, or moves to the nearest level the new model accepts.
-            current["model"] = make_model(name, effort or closest_effort(name, current["model"].effort), key)
-        except ModelUnavailable as e:
-            return str(e)
-        return None
-
-    def available() -> list[str]:
-        return [name if key(spec.provider.key_name) else f"{name} (needs {spec.provider.key_name} in .env)"
-                for name, spec in MODELS.items()]  # fmt: skip
 
     def turn(session: ChatSession, text: str) -> Any:
         try:
-            return _turn(session, text)
+            return setup.run_turn(session, text, lambda question: prompt_answer(question, read=read),
+                                  lambda plan: prompt_decision(plan, read=read, allow_revise=True),
+                                  on_event=console,
+                                  on_start=_announce if setup.developer["on"] else None)  # fmt: skip
         finally:
             if console:
                 console.idle()  # a stopped task must not leave the status line over the prompt
 
-    def _turn(session: ChatSession, text: str) -> Any:
-        return session.run_turn(
-            text, current["model"], runner,
-            lambda question: prompt_answer(question, read=read),
-            AutoApprove(AUTO_MODE, show=print) if auto["on"] else
-            lambda plan: prompt_decision(plan, read=read, allow_revise=True),
-            budget=lambda: Budget(time_limit_seconds=args.time_limit_seconds, llm_call_limit=args.llm_call_limit,
-                                 cloud_limit_usd=args.cloud_limit_usd),
-            literature=literature, redact=redact, on_event=on_event, on_start=_announce, library_dir=args.library,
-            skills_dir=args.skills_dir, pinned_skills=list(skills.pinned),
-        )  # fmt: skip
-
-    def judge(task_dir: Path) -> None:
-        judge_task(task_dir, None, lambda name: make_model(name, JUDGE_EFFORT, key),
-                   lambda name: key(name) is not None, lambda: _confirm_yes(read), redact,
-                   on_record=spend.add_judgment)  # fmt: skip
-
-    models = ModelControl(lambda: current["model"].name, switch, available,
-                          effort=lambda: current["model"].effort,
-                          set_effort=lambda level: switch(current["model"].name, level))
-    read = terminal_reader(args.runs_dir / ".chat_history", status, models, skills, cost=spend.short,
+    read = terminal_reader(args.runs_dir / ".chat_history", status, setup.models, skills, cost=spend.short,
                            library_dir=args.library)
     print(f"ABC Harness chat with {model.name}.")
-    return run_chat(lambda: ChatSession(args.runs_dir, keep_replies=args.keep_replies), turn, read, show_answers=args.quiet,
-                    models=models, limits=lambda: (args.time_limit_seconds, args.llm_call_limit),
-                    judge=judge, skills=skills, spend=spend, auto=auto)  # fmt: skip
+
+    def new_session(resume: str | None = None) -> ChatSession:
+        return ChatSession(args.runs_dir, keep_replies=args.keep_replies, resume=resume)
+
+    first = None
+    choose = choose_row if sys.stdin.isatty() and sys.stdout.isatty() else None
+    if args.resume is not None:
+        try:
+            name = args.resume or pick_session(args.runs_dir, read, print, choose)
+            first = new_session(name) if name else None  # none picked: a new chat session
+        except ResumeError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 2
+    return run_chat(new_session, turn, read, show_answers=args.quiet, models=setup.models, limits=setup.limits,
+                    skills=skills, spend=spend, auto=setup.auto, first=first, choose=choose,
+                    developer=setup.developer)  # fmt: skip
+
+
+def _dashboard(args: argparse.Namespace) -> int:
+    """The dashboard starts without the model's key or the Modal token: the page says what is missing, its Keys
+    page saves them, and a request makes the model and the runner once they are there."""
+    from abc_harness.agent.session import ChatSession
+    from abc_harness.interfaces.web.page_chat import PageChat
+    from abc_harness.interfaces.web.server import Dashboard, Defaults, Keys, serve
+    from abc_harness.literature import HttpFetcher, Literature
+
+    keys = Keys(args.env_file, (*API_KEY_NAMES, *MODAL_TOKEN_NAMES, S2_KEY, RUNNER_SETTING), MODAL_TOKEN_NAMES,
+                Defaults(auto=AUTO_SETTING, developer=DEV_SETTING, model=MODEL_SETTING, effort=EFFORT_SETTING,
+                         model_default=DEFAULT_MODEL, effort_default=DEFAULT_EFFORT))  # fmt: skip
+    try:
+        name, effort = default_model(args, keys.secrets)
+        developer = developer_mode(args, keys.get(DEV_SETTING))
+        args.auto_flag, args.auto = args.auto, auto_mode(args, keys.get(AUTO_SETTING))
+    except ValueError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    try:
+        model = make_model(name, effort, keys.get)
+    except ModelUnavailable:
+        model = None
+    try:
+        runner = make_runner(args)
+    except (RunnerError, ValueError):
+        runner = None
+
+    def missing(model_name: str) -> list[str]:
+        spec = MODELS.get(model_name)
+        needed = [spec.provider.key_name] if spec else []
+        runner_name = args.runner or (keys.get(RUNNER_SETTING) or DEFAULT_RUNNER).lower()
+        needed += MODAL_TOKEN_NAMES if runner_name == "modal" else ()
+        return [n for n in needed if not keys.has(n)]
+
+    literature = Literature(HttpFetcher(), keys.get(S2_KEY))
+    setup = ChatSetup(model, runner, keys.get, literature, keys.redact, args.library, args.skills_dir,
+                      args.time_limit_seconds, args.llm_call_limit, args.cloud_limit_usd,
+                      auto={"on": args.auto}, developer={"on": developer})  # fmt: skip
+    chat = PageChat(setup, lambda resume=None: ChatSession(args.runs_dir, resume=resume), (name, effort),
+                    make_runner=lambda: make_runner(args), missing_keys=missing)  # fmt: skip
+    _announce_auto(args)
+    return serve(Dashboard(args.runs_dir, keys.redact, chat, keys, args.skills_dir), args.port,
+                 open_browser=not args.no_browser)
 
 
 def _tune(
@@ -305,7 +365,7 @@ def _tune(
 
     from abc_harness.agent.judge import JudgeRefused, default_model, judge, prepare, prepare_answer
     from abc_harness.agent.loop import run_agent_task
-    from abc_harness.interfaces.tuning import (
+    from abc_harness.interfaces.terminal.tuning import (
         NO_RESEARCHER_REPLY,
         QUESTION,
         load_tasks,
@@ -342,7 +402,7 @@ def _tune(
 
     out_dir = args.runs_dir / "tuning" / run_id
     # A tuning run is one session: its trace, and every task it ran in a folder named by the task's ID.
-    session = SessionFolder(args.runs_dir, path=out_dir, index=False)
+    session = SessionFolder(args.runs_dir, path=out_dir, index=False, kind=TUNING)
 
     def run_one(task: dict[str, str]) -> Path:
         result = run_agent_task(
@@ -468,8 +528,8 @@ def make_runner(args: argparse.Namespace) -> Any:
 
 def default_model(args: argparse.Namespace, secrets: Secrets) -> tuple[str, str]:
     """The model and effort a command uses: --model and --effort if given, else the researcher's defaults in
-    .env (MODEL_SETTING, EFFORT_SETTING), else the harness's. Only the first-run key setup writes the model;
-    /model in chat changes the model for that chat only."""
+    .env (MODEL_SETTING, EFFORT_SETTING), else the harness's. The first-run key setup and the dashboard's Manage
+    page write them; /model in chat changes the model for that chat only."""
     name = args.model or (secrets.get(MODEL_SETTING) if secrets.has(MODEL_SETTING) else DEFAULT_MODEL)
     effort = args.effort or (secrets.get(EFFORT_SETTING).lower() if secrets.has(EFFORT_SETTING) else DEFAULT_EFFORT)
     if name not in MODELS:
@@ -479,6 +539,31 @@ def default_model(args: argparse.Namespace, secrets: Secrets) -> tuple[str, str]
         raise ValueError(f"unknown effort {effort!r} ({EFFORT_SETTING} in {args.env_file}); "
                          f"choose one of: {', '.join(EFFORTS)}")  # fmt: skip
     return name, effort
+
+
+def developer_mode(args: argparse.Namespace, setting: str | None) -> bool:
+    """--dev, else DEV_SETTING in .env (`setting`), else off. Raises ValueError for a value it does not know."""
+    return _switch(args.dev, setting, DEV_SETTING, args.env_file)
+
+
+def auto_mode(args: argparse.Namespace, setting: str | None) -> bool:
+    """--auto, else AUTO_SETTING in .env (`setting`), else off. Raises ValueError for a value it does not know."""
+    return _switch(args.auto, setting, AUTO_SETTING, args.env_file)
+
+
+def _switch(flag: bool, setting: str | None, name: str, env_file: Path) -> bool:
+    if flag or setting is None:
+        return bool(flag)
+    if setting.strip().lower() not in SWITCH_VALUES:
+        raise ValueError(f"unknown value {setting!r} for {name} in {env_file}; use 1 or 0")
+    return SWITCH_VALUES[setting.strip().lower()]
+
+
+def _announce_auto(args: argparse.Namespace) -> None:
+    """Auto mode that came from .env, not from --auto, is said once at the start, before any plan."""
+    if args.auto and not args.auto_flag:
+        print(f"Auto mode is on ({AUTO_SETTING} in {args.env_file}): every plan is approved without asking you, "
+              "and its record and report say so.")  # fmt: skip
 
 
 def missing_keys(args: argparse.Namespace) -> list[str]:
@@ -506,7 +591,7 @@ def offer_key_setup(args: argparse.Namespace, interactive: bool | None = None) -
     missing = missing_keys(args)
     if not missing:
         return
-    from abc_harness.interfaces.key_setup import ask_for_keys, choose_model
+    from abc_harness.interfaces.terminal.key_setup import ask_for_keys, choose_model
 
     settings: dict[str, str] = {}
     if args.command in ("ask", "chat") and not args.model:
@@ -540,10 +625,10 @@ def _announce(task: Any) -> None:
     print(f"Task {task.task_id} in session folder {task.session.dir} (a folder of its own once a plan is approved)")
 
 
-def _print_result(result: TaskResult, session: SessionFolder) -> int:
-    """Print the run statistics and where the task and its session ended up (docs/project-spec.md, "What each
-    task saves")."""
-    for line in task_summary(result.manifest, result.events, [asdict(r) for r in result.runs], result.folder):
+def _print_result(result: TaskResult, session: SessionFolder, developer: bool) -> int:
+    """Print where the task and its session ended up (docs/project-spec.md, "What each task saves"), after the
+    run statistics in developer mode."""
+    for line in task_end(result.manifest, result.events, [asdict(r) for r in result.runs], result.folder, developer):
         print(line)
     print(f"Session: {session.dir / SESSION_FILE}")
     return 0 if result.status in ("completed", "rejected", "not_executed") else 1
@@ -564,24 +649,19 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Built {tag} ({build_image(dockerfile, context, tag)})")
         return check_playground() if args.only == "all" else 0
 
-    if args.command == "judge":
-        task_dir = Path(args.task) if Path(args.task).is_dir() else args.runs_dir / args.task
-        secrets = Secrets.load(args.env_file, names=API_KEY_NAMES)
-        key = _key_lookup(secrets)
-        return judge_task(task_dir, args.model, lambda name: make_model(name, JUDGE_EFFORT, key),
-                          lambda name: key(name) is not None, lambda: args.yes or _confirm_yes(input),
-                          secrets.redact)  # fmt: skip
-
     if args.command == "clean":
         return clean_runs(args.runs_dir, confirm=lambda: args.yes, dry_run_hint="Run again with --yes to remove them.",
                           task=args.task, session=args.session, tuning=args.tuning)  # fmt: skip
 
     if args.command == "results":
+        from abc_harness.execution import experiment_index
         from abc_harness.execution.results import INDEX_FILE, rebuild
 
         written = rebuild(args.runs_dir)
-        print(f"Wrote {args.runs_dir / INDEX_FILE}" + (f" and session.md for {len(written)} sessions a crash left "
-                                                        "without one" if written else "") + ".")  # fmt: skip
+        print(f"Wrote {args.runs_dir / INDEX_FILE}" + (f" and added the requests a crash left out of session.md "
+                                                        f"in {len(written)} sessions" if written else "") + ".")  # fmt: skip
+        if args.runs_dir.is_dir():
+            print(f"Rebuilt the experiment index, {experiment_index.rebuild(args.runs_dir)}.")
         return 0
 
     if args.command == "export":
@@ -594,9 +674,16 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Exported: {archive}")
         return 0
 
+    if args.command == "dashboard":
+        return _dashboard(args)
+
     if args.command == "trace":
         from abc_harness.execution import record
 
+        if not record.is_task_folder(args.task_dir):
+            print(f"error: {args.task_dir} is not a task folder; pass runs/<session folder>/<task folder>",
+                  file=sys.stderr)
+            return 2
         print(json.dumps(summarize_events(record.task_events(args.task_dir)), indent=2, ensure_ascii=False))
         return 0
 
@@ -607,10 +694,14 @@ def main(argv: list[str] | None = None) -> int:
         if args.command != "tune":  # tuning runs unattended with a fixed model
             offer_key_setup(args)
 
-        secrets = Secrets.load(args.env_file, names=(*API_KEY_NAMES, S2_KEY, MODEL_SETTING, EFFORT_SETTING))
+        secrets = Secrets.load(args.env_file, names=(*API_KEY_NAMES, S2_KEY, MODEL_SETTING, EFFORT_SETTING,
+                                                     DEV_SETTING, AUTO_SETTING))  # fmt: skip
 
         key = _key_lookup(secrets)
         try:
+            if args.command != "tune":
+                args.dev = developer_mode(args, key(DEV_SETTING))
+                args.auto_flag, args.auto = args.auto, auto_mode(args, key(AUTO_SETTING))
             name, effort = default_model(args, secrets)
             model = make_model(name, effort, key)
             runner = make_runner(args)
@@ -618,6 +709,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: {e}", file=sys.stderr)
             return 2
         literature = Literature(HttpFetcher(), secrets.get(S2_KEY) if secrets.has(S2_KEY) else None)
+        if args.command != "tune":
+            _announce_auto(args)
         if args.command == "chat":
             return _chat(args, model, literature, secrets.redact, key, runner)
         if args.command == "tune":
@@ -632,7 +725,7 @@ def main(argv: list[str] | None = None) -> int:
         if unknown:
             print(f"error: no skill named {', '.join(unknown)} in {args.skills_dir}/", file=sys.stderr)
             return 2
-        session = SessionFolder(args.runs_dir, keep_replies=args.keep_replies)
+        session = SessionFolder(args.runs_dir, keep_replies=args.keep_replies, kind=ASK)
         result = run_agent_task(
             args.question,
             model,
@@ -645,7 +738,7 @@ def main(argv: list[str] | None = None) -> int:
                                  cloud_limit_usd=args.cloud_limit_usd),
             redact=secrets.redact,
             literature=literature,
-            on_start=_announce,
+            on_start=_announce if args.dev else None,
             library_dir=args.library,
             skills_dir=args.skills_dir,
             pinned_skills=pinned,
@@ -656,10 +749,11 @@ def main(argv: list[str] | None = None) -> int:
             print("\n" + result.summary.strip())
         result.folder = session.entries[-1].folder
         result.trace_path = session.dir / "trace.jsonl"
-        return _print_result(result, session)
+        return _print_result(result, session, args.dev)
 
     offer_key_setup(args)
     try:
+        args.dev = developer_mode(args, _key_lookup(Secrets.load(args.env_file, names=(DEV_SETTING,)))(DEV_SETTING))
         plan = load_plan(args.plan)
         if plan.legacy:
             raise PlanError(f"{args.plan} is from before metric scripts and cannot run again")
@@ -669,7 +763,7 @@ def main(argv: list[str] | None = None) -> int:
     except (PlanError, SimulatorError, OSError, RunnerError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
-    session = SessionFolder(args.runs_dir)
+    session = SessionFolder(args.runs_dir, kind=RUN)
     result = run_task(
         args.plan,
         runner,
@@ -684,5 +778,5 @@ def main(argv: list[str] | None = None) -> int:
     session.close()
     result.folder = session.entries[-1].folder
     result.trace_path = session.dir / "trace.jsonl"
-    return _print_result(result, session)
+    return _print_result(result, session, args.dev)
 

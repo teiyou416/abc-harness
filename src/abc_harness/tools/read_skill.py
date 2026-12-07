@@ -23,6 +23,9 @@ from abc_harness.tools.base import ToolContext, ToolError
 
 SKILL_FILE = "SKILL.md"
 TEMPLATE = "example"  # skills/example/ is a template to copy (skills/README.md); it is never loaded
+# The template in the harness's own checkout, for a skills folder that has none (an installed harness keeps
+# the researcher's skills in ~/.abc/skills, outside the checkout).
+BUILTIN_TEMPLATE = Path(__file__).resolve().parents[3] / "skills" / TEMPLATE / SKILL_FILE
 MAX_SKILL_CHARS = 20_000
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 
@@ -60,7 +63,11 @@ def load_skills(skills_dir: Path | None) -> dict[str, Skill]:
 
 
 def parse_skill(path: Path) -> Skill:
-    text = path.read_text(encoding="utf-8")
+    return check_skill(path.read_text(encoding="utf-8"), path)
+
+
+def check_skill(text: str, path: Path) -> Skill:
+    """The skill `text` would be at `path`, or SkillError saying why it cannot be used there."""
     match = re.match(r"^---\s*\n(.*?)\n---\s*\n?(.*)$", text, re.DOTALL)
     if not match:
         raise SkillError(f"{path}: start the file with front matter: ---, name: ..., description: ..., ---")

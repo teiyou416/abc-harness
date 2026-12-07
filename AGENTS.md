@@ -45,9 +45,9 @@ as defined there, and add a term there before using a new one.
    the snapshot, parameters, metrics, or validation check needs a new plan version and
    fresh approval. The execution image is
    not part of the approval; the manifest records the ones each task used.
-   Only `abc-harness tune` and auto mode (`--auto` or `/auto on`, which the
-   researcher turns on) approve without a review, and their records and
-   reports say so ([tuning](docs/test/tuning.md)).
+   Only `abc-harness tune` and auto mode (`--auto`, `/auto on` or `ABC_HARNESS_AUTO`
+   in `.env`, which the researcher sets) approve without a review, and their
+   records and reports say so ([tuning](docs/test/tuning.md)).
 4. **Enforce limits in code.** The agent's commands run only in its playground;
    on the host, its tools write only the task's own records. A run uses exactly the
    approved source snapshot, checked by hash. The harness itself
@@ -59,8 +59,8 @@ as defined there, and add a term there before using a new one.
    own timeout); LLM calls; and, on the Modal runner, estimated cloud spend.
    At any limit, stop active work, remove the task's containers or sandboxes,
    and preserve partial results.
-5. **Keep credentials private.** Every API key lives in `.env` here, else in
-   `~/.abc/.env` (gitignored; `.env.example` lists the names); a key missing
+5. **Keep credentials private.** Every API key lives in `.env` in the home
+   folder, `~/.abc` once installed (gitignored; `.env.example` lists the names); a key missing
    there may be read from the host environment. Pass each key only to the client that needs it, never
    through `os.environ`. Keep keys out of containers, traces, artifacts, and
    version control.
@@ -87,7 +87,7 @@ fails on:
 |---|---|
 | a lint error in `src/` or `tests/` | `ruff check` |
 | a failing test that needs neither Docker nor an API key | `pytest` |
-| this file over 100 lines, a broken relative link or heading anchor, an unindexed doc, a gotcha without `Retire when:`, an import from a higher layer, a module missing from the module map | `tests/test_rulebook.py` |
+| this file over 100 lines, `docs/status.md` over 120 lines, more than 40 gotchas, a broken relative link or heading anchor, an unindexed doc, a gotcha without `Retire when:`, an import from a higher layer, a module missing from the module map | `tests/test_rulebook.py` |
 
 Judge evaluations run separately with `make eval-judge`. Integration tests are also skipped by `make check`. Run them
 with `make test-docker`, `make test-modal`, and `make test-live` when a change
@@ -97,4 +97,4 @@ touches the runner or the model client.
 
 `make check` (lint + offline tests) · `make test` · `make test-docker` · `make test-modal` · `make test-live` · `make eval-judge` · `make lint` · `make fmt`
 `make image` (build every image) · `uv run abc-harness image versions` (refresh docs/image-versions.md) · `make example` / `make example-blocksim` (review and run an example plan)
-`uv run abc-harness ask "<question>"` (agent drafts a plan; `--skill <name>` pins a skill) · `uv run abc-harness chat` (chat session, one task per request) · `uv run abc-harness trace summary <task folder>` · `uv run abc-harness export <task folder>` · `uv run abc-harness tune --note "<change>"` (unattended tuning run) · `uv run abc-harness results` (rebuild `runs/README.md`) · `uv run abc-harness clean` (list what may go; `--task`/`--session <folder>` deletes one; `--yes` removes) · `uv run abc-harness judge <task folder>`
+`uv run abc-harness ask "<question>"` (agent drafts a plan; `--skill <name>` pins a skill) · `uv run abc-harness chat` (chat session, one task per request; `--resume` continues an earlier one) · `uv run abc-harness dashboard` (the chat as a local web page) · `uv run abc-harness trace summary <task folder>` · `uv run abc-harness export <task folder>` · `uv run abc-harness tune --note "<change>"` (unattended tuning run) · `uv run abc-harness results` (rebuild `runs/README.md` and the experiment index) · `uv run abc-harness clean` (list what may go; `--task`/`--session <folder>` deletes one; `--yes` removes)

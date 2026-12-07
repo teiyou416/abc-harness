@@ -11,20 +11,18 @@ passes a prompt_toolkit session with history.
 
 from __future__ import annotations
 
-import json
 import re
 import sys
 from bisect import bisect_left
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
 from functools import cache
 from pathlib import Path
 from time import monotonic
 from typing import Any
 
 from abc_harness.agent.model import EFFORTS, MODELS, efforts_of
-from abc_harness.agent.session import ChatSession, Turn
+from abc_harness.agent.session import ChatSession, Turn, resumable_sessions
 from abc_harness.execution.cleanup import (
     LARGE_RUNS_BYTES,
     CleanupError,
@@ -38,21 +36,18 @@ from abc_harness.execution.cleanup import (
     plan_task_removal,
     plan_tuning_removal,
 )
-from abc_harness.execution.money import jpy, to_jpy
 from abc_harness.execution.results import write_index
-from abc_harness.interfaces.console import (
-    Spend,
-    Write,
-    folder_summary,
-    judgment_lines,
-    task_summary,
-)
-from abc_harness.interfaces.terminal import ECHO_BAND, RESET, colors_on, splash
-from abc_harness.literature.library import LIBRARY_INDEX, library_pdfs
+from abc_harness.execution.sessions import ResumeError
+from abc_harness.interfaces.common.events import Spend, Write
+from abc_harness.interfaces.common.papers import paper_options
+from abc_harness.interfaces.common.session_loop import ModelControl, SessionLoop, SkillControl
+from abc_harness.interfaces.terminal.display import ECHO_BAND, RESET, colors_on, splash
 from abc_harness.tools.read_skill import SkillError, skill_name
 
 Read = Callable[[str], str]
+Choose = Callable[[str, list[str]], "int | None"]  # a title and rows -> the row picked, or None
 PROMPT = "› "
+RESUME_LIST = 20  # the sessions /resume lists
 HELP = """Type a research request and press Enter (Alt+Enter for a new line). Each request runs as its own task.
 Type @ in a request to choose a local paper. Filter by title or path, then press Enter to insert the paper and keep typing.
   /tasks          list this chat session's tasks
@@ -60,12 +55,14 @@ Type @ in a request to choose a local paper. Filter by title or path, then press
   /effort [level] show the effort, or set it for the following tasks
   /skills [name]  list your skills, or pin one to your next request only; /skills off [name] unpins
   /auto [on|off]  approve every plan without asking (auto mode), or ask again; shows the mode without an argument
+  /dev [on|off]   developer mode: also show each task's ID and run statistics; shows the mode without an argument
   /status         show the model, effort, limits, tasks, estimated cost, and disk use
-  /judge [n]      ask a model whether task n's answer (default: the latest with a plan) follows from its results
   /clean          free disk space: list what can go, then ask; /clean --task <folder>, --session <folder>,
                   or --tuning <id> deletes one
   /keep           also keep the records of this chat session's replies (tasks that ran no plan)
   /new            start a new chat session; the agent forgets the earlier tasks
+  /resume         end this chat session and continue an earlier one in its own folder: pick one, or
+                  /resume <session folder>
   /help           show this help
   /quit           leave (or Ctrl-D)
 At the chat prompt Ctrl-C clears your draft. Press it twice within one second to quit.
@@ -76,70 +73,55 @@ HELP_COLUMN = 18
 COMMANDS = [(line.split()[0], line[HELP_COLUMN:].strip()) for line in HELP.splitlines() if line.startswith("  /")]
 
 
-@dataclass
-class ModelControl:
-    """How the chat shows and switches the model and its effort. `switch` and `set_effort` return why they
-    refused, or None."""
-
-    current: Callable[[], str]
-    switch: Callable[[str], str | None]
-    available: Callable[[], list[str]]
-    effort: Callable[[], str] | None = None
-    set_effort: Callable[[str], str | None] | None = None
-
-
-@dataclass
-class SkillControl:
-    """The researcher's skills in this chat: `available()` reads skills/ again (name to description, or raises
-    SkillError for a broken file), and `pinned` are the names the next request gets whole. The chat clears
-    `pinned` after that request, so a skill the researcher wants again is pinned again."""
-
-    available: Callable[[], dict[str, str]]
-    pinned: list[str]
-
-
 def run_chat(
-    new_session: Callable[[], ChatSession],
+    new_session: Callable[..., ChatSession],
     run_turn: Callable[[ChatSession, str], Turn],
     read: Read,
     write: Write = print,
     show_answers: bool = False,
     models: ModelControl | None = None,
     limits: Callable[[], tuple[float, int]] | None = None,
-    judge: Callable[[Path], None] | None = None,
     skills: SkillControl | None = None,
     spend: Spend | None = None,
     auto: dict[str, bool] | None = None,
+    first: ChatSession | None = None,
+    choose: Choose | None = None,
+    developer: dict[str, bool] | None = None,
 ) -> int:
     """Run the chat session until the researcher leaves. Returns the exit status.
 
+    `new_session()` starts a session and `new_session(<session folder>)` resumes one (/resume), raising
+    ResumeError if it cannot; `first` is a session already resumed (`chat --resume`).
+
     `auto["on"]` is auto mode: the turn approves every plan without asking. /auto switches it.
-    Each session is closed when it ends (/quit, /new, or an error): it writes session.md and names its folder.
+    `developer["on"]` is developer mode: each task's run statistics follow it. /dev switches it.
+    Each session is closed when it ends (/quit, /new, /resume, or an error): it writes session.md and names its folder.
+
+    `choose` is the picker /resume opens (`choose_row` on a terminal); without it /resume lists the sessions by number.
 
     `show_answers` prints each final answer after its task; leave it off when the live output already shows it.
     `limits` returns the active runtime limit in seconds and the LLM call limit that each following task gets.
     """
-    session = new_session()
-    write(f"Chat session {session.session_id} (folder: {session.dir}). /help lists the commands.")
+    loop = SessionLoop(new_session, run_turn, skills, first, developer)
+    session = loop.session
+    write(_resumed_note(session) if first else
+          f"Chat session {session.session_id} (folder: {session.dir}). /help lists the commands.")  # fmt: skip
     size = dir_size(session.runs_root)
     if size > LARGE_RUNS_BYTES:
         write(_disk_note(session.runs_root, size))
-    current = [session]  # the session to close when the chat ends, however it ends
     try:
-        return _converse(current, new_session, run_turn, read, write, show_answers, models, limits, judge, skills,
-                         spend, auto)  # fmt: skip
+        return _converse(loop, read, write, show_answers, models, limits, skills, spend, auto, choose)
     finally:
-        current[0].close()
+        loop.close()  # the session open when the chat ends, however it ends
 
 
 def _converse(
-    current: list[ChatSession], new_session: Callable[[], ChatSession], run_turn: Callable[[ChatSession, str], Turn],
-    read: Read, write: Write, show_answers: bool, models: ModelControl | None,
-    limits: Callable[[], tuple[float, int]] | None, judge: Callable[[Path], None] | None, skills: SkillControl | None,
-    spend: Spend | None, auto: dict[str, bool] | None,
+    loop: SessionLoop, read: Read, write: Write, show_answers: bool, models: ModelControl | None,
+    limits: Callable[[], tuple[float, int]] | None, skills: SkillControl | None, spend: Spend | None,
+    auto: dict[str, bool] | None, choose: Choose | None,
 ) -> int:
-    session = current[0]
     while True:
+        session = loop.session
         try:
             line = read(PROMPT).strip()
         except (EOFError, KeyboardInterrupt):
@@ -157,47 +139,105 @@ def _converse(
             elif command == "/tasks":
                 write(_task_list(session))
             elif command == "/status":
-                write(_status(session, models, limits, spend, auto))
-            elif command == "/judge":
-                _judge_command(session, argument.strip(), judge, write)
+                write(_status(session, models, limits, spend, auto, loop.developer))
             elif command == "/clean":
                 _clean_command(session.runs_root, argument.strip(), read, write)
             elif command == "/keep":
                 session.keep_replies = True
                 write(f"From now on, a reply's record is kept in {session.dir / 'replies'}/.")
             elif command == "/new":
-                session.close()
-                session = current[0] = new_session()
+                session = loop.new()
                 write(f"New chat session {session.session_id}; earlier tasks are forgotten.")
+            elif command == "/resume":
+                try:
+                    name = argument.strip() or pick_session(session.runs_root, read, write, choose)
+                    if name:
+                        write(_resumed_note(loop.resume(name)))
+                except ResumeError as e:
+                    write(f"! {e}")
             elif command == "/model":
                 write(_model_command(models, argument.strip()))
             elif command == "/effort":
                 write(_effort_command(models, argument.strip().lower()))
             elif command == "/auto":
                 write(_auto_command(auto, argument.strip().lower()))
+            elif command == "/dev":
+                write(_developer_command(loop.developer, argument.strip().lower()))
             elif command == "/skills":
                 write(_skills_command(skills, argument.strip()))
             else:
                 write(f"! unknown command {command}; /help lists the commands")
             continue
-        try:
-            turn = run_turn(session, line)
-        except KeyboardInterrupt:
-            if skills is not None:
-                skills.pinned.clear()  # a pinned skill applies to one request, stopped or not
-            last = session.turns[-1] if session.turns else None
-            where = f" Its report: {last.folder / 'report.md'}" if last and last.folder else ""
-            write(f"\n! Stopped the task; its containers were removed.{where}")
-            continue
-        if skills is not None:
-            skills.pinned.clear()  # a pinned skill applies to one request; pin it again for the next
-        if show_answers and turn.summary:
-            write(f"\n{turn.summary.strip()}")
-        lines = (task_summary(turn.result.manifest, turn.result.events, [asdict(r) for r in turn.result.runs],
-                              turn.result.folder) if turn.result is not None
-                 else folder_summary(turn.folder) if turn.folder is not None else [])  # fmt: skip
-        for out in lines:
+        for out in loop.request(line, show_answers):
             write(out)
+
+
+def pick_session(runs_root: Path, read: Read, write: Write, choose: Choose | None = None) -> str | None:
+    """Offer the chat sessions that can be resumed, newest first. Returns the folder name of the one picked, or
+    None if there is none or the researcher picks none. With `choose` (a terminal) the researcher picks in a
+    picker that leaves nothing on the screen; without it the sessions are listed and picked by number."""
+    rows = resumable_sessions(runs_root)[:RESUME_LIST]
+    if not rows:
+        write("No earlier chat session to resume.")
+        return None
+    labels = [f"{str(row['started'] or '')[:16].replace('T', ' ')}  {row['title'] or row['folder']}  "
+              f"({row['kept_tasks']} kept tasks, {row['requests']} requests)" for row in rows]  # fmt: skip
+    if choose is not None:
+        picked = choose("Resume which chat session?", labels)
+        return None if picked is None else str(rows[picked]["folder"])
+    for number, label in enumerate(labels, start=1):
+        write(f"{number:>3}. {label}")
+    try:
+        answer = read("Resume which session? Its number, or Enter for none: ").strip()
+    except (EOFError, KeyboardInterrupt):
+        return None
+    if not answer:
+        return None
+    if not answer.isdigit() or not 1 <= int(answer) <= len(rows):
+        raise ResumeError(f"{answer!r} is not a number from 1 to {len(rows)}")
+    return str(rows[int(answer) - 1]["folder"])
+
+
+def choose_row(title: str, rows: list[str], *, input: Any = None, output: Any = None) -> int | None:
+    """A full-screen picker: Up and Down move, Enter picks, Esc (or Ctrl+C) leaves. Returns the index of the row
+    picked, or None. It draws on the terminal's alternate screen, so the chat comes back as it was."""
+    from prompt_toolkit.application import Application
+    from prompt_toolkit.data_structures import Point
+    from prompt_toolkit.key_binding import KeyBindings
+    from prompt_toolkit.layout import HSplit, Layout, Window
+    from prompt_toolkit.layout.controls import FormattedTextControl
+
+    at = 0
+    keys = KeyBindings()
+
+    def move(step: int) -> None:
+        nonlocal at
+        at = max(0, min(len(rows) - 1, at + step))
+
+    keys.add("up")(lambda event: move(-1))
+    keys.add("c-p")(lambda event: move(-1))
+    keys.add("down")(lambda event: move(1))
+    keys.add("c-n")(lambda event: move(1))
+    keys.add("enter")(lambda event: event.app.exit(result=at))
+    keys.add("escape")(lambda event: event.app.exit(result=None))
+    keys.add("c-c")(lambda event: event.app.exit(result=None))
+
+    def listing() -> list[tuple[str, str]]:
+        return [("reverse" if i == at else "", f" {'>' if i == at else ' '} {row} \n") for i, row in enumerate(rows)]
+
+    control = FormattedTextControl(listing, get_cursor_position=lambda: Point(0, at))  # the window scrolls to it
+    body = HSplit([Window(FormattedTextControl([("bold", title)]), height=2),
+                   Window(control, wrap_lines=False),
+                   Window(FormattedTextControl([("#808080", "Up/Down: move   Enter: pick   Esc: cancel")]), height=1)])  # fmt: skip
+    app: Application[int | None] = Application(Layout(body), key_bindings=keys, full_screen=True,
+                                               input=input, output=output)  # fmt: skip
+    app.ttimeoutlen = 0.05  # Esc alone leaves at once; an arrow key's escape sequence still arrives whole
+    return app.run()
+
+
+def _resumed_note(session: ChatSession) -> str:
+    return (f"Resumed the chat session in {session.dir}: {session.resumed} earlier requests (/tasks lists them). "
+            "/help lists the commands.")  # fmt: skip
 
 
 def _auto_command(auto: dict[str, bool] | None, argument: str) -> str:
@@ -213,6 +253,16 @@ def _auto_command(auto: dict[str, bool] | None, argument: str) -> str:
     return "Auto mode is off: you approve each plan. /auto on approves them without asking."
 
 
+def _developer_command(developer: dict[str, bool], argument: str) -> str:
+    if argument in ("on", "off"):
+        developer["on"] = argument == "on"
+    elif argument:
+        return "! /dev takes on or off"
+    if developer["on"]:
+        return "Developer mode is on: each task shows its ID when it starts and its run statistics when it ends."
+    return "Developer mode is off. /dev on shows each task's ID and run statistics."
+
+
 def _task_list(session: ChatSession) -> str:
     if not session.turns:
         return "No task yet in this chat session."
@@ -224,12 +274,14 @@ def _task_list(session: ChatSession) -> str:
 
 def _status(
     session: ChatSession, models: ModelControl | None, limits: Callable[[], tuple[float, int]] | None,
-    spend: Spend | None = None, auto: dict[str, bool] | None = None,
+    spend: Spend | None = None, auto: dict[str, bool] | None = None, developer: dict[str, bool] | None = None,
 ) -> str:
     lines = [f"Chat session {session.session_id} (folder: {session.dir})"]
     if auto is not None:
         lines.append("Auto mode: on, plans are approved without asking you (/auto off)" if auto["on"]
                      else "Auto mode: off, you approve each plan")  # fmt: skip
+    if developer is not None and developer["on"]:
+        lines.append("Developer mode: on, tasks show their ID and run statistics (/dev off)")
     if models is not None:
         effort = f", effort {models.effort()}" if models.effort else ""
         lines.append(f"Model: {models.current()}{effort} (for the following tasks)")
@@ -253,76 +305,6 @@ def _status(
     lines.append(f"Tasks that ran a plan: {tasks}{by_status}; replies: {len(session.turns) - tasks}; "
                  "/tasks lists both")  # fmt: skip
     return "\n".join(lines)
-
-
-def _judge_command(
-    session: ChatSession, argument: str, judge: Callable[[Path], None] | None, write: Write
-) -> None:
-    if judge is None:
-        write("! this chat cannot judge tasks")
-        return
-    if argument:
-        if not argument.isdigit() or not 1 <= int(argument) <= len(session.turns):
-            write(f"! /judge takes a task number from /tasks (1 to {len(session.turns)}), not {argument!r}")
-            return
-        turn = session.turns[int(argument) - 1]
-    else:
-        planned = [t for t in session.turns if not t.is_reply]
-        if not planned:
-            write("! no task in this chat session ran a plan to judge")
-            return
-        turn = planned[-1]
-    if turn.folder is None:
-        write(f"! task {turn.task_id} was not kept, so there are no results to judge")
-        return
-    judge(turn.folder)
-
-
-def judge_task(
-    task_dir: Path, model_name: str | None, make: Callable[[str], Any], has_key: Callable[[str], bool],
-    confirm: Callable[[], bool], redact: Callable[[str], str], write: Write = print,
-    on_record: Callable[[dict[str, Any]], None] | None = None,
-) -> int:
-    """Check the task can be judged, show the judge and its estimated cost, and judge it if `confirm()` says yes.
-
-    `make(name)` builds the judge's model client. Returns the exit status: 0 judged or declined, 1 the judge
-    gave no verdict, 2 the task cannot be judged or no judge model is available.
-    """
-    from abc_harness.agent.judge import JUDGE_EFFORT, JudgeRefused, default_model, judge, prepare
-    from abc_harness.agent.model import ModelUnavailable
-
-    try:
-        prepared = prepare(task_dir, redact)
-    except JudgeRefused as e:
-        write(f"! cannot judge {task_dir.name}: {e}")
-        return 2
-    name = model_name or default_model(prepared.task_model, has_key)
-    if name is None:
-        write("! no judge model: add a key for a model other than the task's own to .env, or pass --model")
-        return 2
-    try:
-        model = make(name)
-    except ModelUnavailable as e:
-        write(f"! {e}")
-        return 2
-    same = " (the task's own model, which tends to favour its own answers)" if name == prepared.task_model else ""
-    estimate = prepared.estimate(name)
-    if estimate:
-        typical, most, currency = estimate
-        cost = (f"about {jpy(to_jpy({currency: typical}))}, at most {jpy(to_jpy({currency: most}))} "
-                "at list prices")
-    else:
-        cost = "cost unknown (no list price)"
-    write(f"Judge {task_dir.name} with {name}{same}, effort {JUDGE_EFFORT}: {cost}.")
-    if not confirm():
-        write("Not judged.")
-        return 0
-    record = judge(prepared, model)
-    if on_record is not None:
-        on_record(record)  # the chat's running cost
-    for line in judgment_lines(record):
-        write(line)
-    return 0 if record["status"] == "scored" else 1
 
 
 def _clean_command(runs_root: Path, argument: str, read: Read, write: Write) -> None:
@@ -441,7 +423,8 @@ def _skills_command(skills: SkillControl | None, argument: str) -> str:
     words = argument.split()
     if not words:
         if not available:
-            return "No skills yet. Add one as skills/<name>/SKILL.md; skills/README.md says how."
+            return ("No skills yet. Add one on the dashboard's Manage page, or as skills/<name>/SKILL.md in ABC_HOME "
+                    "(~/.abc for an installed harness); skills/README.md in the harness says how.")
         listed = "\n".join(f"  {'*' if name in skills.pinned else ' '} {name}: {about}" for name, about in available.items())
         return (f"Skills (* = will be used for your next request):\n{listed}\n"
                 "Type /skills <name> to use one for your next request; /skills off cancels that before you send. "
@@ -461,26 +444,6 @@ def _skills_command(skills: SkillControl | None, argument: str) -> str:
     again = " ".join(f"/skills {n}" for n in names)
     return (f"{', '.join(names)} will be used for your next request. After that request it turns off; "
             f"type {again} again to use it again.")  # fmt: skip
-
-
-def paper_options(folder: Path) -> list[tuple[str, str]]:
-    """Read index titles and list current PDF paths without hashing or parsing a PDF."""
-    try:
-        index = json.loads((folder / LIBRARY_INDEX).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        index = {}
-    titles = {}
-    if isinstance(index, dict):
-        for key, entry in index.items():
-            if isinstance(entry, dict) and isinstance(entry.get("title"), str):
-                relative = entry.get("path", key)  # older indexes were keyed by path
-                if isinstance(relative, str):
-                    titles[relative] = entry["title"]
-    options = []
-    for path in library_pdfs(folder):
-        relative = path.relative_to(folder).as_posix()
-        options.append((f"{folder.name}/{relative}", titles.get(relative) or path.stem))
-    return options
 
 
 def completions(
@@ -512,6 +475,9 @@ def completions(
         return [(name, about, len(word)) for name, about in options if name.startswith(word)]
     if command == "/auto":
         options = [("on", "approve every plan without asking"), ("off", "ask me to approve each plan")]
+        return [(name, about, len(argument)) for name, about in options if name.startswith(argument)]
+    if command == "/dev":
+        options = [("on", "show each task's ID and run statistics"), ("off", "hide them")]
         return [(name, about, len(argument)) for name, about in options if name.startswith(argument)]
     if models is None or " " in argument:
         return []

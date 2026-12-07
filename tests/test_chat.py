@@ -18,8 +18,8 @@ from doubles.scripted_model import (
 from test_literature import blocksim_plan
 
 from abc_harness.agent.session import ChatSession
-from abc_harness.interfaces.chat import HELP, ModelControl, _echo, run_chat
-from abc_harness.interfaces.console import Spend
+from abc_harness.interfaces.common.events import Spend
+from abc_harness.interfaces.terminal.chat import HELP, ModelControl, _echo, run_chat
 
 
 class Inputs:
@@ -92,7 +92,7 @@ def test_replies_leave_only_their_answer_unless_kept(tmp_path):
 
 def test_each_request_is_a_task_and_the_next_one_remembers_it(tmp_path):
     model = ScriptedModel([*experiment(), tool_turn("read_file", {"path": "x"}), text_turn("Base was lower.")])
-    inputs = Inputs("Does delay raise the stale rate?", "approve", "Which configuration was lower?", "/quit")
+    inputs = Inputs("Does delay raise the stale rate?", "approve", "/dev on", "Which configuration was lower?", "/quit")
     status, out, (session,) = chat(tmp_path, model, inputs, keep_replies=True)
     assert status == 0
     assert [t.status for t in session.turns] == ["completed", "not_executed"]
@@ -122,7 +122,11 @@ def test_each_request_is_a_task_and_the_next_one_remembers_it(tmp_path):
     index = (tmp_path / "runs" / "README.md").read_text()
     assert f"[{session.dir.name}]({session.dir.name}/session.md)" in index and "| 2 | 1 |" in index
     assert "The 60 s delay raised the stale rate." in [line.strip() for line in out]
-    assert any("── Run statistics" in line for line in out)
+    # Developer mode is off for the first task: only where its report is; /dev on adds the second's statistics.
+    dev_on = out.index(next(line for line in out if line.startswith("Developer mode is on")))
+    assert any(line.startswith("Report: ") and line.endswith("/01-delay-and-stale-rate/report.md") for line in out[:dev_on])
+    assert not any("Run statistics" in line for line in out[:dev_on])
+    assert any(f"── Run statistics of task {second.task_id}" in line for line in out[dev_on:])
 
 
 def test_earlier_tasks_are_readable_under_previous_and_nothing_else_is(tmp_path):
@@ -199,7 +203,7 @@ def test_plan_review_and_questions_use_the_chat_input(tmp_path):
 
 
 def test_with_live_output_the_answer_is_printed_once(tmp_path):
-    from abc_harness.interfaces.console import Console
+    from abc_harness.interfaces.terminal.console import Console
 
     out = []
     model = ScriptedModel([tool_turn("describe_simulator", {"simulator": "blocksim"}, text="Checking."),
@@ -292,7 +296,7 @@ def test_status_command_shows_settings_tasks_and_cost(tmp_path):
     assert "Modal this chat: an estimated JPY 0.0" in after
 
 
-def test_the_chat_cost_adds_model_calls_summaries_modal_and_judgments():
+def test_the_chat_cost_adds_model_calls_summaries_and_modal():
     spend = Spend()
     assert spend.short() == "model JPY 0.0 · Modal JPY 0.0"
     usage = {"input_tokens": 1_000_000, "output_tokens": 0}
@@ -301,11 +305,10 @@ def test_the_chat_cost_adds_model_calls_summaries_modal_and_judgments():
     spend({"event": "cloud_cost", "usd": 0.05, "total_usd": 0.05})
     spend({"event": "cloud_cost", "usd": 0.03, "total_usd": 0.08})
     spend({"event": "tool_call", "tool": "read_file"})
-    spend.add_judgment({"judge_model": "deepseek-v4-pro", "estimated_cost": {"CNY": 0.5}})
     from abc_harness.agent.model import price_for
     from abc_harness.execution.money import jpy, to_jpy
     once = price_for("claude-opus-5-5").cost(usage, None)
-    models = jpy(to_jpy({"USD": 2 * once, "CNY": 0.5}))  # one total in yen, whatever each model is priced in
+    models = jpy(to_jpy({"USD": 2 * once}))  # one total in yen, whatever each model is priced in
     assert spend.short() == f"model {models} · Modal JPY 12.7"  # $0.08 at 0.006281 USD per yen
     spend({"event": "model_call", "model": "no-such-model", "usage": usage})
     assert spend.short().startswith(f"model {models}+?")
@@ -353,7 +356,7 @@ def _models():
 
 
 def test_slash_opens_the_menu_of_every_command_with_its_help_line():
-    from abc_harness.interfaces.chat import COMMANDS, completions
+    from abc_harness.interfaces.terminal.chat import COMMANDS, completions
 
     names = [c[0] for c in completions("/")]
     assert names == [c[0] for c in COMMANDS] and "/quit" in names
@@ -364,7 +367,7 @@ def test_slash_opens_the_menu_of_every_command_with_its_help_line():
 
 
 def test_model_and_effort_complete_their_argument():
-    from abc_harness.interfaces.chat import completions
+    from abc_harness.interfaces.terminal.chat import completions
 
     assert completions("/model g", _models()) == [("gpt-6.2-sol", "needs OPENAI_API_KEY in .env", 1)]
     efforts = completions("/effort ", _models())
@@ -373,7 +376,7 @@ def test_model_and_effort_complete_their_argument():
 
 
 def test_answers_and_unknown_commands_get_no_menu():
-    from abc_harness.interfaces.chat import completions
+    from abc_harness.interfaces.terminal.chat import completions
 
     assert completions("approve", _models()) == []
     assert completions("", _models()) == []
@@ -382,7 +385,7 @@ def test_answers_and_unknown_commands_get_no_menu():
 
 
 def test_scroll_back_returns_the_screen_and_puts_the_cursor_at_the_top_of_a_bottom_box():
-    from abc_harness.interfaces.chat import BOX_ROWS, _scroll_back
+    from abc_harness.interfaces.terminal.chat import BOX_ROWS, _scroll_back
 
     assert _scroll_back(9, 30) == "\033[1;1H" + "\033M" * 9 + f"\033[{30 - BOX_ROWS + 1};1H"
     assert _scroll_back(40, 10).count("\033M") == 10 - BOX_ROWS  # never more than the screen could scroll
@@ -399,7 +402,7 @@ def test_auto_command_switches_auto_mode(tmp_path):
 
 
 def test_the_live_chat_cost_and_the_task_statistics_price_the_same_trace_alike(tmp_path):
-    from abc_harness.interfaces.console import estimated_cost
+    from abc_harness.interfaces.common.events import estimated_cost
 
     usage = {"input_tokens": 40_000, "output_tokens": 8_000}
     events = [{"ts": "2026-11-27T10:00:00+00:00", "event": "model_call", "model": "claude-opus-5-5", "usage": usage},
@@ -416,7 +419,8 @@ def test_the_live_chat_cost_and_the_task_statistics_price_the_same_trace_alike(t
 
 
 def test_paper_menu_uses_index_titles_and_inserts_the_library_label(tmp_path):
-    from abc_harness.interfaces import chat
+    from abc_harness.interfaces.common.papers import paper_options
+    from abc_harness.interfaces.terminal import chat
 
     folder = tmp_path / "papers"
     (folder / "FC").mkdir(parents=True)
@@ -428,7 +432,7 @@ def test_paper_menu_uses_index_titles_and_inserts_the_library_label(tmp_path):
     }))
 
     def papers():
-        return chat.paper_options(folder)
+        return paper_options(folder)
 
     assert len(chat.completions("Compare @", papers=papers)) == 2
     assert chat.completions("Compare @consensus lat", papers=papers) == [
@@ -440,7 +444,7 @@ def test_paper_menu_uses_index_titles_and_inserts_the_library_label(tmp_path):
 
 
 def test_paper_display_hides_directories_but_keeps_cursor_offsets():
-    from abc_harness.interfaces.chat import _paper_line
+    from abc_harness.interfaces.terminal.chat import _paper_line
 
     line = "See `papers/FC/Draft Copy.pdf` and `other/file.pdf`"
     shown, offsets = _paper_line(line, "papers")
@@ -454,7 +458,7 @@ def test_paper_reader_shows_titles_and_sends_the_selected_path(tmp_path, monkeyp
     from prompt_toolkit import PromptSession
     from prompt_toolkit.document import Document
 
-    from abc_harness.interfaces import chat
+    from abc_harness.interfaces.terminal import chat
 
     folder = tmp_path / "papers"
     for name in ("FC", "AFT"):
@@ -482,7 +486,7 @@ def test_enter_confirms_paper_before_sending_question(tmp_path, monkeypatch, nav
     from prompt_toolkit.input.defaults import create_pipe_input
     from prompt_toolkit.output import DummyOutput
 
-    from abc_harness.interfaces import chat
+    from abc_harness.interfaces.terminal import chat
 
     folder = tmp_path / "papers"
     folder.mkdir()
@@ -521,7 +525,7 @@ def test_chat_ctrl_c_clears_and_only_a_quick_repeat_exits(tmp_path, monkeypatch,
     from prompt_toolkit.input.defaults import create_pipe_input
     from prompt_toolkit.output import DummyOutput
 
-    from abc_harness.interfaces import chat
+    from abc_harness.interfaces.terminal import chat
 
     clock = iter(times)
     monkeypatch.setattr(chat, "monotonic", lambda: next(clock))
@@ -546,7 +550,7 @@ def test_ctrl_c_shows_exit_hint_until_typing_resumes(tmp_path, monkeypatch):
     from prompt_toolkit.input.defaults import create_pipe_input
     from prompt_toolkit.output import DummyOutput
 
-    from abc_harness.interfaces import chat
+    from abc_harness.interfaces.terminal import chat
 
     session_type = prompt_toolkit.PromptSession
     hints = []

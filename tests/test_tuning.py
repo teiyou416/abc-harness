@@ -9,7 +9,7 @@ import pytest
 from doubles.fake_runner import FakeRunner
 
 from abc_harness.execution.task import run_task
-from abc_harness.interfaces.tuning import (
+from abc_harness.interfaces.terminal.tuning import (
     DECIDED_BY,
     load_tasks,
     run_tuning,

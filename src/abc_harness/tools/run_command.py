@@ -27,6 +27,7 @@ SPEC: dict[str, Any] = {
     "description": "Run a shell command in your playground: a sandbox with every simulator, its toolchain "
     "(SimBlock: JDK 21; BlockSim: Python 3.11 with pandas 1.5.3), the analysis environment "
     "(/opt/analysis/bin/python with numpy, pandas, scipy, matplotlib), no network, and nothing to install. "
+    "The shell is sh, not bash: it has no `time`, no `<(...)` and no `${var:0:n}`. "
     f"{SOURCE}/<simulator>/ is the simulator source, yours to read, search (grep -rn, sed -n), and change (a quoted "
     f"heredoc, sed -i, or a short Python script); {ORIGINAL}/<simulator>/ is the original, read-only, to diff "
     f"against or restore from; {ANALYSIS}/metrics.py is your metric script; {SCRATCH} is the working directory, "
@@ -48,7 +49,9 @@ SPEC: dict[str, Any] = {
         "type": "object",
         "properties": {
             "command": {"type": "string"},
-            "timeout_seconds": {"type": "integer", "description": f"Default {DEFAULT_TIMEOUT}, at most {MAX_TIMEOUT}."},
+            "timeout_seconds": {"type": "integer", "description": f"Default {DEFAULT_TIMEOUT}, at most {MAX_TIMEOUT}. For a trial, "
+                                "set a few times its expected time: one that hangs holds the playground until "
+                                "the timeout."},
         },
         "required": ["command"],
     },

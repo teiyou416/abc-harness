@@ -590,10 +590,9 @@ class Task:
             execution.validation_records = [RunRecord(s.run_id, s.configuration, s.seed, s.params,
                                                       plan_version=plan.version, source_sha256=source) for s in specs]
             execution.validation = None
-            for spec, record in zip(specs, execution.validation_records, strict=True):
-                self.budget.check_time()
-                require_approval(self.record, plan.version)
-                self._run_one(spec, record, edited, plan, simulator, script)
+            jobs = zip(specs, execution.validation_records, strict=True)
+            self._run_jobs([lambda s=s, r=r: self._run_one(s, r, edited, plan, simulator, script)
+                            for s, r in jobs], plan)  # fmt: skip
         return self._check_saved_validation(execution, script)
 
     def _check_saved_validation(self, execution: Execution, script: str) -> bool:
@@ -809,6 +808,8 @@ class Task:
         question = str(self.manifest.get("question") or (plan.data.get("question") if plan else "") or "")
         self.session.add(Entry(self.task_id, question, self.summary, status, stop_reason, self.folder,
                                str(self.manifest.get("model") or ""), f"{datetime.now():%H:%M}"))  # fmt: skip
+        if self.folder is not None and self.folder.parent == self.session.dir:
+            self.session.reindex()  # a kept task ended: later tasks can look it up
         result = TaskResult(self.task_id, self.folder, status, stop_reason, self.records, self.summary, report,
                             self.manifest, self.session.trace_file.path, memory, self.executed is not None)  # fmt: skip
         if self._own_session:  # the session's folder takes its title now, so the task folder moves with it

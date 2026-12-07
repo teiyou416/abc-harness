@@ -35,6 +35,9 @@ Your skills are yours, like `papers/`: git ignores everything here except this g
    - The instructions are what the agent follows, up to 20,000 characters. Write them as you would
      brief a colleague: concrete values, the method, what to avoid.
 
+   Or do both on the dashboard (`uv run abc-harness dashboard`): Manage, Skills, New skill. It checks
+   the file before saving it.
+
 3. Check it: run `uv run abc-harness chat` and type `/skills`. The skill appears with its description,
    or the chat says what is wrong with the file.
 

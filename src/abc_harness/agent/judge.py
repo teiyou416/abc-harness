@@ -1,7 +1,6 @@
-"""The on-demand judge: a model's advice on whether a finished task's final answer is supported by its results.
+"""The judge: a model's advice on whether a finished task's final answer is supported by its results.
 
-It runs only when the researcher asks, after the task ended, for a task that executed a plan, and in a tuning
-run for every task. A tuning question (a task that needs no simulation) is scored on `answer_quality` against
+It runs in a tuning run for every task, and in `make eval-judge` on labelled cases. A tuning question (a task that needs no simulation) is scored on `answer_quality` against
 the task's reference points and the sources the agent read, with prompts/judge_answer.md. It reads the task's saved artifacts, calls one model through the same client as
 the agent (at most JUDGE_CALLS calls: one retry for an unreadable verdict), and appends one record to
 `judge.jsonl`. It changes nothing else: the judgment is advice labelled as model-assessed, never evidence.
@@ -39,7 +38,6 @@ RECORD_FILE = "judge.jsonl"  # in the task's record
 JUDGE_PREFERENCE = ("claude-sonnet-5-5", "kimi-k3.1-pro", "deepseek-v4-pro", "deepseek-flash", "claude-opus-5-5",
                     "kimi-k3", "claude-haiku-5-5", "claude-fable-5-2", "kimi-k3.1-pro-highspeed", "gpt-6.2-sol",
                     "gpt-6.2-astra", "gpt-6-luna", "qwen4-max")  # fmt: skip
-TYPICAL_OUTPUT_TOKENS = 1000  # for the estimate; JUDGE_MAX_TOKENS bounds it
 # Length caps on each part of the judge's input, in characters.
 # The sources together stay near 20,000 tokens. Each is what the model saw (up to its tool_result_max_tokens, about
 # 32,000 characters), cut to an even share of "sources" but never below "source".
@@ -59,16 +57,6 @@ class JudgeInput:
     task_model: str
     message: str  # the user message the judge gets
     dimension: str = DIMENSION
-
-    def estimate(self, model: str) -> tuple[float, float, str] | None:
-        """(typical cost, at most, currency) for one call, or None without a list price."""
-        price = price_for(model)
-        if price is None:
-            return None
-        tokens_in = (len(rubric(self.dimension)) + len(self.message.encode("utf-8"))) / 4
-        typical = price.cost({"input_tokens": int(tokens_in), "output_tokens": TYPICAL_OUTPUT_TOKENS})
-        most = price.cost({"input_tokens": int(tokens_in), "output_tokens": JUDGE_MAX_TOKENS}) * JUDGE_CALLS
-        return typical, most, price.currency
 
 
 def rubric(dimension: str = DIMENSION) -> str:

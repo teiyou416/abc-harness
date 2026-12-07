@@ -1,4 +1,4 @@
-"""Append-only event log of one session: `trace.jsonl` in the session folder, every event naming its task.
+"""Append-only event log of one session: `trace.jsonl` in the session folder, every task event naming its task.
 
 A session (a chat, one `ask`, one `run`, or one tuning run) owns one `TraceFile`; each task writes through its
 own `Trace`, which adds the task ID, redacts, and passes the event to the task's listener (the live terminal
@@ -61,7 +61,7 @@ class Trace:
         self._listener = listener
         self._lock = threading.Lock()
 
-    def event(self, kind: str, **fields: Any) -> None:
+    def event(self, kind: str, /, **fields: Any) -> None:
         """Append one event."""
         record: dict[str, Any] = {"ts": datetime.now(UTC).isoformat(timespec="milliseconds"), "event": kind}
         if self.task_id is not None:

@@ -131,6 +131,10 @@ def test_sessions_are_listed_and_their_files_read(runs, served):
     assert "session.md" in detail["files"] and f"{task.name}/report.md" in detail["files"]
     assert not any(f.endswith("trace.jsonl") or "raw" in f for f in detail["files"])
     assert detail["tasks"][0]["folder"] == task.name and any("Run statistics" in s for s in detail["tasks"][0]["summary"])
+    tree = {entry["path"]: entry["open"] for entry in detail["tree"]}  # every file is named; few may be opened
+    assert tree["session.md"] and tree[f"{task.name}/report.md"] and not detail["more"]
+    assert tree["trace.jsonl"] is False and tree[f"{task.name}/record/raw.tar.gz"] is False
+    assert set(detail["files"]) == {path for path, served in tree.items() if served}
     status, headers, body = client.get(f"/api/sessions/{session.name}/{task.name}/report.md")
     assert status == 200 and headers["Content-Type"] == "text/plain; charset=utf-8"
     assert headers["Content-Security-Policy"].startswith("sandbox") and body.startswith(b"#")
@@ -278,13 +282,15 @@ def decisions(session_dir):
 def test_a_request_runs_through_approval_and_its_output_arrives_over_sse(tmp_path):
     def script(client, chat):
         assert client.json("POST", "/api/request", {"text": "Run it."})[0] == 200
-        plan = wait_for(client, pending("plan"))["pending"]
+        waiting = wait_for(client, pending("plan"))
+        plan = waiting["pending"]
         assert "Plan:" in plan["plan"]
+        assert waiting["usage"]["llm_calls"] >= 1 and waiting["limits"]["llm_call_limit"] == 50  # the rings
         status, body = client.json("POST", "/api/request", {"text": "Another."})
         assert status == 409 and "running" in body["error"]  # one request at a time
         assert client.json("POST", "/api/answer", {"id": "wrong", "decision": "approve"})[0] == 409
         assert client.json("POST", "/api/answer", {"id": plan["id"], "decision": "approve"})[0] == 200
-        wait_for(client, idle)
+        assert wait_for(client, idle)["usage"] is None  # no task runs
         lines = [i["text"] for i in events(client, lambda i: "Run statistics" in i.get("text", "")) if i["type"] == "line"]
         assert lines[1] == "› Run it." and any("approved" in line for line in lines)
         later = events(client, lambda i: True, last_seen=3)
@@ -395,6 +401,8 @@ def test_new_and_resume_from_the_page(tmp_path):
         assert client.json("POST", "/api/session", {"action": "resume", "folder": ended_name})[0] == 200
         session = client.json("GET", "/api/state")[1]["session"]
         assert session["folder"] == ended_name and session["resumed"] == 1
+        marks = [i for i in chat.log if i["type"] == "session"]  # where the page starts each session's output
+        assert len(marks) == 3 and marks[-1] == {**marks[-1], "folder": ended_name, "resumed": 1}
 
     try:
         drive(tmp_path, ScriptedModel([]), script, runs=runs)

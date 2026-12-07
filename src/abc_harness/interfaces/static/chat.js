@@ -1,5 +1,6 @@
-// The Chat view: a request box, the task's live output as the terminal shows it, the agent's questions, plans
-// to approve, revise or reject, Stop, a new or resumed session, auto mode, and the model and effort.
+// The Chat view: a request box with the model, effort and auto mode in it, the task's live output as the terminal
+// shows it, the agent's questions, plans to approve, revise or reject, Stop, and three rings above the box for what
+// a task has left of its limits. A resumed session shows its earlier requests and answers from session.md first.
 "use strict";
 
 (() => {
@@ -7,6 +8,7 @@
   const $ = (id) => document.getElementById(id);
   let state = null;
   let shownPrompt = null; // the id of the prompt on screen
+  let opened = 0; // counts the session marks seen, so an earlier session's history never lands in a later one
 
   function kindOf(text) {
     if (text.startsWith("›")) return "request";
@@ -20,14 +22,87 @@
   function addLine(text) {
     const log = $("log");
     const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
-    log.append(el("div", { class: `line ${kindOf(text)}` }, text.replace(/^\n/, "")));
+    const kind = kindOf(text);
+    const shown = text.replace(/^\n/, "");
+    log.append(el("div", { class: `line ${kind}` }, kind === "request" ? shown.replace(/^›\s*/, "") : shown));
     if (atBottom) log.scrollTop = log.scrollHeight;
   }
 
-  function setStatus(text, spend) {
+  function setStatus(text, spend, usage) {
     $("status").hidden = !text;
     $("status").textContent = text;
     if (spend) $("spend").textContent = spend;
+    if (state && usage !== undefined) rings(state.limits, usage);
+  }
+
+  // A session was opened (at start, new, or resumed): the log shows only what follows, after the earlier
+  // requests of a resumed session.
+  function sessionOpened(item) {
+    const mark = ++opened;
+    $("log").replaceChildren();
+    if (item.resumed > 0) earlier(item.folder, mark);
+  }
+
+  async function earlier(folder, mark) {
+    const root = `/api/sessions/${encodeURIComponent(folder)}/`;
+    let text;
+    try {
+      const response = await fetch(`${root}session.md`);
+      if (!response.ok) return;
+      text = await response.text();
+    } catch {
+      return;
+    }
+    if (mark !== opened) return;
+    const parts = [];
+    for (const entry of text.split(/^## \d+\. /m).slice(1)) {
+      const question = (entry.match(/\*\*Question\*\*\n\n([\s\S]*?)\n\n\*\*Answer\*\*/) || [])[1] || entry.split("\n")[0];
+      const answer = ((entry.match(/\*\*Answer\*\*\n\n([\s\S]*)$/) || [])[1] || "").trim();
+      const outcome = (entry.match(/Outcome: (.*)/) || [])[1] || "";
+      parts.push(el("div", { class: "line request" }, question.trim()));
+      if (answer && answer !== "(no answer)") {
+        const body = el("div", { class: "markdown answer" });
+        body.innerHTML = Markdown.render(answer, root);
+        parts.push(body);
+      }
+      if (outcome) {
+        const line = el("div", { class: "line outcome" });
+        line.innerHTML = Markdown.render(outcome, root).replace(/^<p>|<\/p>\s*$/g, "");
+        parts.push(line);
+      }
+    }
+    if (!parts.length) return;
+    parts.push(el("div", { class: "resumed" }, "Resumed here"));
+    $("log").prepend(...parts);
+    $("log").scrollTop = $("log").scrollHeight;
+  }
+
+  function duration(seconds) {
+    const minutes = Math.max(0, Math.round(seconds / 60));
+    if (minutes < 60) return `${minutes} min`;
+    return minutes % 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes / 60} h`;
+  }
+
+  // One ring per limit, full while no task runs, emptying as the running task uses it.
+  function rings(limits, usage) {
+    const used = usage || { active_seconds: 0, llm_calls: 0, cloud_usd: 0 };
+    const money = (usd) => `$${usd < 10 ? usd.toFixed(2).replace(/\.00$/, "") : Math.round(usd)}`;
+    const rows = [
+      ["Time", limits.time_limit_seconds, used.active_seconds, duration, "of active time"],
+      ["Calls", limits.llm_call_limit, used.llm_calls, (n) => String(Math.max(0, Math.round(n))), "model calls"],
+      ["Modal", limits.cloud_limit_usd, used.cloud_usd, money, "of Modal spend"],
+    ];
+    $("limits").classList.toggle("running", Boolean(usage));
+    $("limits").replaceChildren(...rows.map(([name, limit, spent, show, what]) => {
+      const left = limit > 0 ? Math.min(1, Math.max(0, 1 - spent / limit)) : 0;
+      const ring = el("span", { class: `ring${left < 0.2 ? " low" : ""}`, "aria-hidden": "true" });
+      ring.style.setProperty("--left", left.toFixed(3));
+      const title = usage ? `${show(limit - spent)} left: ${show(spent)} used of ${show(limit)} ${what}`
+        : `Each task gets ${show(limit)} ${what}`;
+      return el("span", { class: "limit", title },
+        ring, el("span", { class: "limit-text" }, el("strong", {}, show(usage ? limit - spent : limit)), el("span", {}, name)),
+        el("span", { class: "visually-hidden" }, title));
+    }));
   }
 
   function colorPlan(text) {
@@ -76,7 +151,11 @@
   function render(next) {
     state = next;
     const session = state.session;
-    $("session-label").textContent = session ? `Session ${session.id} · ${session.folder} · ${session.tasks.length} requests` : "Starting…";
+    const count = session ? session.tasks.length : 0;
+    $("session-label").replaceChildren(...(session
+      ? [el("strong", {}, App.sessionTitle ? App.sessionTitle(session.folder) : session.folder),
+         el("span", { class: "muted" }, `${count} ${count === 1 ? "request" : "requests"}`)]
+      : ["Starting…"]));
     const models = $("model");
     models.replaceChildren(...state.models.map((label) => {
       const name = label.split(" (")[0];
@@ -86,8 +165,7 @@
     $("auto").checked = state.auto;
     $("auto-banner").hidden = !state.auto;
     document.body.classList.toggle("auto-on", state.auto);
-    const limits = state.limits;
-    $("limits").textContent = `Limits per task: ${limits.time_limit_seconds} s active, ${limits.llm_call_limit} LLM calls, $${limits.cloud_limit_usd} on Modal`;
+    rings(state.limits, state.usage);
     $("spend").textContent = state.spend_short;
     $("spend").title = state.spend.join("\n");
     const problem = $("problem");
@@ -96,13 +174,14 @@
     if (!problem.hidden) {
       const names = missing.length ? missing.join(" and ") : `the key for ${state.model}`;
       problem.replaceChildren(`A request needs ${names}, which ${missing.length > 1 ? "are" : "is"} not set yet. `,
-        el("button", { type: "button", class: "link-inline", onclick: () => App.show("keys") }, "Add it on the Keys page."));
+        el("button", { type: "button", class: "link-inline", onclick: () => App.show("keys") }, "Add it under Keys."));
     }
     $("send").disabled = state.busy;
     $("stop").hidden = !state.running;
     $("new-session").disabled = state.busy;
     setStatus(state.status);
     showPrompt(state.pending);
+    document.dispatchEvent(new CustomEvent("chat-state", { detail: state }));
   }
 
   async function refresh() {
@@ -127,7 +206,8 @@
     events.onmessage = (message) => {
       const item = JSON.parse(message.data);
       if (item.type === "line") addLine(item.text);
-      else if (item.type === "status") setStatus(item.text, item.spend);
+      else if (item.type === "session") sessionOpened(item);
+      else if (item.type === "status") setStatus(item.text, item.spend, item.usage);
       else if (item.type === "prompt") { if (state) showPrompt(item.prompt); refresh(); }
       else if (item.type === "state") refresh();
     };
@@ -146,18 +226,21 @@
     refresh();
   }
 
-  App.resumeButton = (folder) => el("button", {
-    type: "button",
-    onclick: async (event) => {
-      event.stopPropagation();
-      try {
-        await api("/api/session", { action: "resume", folder });
-        App.show("chat");
-      } catch (error) {
-        notice(error.message, true);
-      }
-    },
-  }, "Resume");
+  // Open a session from the list: resume it here, and say why when it cannot be resumed.
+  App.resume = async (folder) => {
+    if (state && state.session && state.session.folder === folder) {
+      App.show("chat");
+      return true;
+    }
+    try {
+      await api("/api/session", { action: "resume", folder });
+      App.show("chat");
+      return true;
+    } catch (error) {
+      notice(error.message, true);
+      return false;
+    }
+  };
 
   document.addEventListener("DOMContentLoaded", () => {
     $("request-form").addEventListener("submit", send);
@@ -174,6 +257,8 @@
     $("new-session").addEventListener("click", async () => {
       try {
         await api("/api/session", { action: "new" });
+        App.show("chat");
+        $("request").focus();
       } catch (error) {
         notice(error.message, true);
       }
@@ -182,6 +267,7 @@
     $("effort").addEventListener("change", (event) => settings({ effort: event.target.value }));
     $("auto").addEventListener("change", (event) => settings({ auto: event.target.checked }));
     connect();
+    setInterval(() => { if (state && state.running && !document.hidden) refresh(); }, 5000);
   });
   App.view("chat", refresh);
 })();

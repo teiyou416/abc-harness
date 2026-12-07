@@ -203,7 +203,15 @@ browser ──HTTP/SSE── server threads ──queues── main thread: chat
   terminal with no task running quits.
 - **Output.** Each trace event goes through a `Console`, as in the terminal;
   its lines, its status line and the loop's own lines go to the page as
-  server-sent events, the last 2000 kept for a page that connects later.
+  server-sent events, the last 2000 kept for a page that connects later. A
+  mark starts each opened session's output, and a resumed session shows its
+  earlier requests from `session.md` first. The status line carries what the
+  running task has used of its limits.
+- **The page.** The sessions in `runs/` on the left: picking one resumes it,
+  or opens its `session.md` to read when it cannot be resumed. The chat in
+  the middle, with model, effort and auto mode in the request box and a ring
+  per limit above it. The open session's file tree on the right: every file
+  is listed, and only those on the allowlist open.
 - **Keys.** The page saves a provider key, the Modal token or the default
   model through `save_env_values` to the same `.env` the CLI uses, all or
   nothing (a value with whitespace saves nothing), then reads `.env` again: the
@@ -214,11 +222,11 @@ browser ──HTTP/SSE── server threads ──queues── main thread: chat
 | Method and path | Does |
 |---|---|
 | `GET /`, `/static/<file>` | the page: `index.html`, `style.css`, `app.js`, `markdown.js`, and one script per view |
-| `GET /api/state` | the session and its tasks, whether a task runs, the pending prompt, the status line, auto mode, model and effort, limits, spend, missing keys |
-| `GET /api/events` | server-sent events: output lines, status line, pending prompt, state changed |
+| `GET /api/state` | the session and its tasks, whether a task runs, the pending prompt, the status line, auto mode, model and effort, limits and what the running task has used of them, spend, missing keys |
+| `GET /api/events` | server-sent events: output lines, a session opened, status line, pending prompt, state changed |
 | `POST /api/request`, `/api/answer`, `/api/stop` | `{text}`; `{id, answer}` or `{id, decision, comment}`; `{}` |
 | `POST /api/session`, `/api/settings` | `{action: "new"}` or `{action: "resume", folder}`; `{auto}`, `{model}`, `{effort}` |
-| `GET /api/sessions`, `/api/sessions/<folder>` | the sessions in `runs/`; one session's files on the allowlist and each kept task's run statistics |
+| `GET /api/sessions`, `/api/sessions/<folder>` | the sessions in `runs/`; one session's files on the allowlist, each kept task's run statistics, and its file tree (every file's path, and whether it opens) |
 | `GET /api/sessions/<folder>/<file>`, `/api/summary/<folder>/<task>` | one file on the allowlist; a kept task's run statistics |
 | `GET /api/keys`, `POST /api/keys` | per provider key and Modal token: set or not set, and the default model; `{values: {NAME: value}, default_model}` |
 

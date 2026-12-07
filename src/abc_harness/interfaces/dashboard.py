@@ -53,6 +53,7 @@ SESSION_FILES = (
     re.compile(r"(?P<task>[^/]+)/record/(?:(?:plans|code)/)?[^/]+\.(?:json|jsonl|md|toml|diff)"),
 )
 TEXT_TYPES = {".md", ".json", ".jsonl", ".toml", ".diff", ".py"}
+TREE_LIMIT = 2000  # paths listed in a session's file tree
 PING_SECONDS = 15  # a comment line on a quiet event stream, so a closed page is noticed
 
 
@@ -166,13 +167,17 @@ class Dashboard:
         return {"sessions": [{**row, "resumable": row["folder"] in resumable} for row in rows]}
 
     def session(self, name: str) -> dict[str, Any]:
-        """The files of one session the page may read, and each kept task's run statistics."""
+        """The files of one session the page may read, each kept task's run statistics, and the session's file
+        tree: every file's path, and whether the page may open it. The tree names files; it never reads one."""
         folder = self._session_dir(name)
-        files = sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*")
-                       if p.is_file() and self._allowed(folder, p.relative_to(folder).as_posix()))  # fmt: skip
+        every = sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*")
+                       if p.is_file() and not any(part.startswith(".") for part in p.relative_to(folder).parts))  # fmt: skip
+        files = [path for path in every if self._allowed(folder, path)]
         tasks = [{"folder": p.name, "summary": folder_summary(p)}
                  for p in sorted(folder.iterdir()) if p.is_dir() and record.is_task_folder(p)]  # fmt: skip
-        return {"folder": folder.name, "files": files, "tasks": tasks}
+        served = set(files)
+        tree = [{"path": path, "open": path in served} for path in every[:TREE_LIMIT]]
+        return {"folder": folder.name, "files": files, "tasks": tasks, "tree": tree, "more": len(every) > TREE_LIMIT}
 
     def session_file(self, name: str, relative: str) -> Path:
         """A session file on the allowlist, resolved and checked to stay inside its session folder."""

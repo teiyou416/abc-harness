@@ -1,5 +1,5 @@
-// The page shell: tabs, the JSON helper every view uses, and short notices. Each view (sessions.js, and the
-// others) registers itself with App.view(name, show) and is shown when its tab is picked.
+// The page shell: the sessions on the left, one view in the middle (chat, reader or keys), the workspace on the
+// right; the JSON helper every view uses, and short notices. Each view registers itself with App.view(name, show).
 "use strict";
 
 const App = (() => {
@@ -40,28 +40,44 @@ const App = (() => {
     toastTimer = setTimeout(() => { toast.hidden = true; }, bad ? 8000 : 3000);
   }
 
-  function show(name) {
+  // The main column shows one view at a time: the chat, a file from the workspace (reader), or the keys.
+  // Only the chat and the keys have an address of their own; a reload of a file goes back to the chat.
+  function show(name, ...args) {
     if (!views[name]) return;
-    for (const button of document.querySelectorAll("#tabs button")) button.classList.toggle("active", button.dataset.tab === name);
-    for (const section of document.querySelectorAll("section.tab")) section.hidden = section.id !== name;
-    if (location.hash !== `#${name}`) history.replaceState(null, "", `#${name}`);
-    views[name]();
+    for (const section of document.querySelectorAll("section.view")) section.hidden = section.id !== name;
+    const address = name === "reader" ? "#chat" : `#${name}`;
+    if (location.hash !== address) history.replaceState(null, "", address);
+    drawer(null);
+    views[name](...args);
   }
 
   function view(name, onShow) {
     views[name] = onShow;
   }
 
+  // On a narrow window the sessions and the workspace are drawers over the chat; one is open at a time.
+  function drawer(id) {
+    for (const side of ["history", "workspace"]) {
+      document.getElementById(side).classList.toggle("open", side === id);
+      document.getElementById(`toggle-${side === "history" ? "history" : "files"}`).setAttribute("aria-expanded", String(side === id));
+    }
+    document.getElementById("scrim").hidden = id === null;
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
-    document.getElementById("tabs").addEventListener("click", (event) => {
-      if (event.target.dataset.tab) show(event.target.dataset.tab);
-    });
+    const $ = (id) => document.getElementById(id);
+    $("toggle-history").addEventListener("click", () => drawer($("history").classList.contains("open") ? null : "history"));
+    $("toggle-files").addEventListener("click", () => drawer($("workspace").classList.contains("open") ? null : "workspace"));
+    $("scrim").addEventListener("click", () => drawer(null));
+    $("open-keys").addEventListener("click", () => show("keys"));
+    for (const back of document.querySelectorAll("#reader-close, .reader-back")) back.addEventListener("click", () => show("chat"));
+    document.addEventListener("keydown", (event) => { if (event.key === "Escape") drawer(null); });
     window.addEventListener("hashchange", () => show(location.hash.slice(1)));
     const first = location.hash.slice(1);
-    show(views[first] ? first : document.querySelector("#tabs button").dataset.tab);
+    show(views[first] && first !== "reader" ? first : "chat");
   });
 
   const hasView = (name) => name in views;
 
-  return { api, el, notice, show, view, hasView };
+  return { api, el, notice, show, view, hasView, drawer };
 })();

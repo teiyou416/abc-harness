@@ -137,24 +137,28 @@ The agent chooses when to run a batch, stop, request a follow-up plan, or analyz
 
 **Work item 2, resume (merged into `dev` 2026-12-07).** Offline (`tests/test_chat_resume.py`): a session with one kept task and one chat reply is resumed; the session summary names both, the kept task is readable under `previous/<task_id>/`, a new kept task is numbered `02-`, the folder keeps its name, the trace keeps its old events and gets the new ones, and `session.md` keeps the earlier requests word for word with the new ones after them and the right counts; an active session, an `ask` session, a tuning run and a `session.md` without its counts are refused and nothing is written; an `unknown` session resumes and becomes a chat session; a crashed session gets `session.md` from the trace first; `/resume` lists the sessions, and a refused choice leaves the current session open. **Not verified:** resuming a real session with a real model (acceptance 6).
 
-## M9: Dashboard (planned)
+## M9: Dashboard
 
 A local web page that does what `chat` does, next to the terminal: `abc
-dashboard` serves it on `127.0.0.1` and opens the browser. Design, decisions
-and their reasons: [dashboard.md](dashboard.md). Four steps, each its own
-branch from `dev`:
+dashboard` serves it on `127.0.0.1` and opens the browser. Decisions and their
+reasons: [dashboard.md](dashboard.md); how it works:
+[architecture](architecture.md#dashboard). Four steps, each its own branch:
 
 1. Shared session logic: the terminal's behaviour is unchanged and the
-   existing chat tests pass unchanged.
+   existing chat tests pass unchanged. Done (`interfaces/session_loop.py`).
 2. Server and reading: sessions, `session.md`, reports and figures; Host,
-   Origin and file guards.
+   Origin and file guards. Done.
 3. Chat in the page: request, live progress, clarification, approve, revise
-   and reject, Stop, new and resume, auto mode, model and effort.
-4. Keys page: per provider key and Modal token, set or not set, default model.
+   and reject, Stop, new and resume, auto mode, model and effort. Done offline.
+4. Keys page: per provider key and Modal token, set or not set, default model. Done offline.
 
 **Acceptance**
 
-- Offline (`make check`): the tests in [dashboard.md](dashboard.md#tests).
+- Offline (`make check`): `tests/test_dashboard.py` starts the server on a free port with a scripted model
+  and a fake runner and drives it over HTTP: a request and its events over SSE, a clarification, approve,
+  revise and reject, Stop with a report, one request at a time, a resume refused for a session another
+  process holds, keys saved and never returned, a value with a space saving nothing, a wrong `Host`, a
+  foreign `Origin`, a non-JSON `POST`, and paths outside the allowlist. Done.
 - Live, once per step from step 2: the real page in a browser, with a real
   model, runs a SimBlock task on Docker through clarification, approval and
   report; Stop removes the task's containers and keeps its report; a session

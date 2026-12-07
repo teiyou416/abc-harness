@@ -1,12 +1,11 @@
-# Dashboard design (M9)
+# Dashboard decisions (M9)
 
 The dashboard is a local web page that does what `abc-harness chat` does,
 next to the terminal, not instead of it. `abc dashboard` starts it on the
-researcher's own machine and opens the browser. This file is the design the
-maintainer agreed on 2026-12-07; [M9](development-plan.md#m9-dashboard-planned)
-lists the steps and their acceptance. When a step lands, move what is then
-true into [architecture.md](architecture.md), the [glossary](glossary.md) and
-[status.md](status.md), and keep only what is still to build here.
+researcher's own machine and opens the browser. The maintainer agreed on this
+design on 2026-12-07; [architecture](architecture.md#dashboard) describes how
+it works now, and [M9](development-plan.md#m9-dashboard) lists its acceptance.
+This file keeps the decisions, what is out of scope, and what is left.
 
 ## Decisions and why
 
@@ -27,142 +26,13 @@ pinning skills and the `@` paper picker; testing a key when it is saved;
 recording which entry point approved a plan (approvals from the page record
 `researcher`, as in the terminal).
 
-## How it runs
+## What is left
 
-```
-browser ──HTTP/SSE── server threads ──queues── main thread: chat session loop ── agent, runner
-```
-
-- **Main thread.** It runs the chat session loop, as `run_chat` does in the
-  terminal: wait for the next request, run it as a task, repeat. It reads
-  requests from a queue that the server fills, not from the terminal. Reuse
-  `run_chat`, or the session logic split out of it, so that both entry points
-  share one loop ([step 1](#step-1-shared-session-logic)).
-- **Server threads.** `serve_forever` runs in a daemon thread. Each request
-  gets its own thread and only puts items on queues or reads state. It never
-  calls the agent.
-- **Questions and approvals.** The `ask` and `review` callbacks passed to
-  `ChatSession.run_turn` publish a pending prompt (id, kind, question or plan
-  text and diff) and block on a queue until `POST /api/answer` delivers the
-  answer. `review` returns `(decision, comment)` exactly as `prompt_decision`
-  does: approve, revise (needs a comment), or reject. While it waits,
-  `budget.waiting_for_human()` stops the active-runtime clock as it does now. A
-  page reload shows the pending prompt again from `GET /api/state`.
-- **Stop.** The Stop button sends `SIGINT` to the process itself
-  (`os.kill(os.getpid(), signal.SIGINT)`). This is the same path as Ctrl-C in
-  the terminal: `KeyboardInterrupt` in the main thread stops the task, removes
-  its containers and writes its report. That is why the loop runs on the main
-  thread. Ctrl-C in the dashboard's terminal stops a running task the same way;
-  with no task running it closes the session and quits.
-- **Live output.** The `on_event` callback forwards each trace event, and the
-  loop's text output (its `write`), to the page over SSE. Everything sent to
-  the browser passes through the same `redact` as the trace.
-- **One active session per dashboard.** New, resume and stop act on that
-  session. Other sessions can only be read.
-
-## HTTP surface
-
-Paths are a suggestion. Every response is JSON except static files, SSE and
-artifacts.
-
-| Method and path | Does |
-|---|---|
-| `GET /` and `/static/...` | the page |
-| `GET /api/state` | the active session, a running task, the pending prompt, auto mode, model and effort, limits and spend (`Spend`), and which keys are missing |
-| `GET /api/events` | SSE: trace events, output lines, a pending prompt, turn end |
-| `POST /api/request` | `{text}`: run a request as a new task (refused while one runs) |
-| `POST /api/answer` | `{id, answer}` or `{id, decision, comment}` |
-| `POST /api/stop` | stop the running task |
-| `POST /api/session` | `{action: "new"}` or `{action: "resume", folder}` |
-| `POST /api/settings` | `{auto}`, `{model}`, `{effort}` for the following tasks |
-| `GET /api/sessions` | sessions in `runs/` (as `resumable_sessions` and the experiment index list them) |
-| `GET /api/sessions/<folder>/...` | `session.md`, a task's `report.md`, `figures/*`, plan and trace summary |
-| `GET /api/keys` | per provider key and the Modal token: set or not set; the default model |
-| `POST /api/keys` | `{values: {NAME: value}, default_model}` |
-
-## Guards
-
-- **Host and Origin.** Refuse any request whose `Host` is not
-  `127.0.0.1:<port>` or `localhost:<port>`, which stops DNS rebinding. Refuse
-  a `POST` whose `Origin`, when present, is not the dashboard's own, and any
-  `POST` without `Content-Type: application/json`. A page on another site then
-  cannot send a "simple" cross-site request, so it cannot approve a plan or
-  spend cloud money (hard rule 3). There is no token.
-- **Files.** Serve only files under `runs/` and the package's `static/`.
-  Resolve each path and check that it stays inside, which refuses `..` and
-  symlinks out. Serve an allowlist (`session.md`, `report.md`, `figures/*`,
-  plan and record JSON and Markdown), never `.env`, `runs/.cache/` or
-  `tuning/`.
-- **Keys.** No response ever contains a key or any part of one. `POST
-  /api/keys` writes through `agent/secrets.save_env_values` to the same file
-  the CLI uses (`default_env_file()`). It refuses a value containing
-  whitespace and saves nothing when one value is refused, as `ask_for_keys`
-  does. The page clears the fields after saving and stores nothing in
-  `localStorage`. The server logs no request bodies. A saved key is used by
-  the next task without a restart and is added to redaction at once.
-
-## Pages
-
-- **Chat.** Request box; live task progress, as `Console` shows it; answer box
-  for clarifications; plan view with Approve, Revise and Reject; Stop; auto mode
-  switch, clearly marked when on; model and effort select; spend and limits.
-- **Sessions.** List; open one to read `session.md`, its task reports and
-  figures; resume it (refused with the reason if another process holds it).
-- **Keys.** One row per provider in the [model registry](../src/abc_harness/agent/model.py),
-  naming its models and the key it needs, set or not set, with where to get it
-  (`key_setup.WHERE`); Modal token id and secret; default model
-  (`ABC_HARNESS_MODEL`). The dashboard starts even with no model key. The chat
-  page then points to the Keys page.
-
-## Where the code goes
-
-- `src/abc_harness/interfaces/dashboard.py`: server, guards, routes, the
-  bridge between queues and the session loop. Split it before it passes about
-  600 lines (waku's single 100 KB module is the warning).
-- `src/abc_harness/interfaces/static/`: `index.html`, `style.css`, a few `.js`
-  files.
-- `interfaces/cli.py`: `dashboard` subcommand with `--port` (default 8765;
-  when it is busy, try the next 9), `--no-browser`, and the `chat` options that
-  apply (`--model`, `--runner`, `--auto`, the limits, `--runs-dir`). Print the
-  URL and open it with `webbrowser`.
-- Shared session wiring (model switching, budget, approver choice, `Spend`)
-  moves out of `_chat` so that `chat` and `dashboard` build the same turn.
-- Check that `uv_build` packs `static/` into the installed package, so that
-  `abc dashboard` from `install.sh` serves the page.
-- Each new module gets a row in the [module map](architecture.md#module-map).
-
-## Tests
-
-- Offline, in `make check` (`tests/test_dashboard.py`): start the server on
-  port 0 with a scripted model and a fake runner, as the existing chat tests
-  do, and drive it with `urllib`. Cover: a request runs and its events arrive
-  over SSE; a clarification is answered; approve, revise and reject record the
-  right decision; Stop ends the task with a report; a second request while one
-  runs is refused; resuming a session held by another process is refused;
-  keys are saved to a temporary `.env`, never returned, and a value with a
-  space saves nothing; a wrong `Host`, a foreign `Origin` and a non-JSON
-  `POST` are refused; `..` and paths outside `runs/` are refused.
-- The front end has no unit tests. After each step, drive the real page in a
-  browser once, end to end, with a real model and Docker.
-
-## Steps
-
-### Step 1: shared session logic
-
-Move the session loop and turn wiring so that a caller other than the
-terminal can drive them. Terminal behaviour and output stay exactly as
-before, and the existing chat tests pass unchanged.
-
-### Step 2: server and reading
-
-`abc dashboard` starts, opens the browser, and lists sessions with their
-`session.md`, reports and figures. Guards and file allowlist in place.
-
-### Step 3: chat in the page
-
-Request, live progress, clarification, approval, Stop, new and resume, auto
-mode, model and effort.
-
-### Step 4: keys page
-
-As [Keys](#guards) and [Pages](#pages) describe.
+The live acceptance in [M9](development-plan.md#m9-dashboard): the real page
+in a browser, with a real model, runs a SimBlock task on Docker through
+clarification, approval and report; Stop removes the task's containers and
+keeps its report; a session open in `chat` cannot be resumed from the page; a
+key saved on the page is used by the next task and never appears in a
+response, the trace or the page. On 2026-12-07 the page ran a SimBlock request
+on Docker with `deepseek-flash` through clarification to the plan; the
+approval, the run, Stop and the rest were not done live.

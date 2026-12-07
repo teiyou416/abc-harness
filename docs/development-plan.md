@@ -113,7 +113,7 @@ All four passed. Live equality on 2026-11-25 (SimBlock's wall-clock line and the
 
 The maintainer dropped the standalone MVP demonstration on 2026-11-25. Tuning tasks C1 (BlockSim) and C2 (SimBlock) cover the planned selfish-mining comparison. [Tuning records](test/tuning.md)
 
-## M7: Lightweight harness
+## M7: Lightweight harness (done 2026-11-25)
 
 **Acceptance**
 
@@ -122,7 +122,7 @@ The maintainer dropped the standalone MVP demonstration on 2026-11-25. Tuning ta
 - Tuning: step 1 (`tune-20261125-135447`) mean 9.6, 0.6 tool errors, $0.43 per task, against 9.6 and $0.51; step 2 (`tune-20261125-145750`, with C1 and C2 from the rerun `tune-20261125-161158`) mean 9.4, 0.2 tool errors, $0.42 per task.
 - **Not verified:** a deliberately wrong selfish-mining strategy failing a validation check the agent wrote; the isolated cost of agent-selected pilots. Later tuning exercised steps 3 and 4. [Run record](test/tuning.md#tune-20261125-174625)
 
-## M7.1: Validation check scripts
+## M7.1: Validation check scripts (done 2026-11-25)
 
 **Acceptance.** Offline tests reproduced the old mean-within-tolerance verdict using a script. A script exiting 1 blocked configuration runs and recorded its reason; an old plan loads as legacy. Live scripts subsequently ran in tuning. Testing a deliberately incorrect strategy remains open. [Run record](test/tuning.md#tune-20261125-174625)
 
@@ -131,8 +131,8 @@ The maintainer dropped the standalone MVP demonstration on 2026-11-25. Tuning ta
 
 The agent chooses when to run a batch, stop, request a follow-up plan, or analyze selected saved runs. A local Docker comparison replayed the same scripted tool calls on `b9ec89b` and the new implementation. Both ran six SimBlock simulations across two approved fixture plans. The agent changed the metric script for plan B and then revised one B measurement. Final metric values matched. There were 16 metric computations before and 7 after. One run per version took 7.07 s and 5.53 s respectively. Modal timing and live model choices were not measured.
 
-## M8: Experiment index and resuming a chat session
+## M8: Experiment index and resuming a chat session (done 2026-12-07)
 
 **Work item 1, experiment index (merged into `dev` 2026-12-06).** Offline (`tests/test_experiment_index.py`): the index is rebuilt from a runs folder holding a kept task with a failed run, a chat reply, a rejected plan, a crashed session without `session.md`, a session without a recorded kind, and a tuning run that does not appear; deleting the index and rebuilding gives the same rows, and deleting a task folder removes its rows; `query_experiments` answers a query over the JSON columns, refuses `INSERT`, `DELETE`, `ATTACH`, pragmas and two statements, and caps rows and time; `sessions/` reads a kept task of another session and refuses `..`, `session.md`, `replies/`, `tuning/` and `.cache/`. **Not verified:** a real model answering from an earlier session's result (acceptance 3).
 
-**Work item 2, resume (merged into `dev` 2026-12-06).** Offline (`tests/test_chat_resume.py`): a session with one kept task and one chat reply is resumed; the session summary names both, the kept task is readable under `previous/<task_id>/`, a new kept task is numbered `02-`, the folder keeps its name, the trace keeps its old events and gets the new ones, and `session.md` keeps the earlier requests word for word with the new ones after them and the right counts; an active session, an `ask` session, a tuning run and a `session.md` without its counts are refused and nothing is written; an `unknown` session resumes and becomes a chat session; a crashed session gets `session.md` from the trace first; `/resume` lists the sessions, and a refused choice leaves the current session open. **Not verified:** resuming a real session with a real model (acceptance 6).
+**Work item 2, resume (merged into `dev` 2026-12-07).** Offline (`tests/test_chat_resume.py`): a session with one kept task and one chat reply is resumed; the session summary names both, the kept task is readable under `previous/<task_id>/`, a new kept task is numbered `02-`, the folder keeps its name, the trace keeps its old events and gets the new ones, and `session.md` keeps the earlier requests word for word with the new ones after them and the right counts; an active session, an `ask` session, a tuning run and a `session.md` without its counts are refused and nothing is written; an `unknown` session resumes and becomes a chat session; a crashed session gets `session.md` from the trace first; `/resume` lists the sessions, and a refused choice leaves the current session open. **Not verified:** resuming a real session with a real model (acceptance 6).

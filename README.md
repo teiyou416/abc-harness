@@ -77,8 +77,8 @@ With 300 nodes, does a 30 s block interval produce more orphans than 600 s?
 The agent may ask you to clarify, then shows a plan. Press Enter to approve it,
 type `revise` to say what should change, or `reject` to stop. After the runs,
 it answers in the chat. Type `/help` for the chat commands, and `/exit` or
-Ctrl-D to leave. `abc chat --resume` lists your earlier chat sessions and
-continues the one you pick.
+Ctrl-D to leave. `abc chat --resume` shows your earlier chat sessions; pick one
+with the arrow keys and Enter, or leave with Esc.
 
 Each chat (or `ask`) gets a folder under `runs/`, named by date and topic.
 Its `session.md` lists every question with its answer; each experiment that

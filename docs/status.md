@@ -51,7 +51,7 @@ history.
   it with `query_experiments` (one read-only `SELECT`) and reads a kept task of
   any session under `sessions/`. A session's trace records its kind.
 - `chat --resume` and `/resume` continue an earlier chat session (kind `chat`
-  or `unknown`) in its own folder; `session.md` keeps its earlier requests as
+  or `unknown`, picked with the arrow keys on a terminal) in its own folder; `session.md` keeps its earlier requests as
   written. It is written as each request ends, and `abc-harness results` or
   the next resume adds a request a crash cut off, as `unfinished`.
 - Fourteen models in the [model registry](../src/abc_harness/agent/model.py)
@@ -93,7 +93,8 @@ history.
 - Two acceptance checks have run only with test doubles: a deliberately
   omitted run reported as missing, and a task stopped by a limit (time,
   calls, or cloud spend) on the Modal runner.
-- The harness has run only on macOS with Apple silicon and Docker Desktop.
+- The harness has run only on macOS with Apple silicon and Docker Desktop;
+  CI also runs the offline checks on Ubuntu 24.04.
 - Docker Desktop's default memory fits a PDF parse or a simulation run, not
   both at once; raise it as [Limits](project-spec.md#limits) says.
 - MinerU quality was measured on two arXiv papers only.

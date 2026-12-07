@@ -34,9 +34,9 @@ change to the one file that covers it. This folder holds those files.
 - [test/tuning.md](test/tuning.md): the tuning runs, the baseline and every run after a change, to compare prompts and architecture.
 - [test/testset_1.md](test/testset_1.md): the tasks tuning runs use from now on (questions, parameter tasks, code tasks) and how each kind is scored.
 
-## Open work lists
+## Examples
 
-- [doc-audit-2026-12-07.md](doc-audit-2026-12-07.md): doc fixes found by the audit of 2026-12-07; deleted when the list is done.
+- [examples/prompts/common-ancestor-reproduction.md](../examples/prompts/common-ancestor-reproduction.md): chat prompts that ask the agent to reproduce one experiment of the Common Ancestor paper.
 
 ## The rulebook
 

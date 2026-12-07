@@ -6,14 +6,25 @@ import http.client
 import json
 import shutil
 import threading
+import time
 
 import pytest
 from doubles.fake_runner import FakeRunner
-from doubles.scripted_model import ScriptedModel, run_last_proposed, text_turn, tool_turn, write_metrics
+from doubles.scripted_model import (
+    ScriptedModel,
+    last_tool_result,
+    run_last_proposed,
+    text_turn,
+    tool_turn,
+    write_metrics,
+)
 from test_literature import blocksim_plan
 
 from abc_harness.agent.session import ChatSession
 from abc_harness.interfaces.dashboard import Dashboard, bind
+from abc_harness.interfaces.page_chat import PageChat
+from abc_harness.interfaces.session_loop import AUTO_MODE, ChatSetup
+from abc_harness.planning.approval import read_decisions
 
 
 def experiment(answer="The 60 s delay raised the stale rate."):
@@ -177,3 +188,232 @@ def test_every_response_is_redacted(runs, served):
     client = served(Dashboard(runs, lambda s: s.replace("sk-secret-value-123", "[REDACTED]")))
     _, _, body = client.get(f"/api/sessions/{session.name}/{task.name}/report.md")
     assert b"sk-secret" not in body and b"[REDACTED]" in body
+
+
+# The chat in the page. The chat loop runs on the test's main thread, as it does in `abc-harness dashboard`, so
+# Stop's SIGINT reaches it; a driver thread plays the page over HTTP and quits the chat when it is done.
+
+
+def wait_for(client, predicate, timeout=10.0):
+    end = time.monotonic() + timeout
+    while True:
+        _, state = client.json("GET", "/api/state")
+        if predicate(state):
+            return state
+        if time.monotonic() > end:
+            raise AssertionError(f"timed out waiting; the last state was {state}")
+        time.sleep(0.02)
+
+
+def idle(state):
+    return state["session"] is not None and not state["busy"]
+
+
+def pending(kind):
+    return lambda state: (state["pending"] or {}).get("kind") == kind
+
+
+def drive(tmp_path, model, script, runner=None, auto=False, runs=None):
+    """Run `script(client, chat)` against a dashboard whose chat loop runs here; return the chat."""
+    setup = ChatSetup(model, runner or FakeRunner(), key=lambda _name: None, literature=None, redact=lambda s: s,
+                      library_dir=None, skills_dir=tmp_path / "skills", time_limit_seconds=600, llm_call_limit=50,
+                      cloud_limit_usd=3.0, auto={"on": auto})  # fmt: skip
+    runs = runs or tmp_path / "runs"
+    chat = PageChat(setup, lambda resume=None: ChatSession(runs, resume=resume), ("scripted-model", "high"))
+    server = bind(Dashboard(runs, lambda s: s, chat), 0)
+    threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
+    client = Client(server.port)
+    errors = []
+
+    def driver():
+        try:
+            wait_for(client, idle)
+            script(client, chat)
+        except BaseException as e:  # noqa: BLE001 - re-raised on the main thread
+            errors.append(e)
+        finally:
+            if chat.in_turn:  # never leave the loop waiting
+                chat.stop_asked = True
+                chat.stop_task()
+            chat.quit()
+
+    thread = threading.Thread(target=driver, daemon=True)
+    thread.start()
+    try:
+        assert chat.run() == 0
+    finally:
+        thread.join(10)
+        server.shutdown()
+        server.server_close()
+    if errors:
+        raise errors[0]
+    return chat
+
+
+def events(client, until, timeout=10.0):
+    """Read the event stream from its start until `until(item)`; return the items read."""
+    connection = http.client.HTTPConnection("127.0.0.1", client.port, timeout=timeout)
+    connection.request("GET", "/api/events", headers={"Host": client.host})
+    response = connection.getresponse()
+    assert response.status == 200 and response.getheader("Content-Type").startswith("text/event-stream")
+    items = []
+    try:
+        while True:
+            line = response.fp.readline().decode()
+            if line.startswith("data: "):
+                items.append(json.loads(line[6:]))
+                if until(items[-1]):
+                    return items
+    finally:
+        connection.close()
+
+
+def decisions(session_dir):
+    return [json.loads(line)["decision"] for line in (session_dir / "trace.jsonl").read_text().splitlines()
+            if '"plan_decision"' in line]  # fmt: skip
+
+
+def test_a_request_runs_through_approval_and_its_output_arrives_over_sse(tmp_path):
+    def script(client, chat):
+        assert client.json("POST", "/api/request", {"text": "Run it."})[0] == 200
+        plan = wait_for(client, pending("plan"))["pending"]
+        assert "Plan:" in plan["plan"]
+        status, body = client.json("POST", "/api/request", {"text": "Another."})
+        assert status == 409 and "running" in body["error"]  # one request at a time
+        assert client.json("POST", "/api/answer", {"id": "wrong", "decision": "approve"})[0] == 409
+        assert client.json("POST", "/api/answer", {"id": plan["id"], "decision": "approve"})[0] == 200
+        wait_for(client, idle)
+        lines = [i["text"] for i in events(client, lambda i: "Run statistics" in i.get("text", "")) if i["type"] == "line"]
+        assert lines[1] == "› Run it." and any("approved" in line for line in lines)
+
+    chat = drive(tmp_path, ScriptedModel(experiment()), script)
+    (turn,) = chat.loop.session.turns
+    assert turn.status == "completed" and read_decisions(turn.folder / "record")[-1].decided_by == "researcher"
+
+
+def test_a_question_is_answered_from_the_page(tmp_path):
+    model = ScriptedModel([tool_turn("ask_researcher", {"question": "Which delay?"}),
+                           lambda messages: text_turn(f"You said {last_tool_result(messages)['content']}")])  # fmt: skip
+
+    def script(client, chat):
+        client.json("POST", "/api/request", {"text": "Plan something."})
+        prompt = wait_for(client, pending("question"))["pending"]
+        assert prompt["question"] == "Which delay?"
+        client.json("POST", "/api/answer", {"id": prompt["id"], "answer": "60 seconds"})
+        wait_for(client, idle)
+
+    chat = drive(tmp_path, model, script)
+    assert "60 seconds" in chat.loop.session.turns[0].summary
+
+
+def test_revise_and_reject_record_the_researchers_decision(tmp_path):
+    model = ScriptedModel([tool_turn("propose_plan", blocksim_plan()), write_metrics("blocksim"), run_last_proposed,
+                           tool_turn("propose_plan", blocksim_plan()), run_last_proposed, text_turn("Not run.")])  # fmt: skip
+
+    def script(client, chat):
+        client.json("POST", "/api/request", {"text": "Run it."})
+        plan = wait_for(client, pending("plan"))["pending"]
+        status, body = client.json("POST", "/api/answer", {"id": plan["id"], "decision": "revise"})
+        assert status == 400 and "comment" in body["error"]
+        assert client.json("POST", "/api/answer", {"id": plan["id"], "decision": "maybe"})[0] == 400
+        client.json("POST", "/api/answer", {"id": plan["id"], "decision": "revise", "comment": "Use 5 seeds."})
+        second = wait_for(client, lambda s: pending("plan")(s) and s["pending"]["id"] != plan["id"])["pending"]
+        client.json("POST", "/api/answer", {"id": second["id"], "decision": "reject", "comment": "Not now."})
+        wait_for(client, idle)
+
+    chat = drive(tmp_path, model, script)
+    assert decisions(chat.loop.session.dir) == ["revise", "reject"]
+
+
+def test_auto_mode_from_the_page_approves_without_a_prompt(tmp_path):
+    def script(client, chat):
+        assert client.json("POST", "/api/settings", {"auto": "yes"})[0] == 400
+        client.json("POST", "/api/settings", {"auto": True})
+        assert client.json("GET", "/api/state")[1]["auto"] is True
+        client.json("POST", "/api/request", {"text": "Run it."})
+        wait_for(client, lambda s: idle(s) and s["session"]["tasks"])
+
+    chat = drive(tmp_path, ScriptedModel(experiment()), script)
+    (turn,) = chat.loop.session.turns
+    assert read_decisions(turn.folder / "record")[-1].decided_by == AUTO_MODE
+
+
+def test_stop_ends_the_running_task_with_its_report_and_the_chat_goes_on(tmp_path):
+    started, released = threading.Event(), threading.Event()
+
+    def slow(run_id, workdir):
+        started.set()
+        while not released.is_set():
+            time.sleep(0.02)  # Stop's SIGINT interrupts this on the main thread
+
+    runner = FakeRunner(inspect=slow)
+    model = ScriptedModel([*experiment()[:3], text_turn("Still here.")])
+
+    def script(client, chat):
+        assert client.json("POST", "/api/stop", {})[0] == 409  # nothing runs yet
+        client.json("POST", "/api/request", {"text": "Run it."})
+        plan = wait_for(client, pending("plan"))["pending"]
+        client.json("POST", "/api/answer", {"id": plan["id"], "decision": "approve"})
+        assert started.wait(10)
+        assert client.json("POST", "/api/stop", {})[0] == 200
+        wait_for(client, idle)
+        client.json("POST", "/api/request", {"text": "Are you there?"})
+        wait_for(client, lambda s: idle(s) and len(s["session"]["tasks"]) == 2)
+
+    try:
+        chat = drive(tmp_path, model, script, runner=runner)
+    finally:
+        released.set()
+    stopped, after = chat.loop.session.turns
+    assert stopped.status == "failed" and "interrupted" in stopped.stop_reason
+    assert (stopped.folder / "report.md").exists() and runner.cleanups == [stopped.task_id]
+    assert after.status == "not_executed"
+    assert any("Stopped the task" in i.get("text", "") for i in chat.log)
+
+
+def test_new_and_resume_from_the_page(tmp_path):
+    runs = tmp_path / "runs"
+    held = ChatSession(runs)  # another harness holds this session open
+    held.run_turn("Hello?", ScriptedModel([text_turn("Hi.")]), FakeRunner(), lambda q: "", lambda p: ("approve", ""))
+    ended = ChatSession(runs)
+    ended.run_turn("Earlier?", ScriptedModel([text_turn("Yes.")]), FakeRunner(), lambda q: "", lambda p: ("approve", ""))
+    ended_name = ended.close().name
+
+    def script(client, chat):
+        first = client.json("GET", "/api/state")[1]["session"]["id"]
+        status, body = client.json("POST", "/api/session", {"action": "resume", "folder": held.dir.name})
+        assert status == 409 and "open in a running harness" in body["error"]
+        assert client.json("GET", "/api/state")[1]["session"]["id"] == first  # still open
+        assert client.json("POST", "/api/session", {"action": "new"})[0] == 200
+        assert client.json("GET", "/api/state")[1]["session"]["id"] != first
+        assert client.json("POST", "/api/session", {"action": "resume", "folder": ended_name})[0] == 200
+        session = client.json("GET", "/api/state")[1]["session"]
+        assert session["folder"] == ended_name and session["resumed"] == 1
+
+    try:
+        drive(tmp_path, ScriptedModel([]), script, runs=runs)
+    finally:
+        held.close()
+
+
+def test_a_model_without_its_key_is_refused_and_named(tmp_path):
+    def script(client, chat):
+        status, body = client.json("POST", "/api/settings", {"model": "claude-opus-5-5"})
+        assert status == 409 and "ANTHROPIC_API_KEY" in body["error"]
+        assert client.json("POST", "/api/settings", {"model": "no-such-model"})[0] == 400
+        assert client.json("GET", "/api/state")[1]["model"] == "scripted-model"
+
+    drive(tmp_path, ScriptedModel([]), script)
+
+
+def test_without_a_model_a_request_says_what_is_missing(tmp_path):
+    def script(client, chat):
+        chat.setup.model = None
+        chat.wanted = ("deepseek-flash", "high")
+        assert client.json("GET", "/api/state")[1]["model_ready"] is False
+        client.json("POST", "/api/request", {"text": "Hello?"})
+        wait_for(client, idle)
+        assert any("DEEPSEEK_API_KEY" in i.get("text", "") for i in chat.log)
+
+    chat = drive(tmp_path, ScriptedModel([]), script)
+    assert chat.loop.session.turns == []

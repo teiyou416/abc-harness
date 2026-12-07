@@ -1,4 +1,5 @@
-"""`abc-harness dashboard`: a local web page that reads the sessions in runs/, next to the terminal.
+"""`abc-harness dashboard`: a local web page next to the terminal that does what `chat` does and reads the
+sessions in runs/. This module is the server; `page_chat.PageChat` is the chat session it drives.
 
 The server listens on 127.0.0.1 only and has no accounts (docs/dashboard.md). Its guards: a request whose Host
 is not the dashboard's own is refused, which stops DNS rebinding; a POST from another origin, or without a JSON
@@ -28,9 +29,10 @@ from abc_harness.execution import record
 from abc_harness.execution.experiment_index import session_rows
 from abc_harness.execution.sessions import SESSION_FILE
 from abc_harness.interfaces.console import folder_summary
+from abc_harness.interfaces.page_chat import PageChat, Refused
 
 STATIC = Path(__file__).parent / "static"
-STATIC_FILES = ("index.html", "style.css", "app.js", "markdown.js", "sessions.js")
+STATIC_FILES = ("index.html", "style.css", "app.js", "markdown.js", "sessions.js", "chat.js")
 DEFAULT_PORT, PORT_TRIES = 8765, 10  # when the port is busy, try the next 9
 MAX_BODY = 1 << 20
 # What the page may load: its own files and nothing else. The page has no inline script or style.
@@ -48,22 +50,21 @@ SESSION_FILES = (
     re.compile(r"(?P<task>[^/]+)/record/(?:(?:plans|code)/)?[^/]+\.(?:json|jsonl|md|toml|diff)"),
 )
 TEXT_TYPES = {".md", ".json", ".jsonl", ".toml", ".diff", ".py"}
-
-
-class Refused(Exception):
-    """A request the dashboard will not serve: its HTTP status and the reason, which the page shows."""
-
-    def __init__(self, status: HTTPStatus, reason: str) -> None:
-        super().__init__(reason)
-        self.status = status
+PING_SECONDS = 15  # a comment line on a quiet event stream, so a closed page is noticed
 
 
 class Dashboard:
     """What the server serves. `redact` scrubs keys from everything sent to the browser."""
 
-    def __init__(self, runs_root: Path, redact: Callable[[str], str]) -> None:
+    def __init__(self, runs_root: Path, redact: Callable[[str], str], chat: PageChat | None = None) -> None:
         self.runs_root = runs_root
         self.redact = redact
+        self.chat = chat
+
+    def chat_or_refuse(self) -> PageChat:
+        if self.chat is None:
+            raise Refused(HTTPStatus.NOT_FOUND, "this dashboard has no chat")
+        return self.chat
 
     # Reading the sessions in runs/
 
@@ -176,6 +177,8 @@ class Handler(BaseHTTPRequestHandler):
             pass
         except (ValueError, OSError) as e:  # a path the file system refuses, such as one with a NUL
             self._send_json({"error": f"cannot serve this: {e}"}, HTTPStatus.BAD_REQUEST)
+        except Exception as e:  # noqa: BLE001 - the page shows the error instead of waiting for an answer
+            self._send_json({"error": f"the dashboard failed: {e!r}"}, HTTPStatus.INTERNAL_SERVER_ERROR)
 
     def _guard(self, post: bool) -> None:
         if self.headers.get("Host") not in self.server.hosts:
@@ -210,6 +213,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_static(path.removeprefix("/static/"))
         if path == "/api/sessions":
             return self._send_json(app.sessions())
+        if path == "/api/state":
+            return self._send_json(app.chat_or_refuse().state())
+        if path == "/api/events":
+            return self._send_events(app.chat_or_refuse())
         parts = path.split("/")
         if len(parts) == 4 and parts[:3] == ["", "api", "sessions"]:
             return self._send_json(app.session(parts[3]))
@@ -220,7 +227,37 @@ class Handler(BaseHTTPRequestHandler):
         raise Refused(HTTPStatus.NOT_FOUND, f"no such page: {path}")
 
     def _post(self, path: str, body: dict[str, Any]) -> dict[str, Any]:
-        raise Refused(HTTPStatus.NOT_FOUND, f"no such action: {path}")
+        actions: dict[str, Callable[[], dict[str, Any]]] = {
+            "/api/request": lambda: self.server.app.chat_or_refuse().request(body),
+            "/api/answer": lambda: self.server.app.chat_or_refuse().answer(body),
+            "/api/stop": lambda: self.server.app.chat_or_refuse().stop(),
+            "/api/session": lambda: self.server.app.chat_or_refuse().session(body),
+            "/api/settings": lambda: self.server.app.chat_or_refuse().settings(body),
+        }
+        if path not in actions:
+            raise Refused(HTTPStatus.NOT_FOUND, f"no such action: {path}")
+        return actions[path]()
+
+    def _send_events(self, chat: PageChat) -> None:
+        """Server-sent events: every output item after the one the page saw last, then each new one."""
+        try:
+            seen = int(self.headers.get("Last-Event-ID") or 0)
+        except ValueError:
+            seen = 0
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        redact = self.server.app.redact
+        while True:
+            items = chat.since(seen, PING_SECONDS)
+            text = "".join(f"id: {item['seq']}\ndata: {redact(json.dumps(item, ensure_ascii=False))}\n\n"
+                           for item in items) or ": ping\n\n"  # fmt: skip
+            self.wfile.write(text.encode())
+            self.wfile.flush()
+            if items:
+                seen = items[-1]["seq"]
 
     def _send_static(self, name: str) -> None:
         if name not in STATIC_FILES:
@@ -249,7 +286,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
-def serve(app: Dashboard, port: int = DEFAULT_PORT, open_browser: bool = True, write: Callable[[str], None] = print) -> int:
+def serve(app: Dashboard, port: int = DEFAULT_PORT, open_browser: bool = True,
+          write: Callable[[str], None] = lambda text: print(text, flush=True)) -> int:
     """Serve the page until Ctrl-C. The server runs in a daemon thread; the main thread waits."""
     try:
         server = bind(app, port)
@@ -257,15 +295,18 @@ def serve(app: Dashboard, port: int = DEFAULT_PORT, open_browser: bool = True, w
         write(f"error: {e}")
         return 2
     threading.Thread(target=server.serve_forever, name="dashboard", daemon=True).start()
-    write(f"ABC Harness dashboard: {server.url} (only this machine can open it). Ctrl-C quits.")
+    write(f"ABC Harness dashboard: {server.url} (only this machine can open it).")
+    write("Ctrl-C here stops a running task; with none running it quits.")
     if open_browser:
         webbrowser.open(server.url)
     try:
+        if app.chat is not None:
+            return app.chat.run()
         while True:
             time.sleep(0.5)
     except KeyboardInterrupt:
-        write("Bye.")
+        return 0
     finally:
         server.shutdown()
         server.server_close()
-    return 0
+        write("Bye.")

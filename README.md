@@ -88,7 +88,7 @@ ran has a folder in it with `report.md` (the results), `figures/`, and
 | Command | What it does |
 |---|---|
 | `abc chat` | a chat session; one task per request (`--resume` continues an earlier one) |
-| `abc dashboard` | a local web page: your sessions, their reports and figures |
+| `abc dashboard` | the chat as a local web page, next to the terminal; also reads your sessions, reports and figures |
 | `abc ask "<question>"` | one question, then exit |
 | `abc results` | rebuild the list of sessions in `runs/README.md` and the experiment index |
 | `abc export runs/<session>/<task>` | package a task's simulator source to send to someone |

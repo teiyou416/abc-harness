@@ -184,6 +184,14 @@ def build_parser() -> argparse.ArgumentParser:
     chat.add_argument("--resume", nargs="?", const="", metavar="SESSION_FOLDER",
                       help="continue an earlier chat session in its own folder: lists the recent ones to pick "
                            "from, or takes the session folder's name")  # fmt: skip
+    dashboard = sub.add_parser("dashboard", help="a local web page next to the terminal: chat with the agent and "
+                                                 "read the sessions in runs/")  # fmt: skip
+    agent_options(dashboard)
+    dashboard.add_argument("--port", type=int, default=8765,
+                           help="where to listen on 127.0.0.1 (default: 8765; if busy, the next free of 9 more)")  # fmt: skip
+    dashboard.add_argument("--no-browser", action="store_true", help="do not open the page in the browser")
+    dashboard.add_argument("--auto", action="store_true",
+                           help="start in auto mode: approve every plan without asking you; the page can turn it off")  # fmt: skip
     for p in (ask, chat):
         p.add_argument("--auto", action="store_true",
                        help="auto mode: approve every plan without asking you; the plan is still shown, and its "
@@ -191,12 +199,6 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--keep-replies", action="store_true",
                        help="keep the record of a task that runs no plan (normally only kept tasks stay): for "
                             "finding out why an answer went wrong")  # fmt: skip
-    dashboard = sub.add_parser("dashboard", help="a local web page next to the chat: read the sessions in runs/")
-    dashboard.add_argument("--port", type=int, default=8765,
-                           help="where to listen on 127.0.0.1 (default: 8765; if busy, the next free of 9 more)")  # fmt: skip
-    dashboard.add_argument("--no-browser", action="store_true", help="do not open the page in the browser")
-    dashboard.add_argument("--runs-dir", type=Path, default=Path("runs"), help="where session folders go")
-    dashboard.add_argument("--env-file", type=Path, help=ENV_FILE_HELP)
     tune = sub.add_parser("tune", help="run the tuning tasks unattended, judge each answer, and sum up the metrics; "
                                        "the script approves every first plan itself")  # fmt: skip
     tune.add_argument("--tasks", type=Path, default=Path("examples/tuning/testset_1.toml"))
@@ -294,6 +296,39 @@ def _chat(
             return 2
     return run_chat(new_session, turn, read, show_answers=args.quiet, models=setup.models, limits=setup.limits,
                     judge=judge, skills=skills, spend=spend, auto=setup.auto, first=first, choose=choose)  # fmt: skip
+
+
+def _dashboard(args: argparse.Namespace) -> int:
+    """The dashboard starts without the model's key or the Modal token: the page says what is missing, and a
+    request makes the model and the runner once they are there."""
+    from abc_harness.agent.session import ChatSession
+    from abc_harness.interfaces.dashboard import Dashboard, serve
+    from abc_harness.interfaces.page_chat import PageChat
+    from abc_harness.literature import HttpFetcher, Literature
+
+    secrets = Secrets.load(args.env_file, names=(*API_KEY_NAMES, *MODAL_TOKEN_NAMES, S2_KEY, MODEL_SETTING,
+                                                 EFFORT_SETTING, RUNNER_SETTING))  # fmt: skip
+    key = _key_lookup(secrets)
+    try:
+        name, effort = default_model(args, secrets)
+    except ValueError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    try:
+        model = make_model(name, effort, key)
+    except ModelUnavailable:
+        model = None
+    try:
+        runner = make_runner(args)
+    except (RunnerError, ValueError):
+        runner = None
+    literature = Literature(HttpFetcher(), secrets.get(S2_KEY) if secrets.has(S2_KEY) else None)
+    setup = ChatSetup(model, runner, key, literature, secrets.redact, args.library, args.skills_dir,
+                      args.time_limit_seconds, args.llm_call_limit, args.cloud_limit_usd,
+                      auto={"on": args.auto})  # fmt: skip
+    chat = PageChat(setup, lambda resume=None: ChatSession(args.runs_dir, resume=resume), (name, effort),
+                    make_runner=lambda: make_runner(args))  # fmt: skip
+    return serve(Dashboard(args.runs_dir, secrets.redact, chat), args.port, open_browser=not args.no_browser)
 
 
 def _tune(
@@ -597,10 +632,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "dashboard":
-        from abc_harness.interfaces.dashboard import Dashboard, serve
-
-        secrets = Secrets.load(args.env_file, names=(*API_KEY_NAMES, *MODAL_TOKEN_NAMES, S2_KEY))
-        return serve(Dashboard(args.runs_dir, secrets.redact), args.port, open_browser=not args.no_browser)
+        return _dashboard(args)
 
     if args.command == "trace":
         from abc_harness.execution import record

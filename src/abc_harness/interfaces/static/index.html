@@ -7,17 +7,45 @@
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/markdown.js" defer></script>
   <script src="/static/app.js" defer></script>
+  <script src="/static/chat.js" defer></script>
   <script src="/static/sessions.js" defer></script>
 </head>
 <body>
   <header>
     <h1>ABC Harness</h1>
     <nav id="tabs">
+      <button type="button" data-tab="chat">Chat</button>
       <button type="button" data-tab="sessions">Sessions</button>
     </nav>
     <span id="spend"></span>
   </header>
   <main>
+    <section id="chat" class="tab" hidden>
+      <div class="bar">
+        <span id="session-label" class="muted"></span>
+        <button type="button" id="new-session">New session</button>
+        <label>Model <select id="model"></select></label>
+        <label>Effort <select id="effort"></select></label>
+        <label class="auto"><input type="checkbox" id="auto"> Auto mode</label>
+        <span id="limits" class="muted"></span>
+      </div>
+      <div id="auto-banner" class="banner warn" hidden>Auto mode is on: every plan is approved without asking you, and its record and report say so.</div>
+      <div id="problem" class="banner" hidden></div>
+      <div id="log" aria-live="polite"></div>
+      <div id="status" hidden></div>
+      <div id="prompt" hidden>
+        <div id="prompt-body"></div>
+        <textarea id="prompt-text" rows="3"></textarea>
+        <div class="buttons" id="prompt-buttons"></div>
+      </div>
+      <form id="request-form">
+        <textarea id="request" rows="3" placeholder="A research request. Enter sends; Shift+Enter adds a line."></textarea>
+        <div class="buttons">
+          <button type="submit" class="primary" id="send">Send</button>
+          <button type="button" class="danger" id="stop" hidden>Stop</button>
+        </div>
+      </form>
+    </section>
     <section id="sessions" class="tab" hidden>
       <div class="split">
         <aside>

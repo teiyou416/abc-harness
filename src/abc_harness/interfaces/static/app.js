@@ -60,5 +60,7 @@ const App = (() => {
     show(views[first] ? first : document.querySelector("#tabs button").dataset.tab);
   });
 
-  return { api, el, notice, show, view };
+  const hasView = (name) => name in views;
+
+  return { api, el, notice, show, view, hasView };
 })();

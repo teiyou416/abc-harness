@@ -55,8 +55,9 @@ browser ──HTTP/SSE── server threads ──queues── main thread: chat
   its containers and writes its report. That is why the loop runs on the main
   thread. Ctrl-C in the dashboard's terminal stops a running task the same way;
   with no task running it closes the session and quits.
-- **Live output.** The `on_event` callback forwards each trace event, and the
-  loop's text output (its `write`), to the page over SSE. Everything sent to
+- **Live output.** The `on_event` callback feeds a `Console`, as in the
+  terminal; its lines, its status line and the loop's text output go to the
+  page over SSE, so the page says what the terminal says. Everything sent to
   the browser passes through the same `redact` as the trace.
 - **One active session per dashboard.** New, resume and stop act on that
   session. Other sessions can only be read.
@@ -77,7 +78,8 @@ artifacts.
 | `POST /api/session` | `{action: "new"}` or `{action: "resume", folder}` |
 | `POST /api/settings` | `{auto}`, `{model}`, `{effort}` for the following tasks |
 | `GET /api/sessions` | sessions in `runs/` (as `resumable_sessions` and the experiment index list them) |
-| `GET /api/sessions/<folder>/...` | `session.md`, a task's `report.md`, `figures/*`, plan and trace summary |
+| `GET /api/sessions/<folder>/...` | `session.md`, a task's `report.md`, `figures/*`, plan and record files |
+| `GET /api/summary/<folder>/<task>` | a kept task's run statistics, as the terminal prints them |
 | `GET /api/keys` | per provider key and the Modal token: set or not set; the default model |
 | `POST /api/keys` | `{values: {NAME: value}, default_model}` |
 
@@ -117,9 +119,10 @@ artifacts.
 
 ## Where the code goes
 
-- `src/abc_harness/interfaces/dashboard.py`: server, guards, routes, the
-  bridge between queues and the session loop. Split it before it passes about
-  600 lines (waku's single 100 KB module is the warning).
+- `src/abc_harness/interfaces/dashboard.py`: server, guards, routes. The
+  bridge between queues and the session loop is `page_chat.py`. Split a module
+  before it passes about 600 lines (waku's single 100 KB module is the
+  warning).
 - `src/abc_harness/interfaces/static/`: `index.html`, `style.css`, a few `.js`
   files.
 - `interfaces/cli.py`: `dashboard` subcommand with `--port` (default 8765;
@@ -158,6 +161,8 @@ Done: `abc dashboard` starts, opens the browser, and lists sessions with their
 `session.md`, reports and figures. Guards and file allowlist in place.
 
 ### Step 3: chat in the page
+
+Done, except the live check with a real model on Docker.
 
 Request, live progress, clarification, approval, Stop, new and resume, auto
 mode, model and effort.

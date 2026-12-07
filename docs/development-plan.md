@@ -149,7 +149,7 @@ branch from `dev`:
 2. Server and reading: sessions, `session.md`, reports and figures; Host,
    Origin and file guards. Done.
 3. Chat in the page: request, live progress, clarification, approve, revise
-   and reject, Stop, new and resume, auto mode, model and effort.
+   and reject, Stop, new and resume, auto mode, model and effort. Done offline.
 4. Keys page: per provider key and Modal token, set or not set, default model.
 
 **Acceptance**

@@ -102,4 +102,5 @@ To change a key or the default model, edit `~/.abc/.env`.
 
 ## Develop
 
-To change the harness itself, clone the repository and read [AGENTS.md](AGENTS.md).
+To change the harness itself, clone the repository and read [AGENTS.md](AGENTS.md). A checkout uses the same
+`~/.abc` for keys, papers, skills and results as an installed harness, and holds only code.

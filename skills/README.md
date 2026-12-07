@@ -1,23 +1,25 @@
 # Skills
 
-A skill is your own instruction to the agent, kept in this folder: a preferred way of running an
+A skill is your own instruction to the agent, kept in `~/.abc/skills/`: a preferred way of running an
 experiment, a tone for answers, or settings and a method that must stay fixed. The harness's own rules
 stay as they are; a skill adds to them.
 
-Your skills are yours, like `papers/`: git ignores everything here except this guide and
-`example/`, a template the harness never loads.
+Your skills are yours, like your papers, so they live in `~/.abc` with them, never in the harness's
+code. This folder holds only this guide and `example/`, a template the harness never loads. The
+dashboard's Manage page creates and edits skills too.
 
 ## Create a skill
 
-1. Copy the template and name the folder after the skill:
+1. Copy the template (from `~/.abc/app/skills/example` once installed) and name the folder after the skill:
 
    ```bash
-   cp -r skills/example skills/fixed-sm-setup
+   mkdir -p ~/.abc/skills
+   cp -r skills/example ~/.abc/skills/fixed-sm-setup
    ```
 
    The name uses lowercase letters, digits, and hyphens, such as `formal-tone` or `fixed-sm-setup`.
 
-2. Edit `skills/fixed-sm-setup/SKILL.md`. It starts with front matter, then the instructions:
+2. Edit `~/.abc/skills/fixed-sm-setup/SKILL.md`. It starts with front matter, then the instructions:
 
    ```markdown
    ---

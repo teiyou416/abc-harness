@@ -125,7 +125,7 @@ A model's score of whether a finished task's final answer is supported by its re
 _Avoid_: evaluation, grade, review (a review is the researcher's decision on a plan)
 
 **Home folder**:
-The one folder holding everything the researcher keeps: `.env`, `prompts/`, `skills/`, `papers/` and `runs/`. It is `ABC_HOME`, which the `abc` launcher sets to `~/.abc`; without it, the checkout the harness runs from. Which folder a command runs from does not matter.
+The one folder holding everything the researcher keeps: `.env`, `prompts/`, `skills/`, `papers/` and `runs/`. It is `~/.abc` (or `ABC_HOME`), for an installed harness and a developer's checkout alike; which folder a command runs from does not matter. It is never inside the code: an installed harness's code is `~/.abc/app`.
 _Avoid_: working directory, data dir, workspace (that is a task's temporary folder)
 
 **Session folder**:

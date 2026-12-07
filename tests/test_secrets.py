@@ -203,11 +203,11 @@ def test_every_default_path_is_in_abc_home_wherever_the_command_runs(tmp_path, m
     assert cli.build_parser().parse_args(["clean"]).runs_dir == home / "runs"
 
 
-def test_abc_home_without_the_setting_is_the_checkout(monkeypatch):
+def test_abc_home_without_the_setting_is_dot_abc_in_the_home_directory(monkeypatch):
     from abc_harness.agent.secrets import abc_home
 
     monkeypatch.delenv("ABC_HOME")
-    assert (abc_home() / "src" / "abc_harness" / "__init__.py").is_file()
+    assert abc_home() == Path.home() / ".abc"
 
 
 def test_key_setup_creates_abc_home_when_saving(tmp_path, monkeypatch):

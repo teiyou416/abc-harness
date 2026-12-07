@@ -82,7 +82,7 @@ TUNE_AGENT = ("deepseek-flash", "high")  # the agent of the current tuning serie
 # The researcher's defaults in .env; the first-run key setup writes the model, and the dashboard's Manage page
 # either. --model and --effort override them.
 MODEL_SETTING, EFFORT_SETTING = "ABC_HARNESS_MODEL", "ABC_HARNESS_EFFORT"
-ENV_FILE_HELP = "file holding API keys (default: .env in ABC_HOME)"
+ENV_FILE_HELP = "file holding API keys (default: ~/.abc/.env)"
 RUNNER_SETTING, RUNNERS, DEFAULT_RUNNER = "ABC_HARNESS_RUNNER", ("docker", "modal"), "modal"
 MODAL_TOKEN_NAMES = ("MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET")
 # Developer mode: each task's ID when it starts and its run statistics when it ends. --dev turns it on for one
@@ -154,7 +154,7 @@ def build_parser() -> argparse.ArgumentParser:
     versions.add_argument("--out", type=Path, default=IMAGE_VERSIONS_DOC)
 
     def task_options(p: argparse.ArgumentParser) -> None:
-        p.add_argument("--runs-dir", type=Path, default=home / "runs", help="where session folders go (default: runs/ in ABC_HOME)")
+        p.add_argument("--runs-dir", type=Path, default=home / "runs", help="where session folders go (default: ~/.abc/runs)")
         p.add_argument("--time-limit-seconds", type=float, default=DEFAULT_TIME_LIMIT_SECONDS,
                        help="active runtime limit per task (default: 7200)")  # fmt: skip
         p.add_argument("--quiet", action="store_true",
@@ -188,9 +188,9 @@ def build_parser() -> argparse.ArgumentParser:
             p.set_defaults(model=fixed[0], effort=fixed[1])
         p.add_argument("--llm-call-limit", type=int, default=DEFAULT_LLM_CALL_LIMIT, help="per task")
         p.add_argument("--skills-dir", type=Path, default=home / "skills", metavar="DIR",
-                       help="your skills, one <name>/SKILL.md each (default: skills/ in ABC_HOME)")  # fmt: skip
+                       help="your skills, one <name>/SKILL.md each (default: ~/.abc/skills)")  # fmt: skip
         p.add_argument("--library", type=Path, default=home / "papers", metavar="DIR",
-                       help="the local library: PDFs the agent may open; name a paper in your request to have it read (default: papers/ in ABC_HOME)")  # fmt: skip
+                       help="the local library: PDFs the agent may open; name a paper in your request to have it read (default: ~/.abc/papers)")  # fmt: skip
         task_options(p)
 
     ask = sub.add_parser("ask", help="describe an experiment; the agent drafts a plan for your approval")

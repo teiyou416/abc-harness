@@ -22,7 +22,13 @@ CHECKOUT = Path(__file__).resolve().parents[3]
 
 
 def abc_home() -> Path:
-    return Path(os.environ.get(HOME_SETTING) or CHECKOUT)
+    setting = os.environ.get(HOME_SETTING)
+    if not setting:
+        return CHECKOUT
+    home = Path(setting).expanduser()
+    if not home.is_absolute():  # e.g. "Users/me/.abc": it would make a new home in every folder a command runs from
+        raise ValueError(f"{HOME_SETTING} must be an absolute path, not {setting!r}; for example ~/.abc")
+    return home
 
 
 def default_env_file() -> Path:

@@ -191,13 +191,23 @@ def test_no_key_setup_outside_a_terminal(tmp_path, no_host_keys):
     assert not (tmp_path / ".env").exists()
 
 
-def test_env_file_is_the_local_one_else_the_one_under_abc_home(tmp_path, monkeypatch):
+def test_every_default_path_is_in_abc_home_wherever_the_command_runs(tmp_path, monkeypatch):
     from abc_harness.agent.secrets import abc_home, default_env_file
 
     monkeypatch.chdir(tmp_path)
-    assert default_env_file() == abc_home() / ".env"
-    (tmp_path / ".env").write_text("")
-    assert default_env_file() == Path(".env")
+    (tmp_path / ".env").write_text("")  # a .env in the working folder is not read
+    home = abc_home()
+    assert default_env_file() == home / ".env"
+    args = cli.build_parser().parse_args(["chat"])
+    assert (args.runs_dir, args.library, args.skills_dir) == (home / "runs", home / "papers", home / "skills")
+    assert cli.build_parser().parse_args(["clean"]).runs_dir == home / "runs"
+
+
+def test_abc_home_without_the_setting_is_the_checkout(monkeypatch):
+    from abc_harness.agent.secrets import abc_home
+
+    monkeypatch.delenv("ABC_HOME")
+    assert (abc_home() / "src" / "abc_harness" / "__init__.py").is_file()
 
 
 def test_key_setup_creates_abc_home_when_saving(tmp_path, monkeypatch):

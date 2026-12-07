@@ -47,20 +47,22 @@ curl -fsSL https://raw.githubusercontent.com/teiyou416/abc-harness/main/uninstal
 
 Use the same `ABC_HOME` and `ABC_BIN` overrides you used for installation.
 Uninstall removes the application checkout, its virtual environment and the
-launcher. It keeps your credentials in `~/.abc/.env`, research folders and uv.
+launcher. It keeps everything else in `~/.abc` (your keys, prompts, skills,
+papers and results) and uv; delete `~/.abc` to remove those too.
 
 ## Use
 
-Make a folder for your research and start a chat session there:
+Start a chat session from any folder:
 
 ```bash
-mkdir my-research && cd my-research
 abc chat
 ```
 
 The first time, it asks for your two keys and saves them to `~/.abc/.env`.
+Everything you keep lives in `~/.abc`, whichever folder you run `abc` from:
+`papers/` (your PDFs), `skills/`, `prompts/` and `runs/` (your results).
 
-In the chat input, type `@` to choose a PDF from `papers/` (or the folder
+In the chat input, type `@` to choose a PDF from `~/.abc/papers/` (or the folder
 given by `--library`). Type part of the title or path to filter the menu and
 use the arrow keys to highlight a paper. Press Enter to insert it, type your
 question, then press Enter again to send. The menu shows paper titles, with paths for matching titles. Your question
@@ -81,7 +83,7 @@ it answers in the chat. Type `/help` for the chat commands, and `/exit` or
 Ctrl-D to leave. `abc chat --resume` shows your earlier chat sessions; pick one
 with the arrow keys and Enter, or leave with Esc.
 
-Each chat (or `ask`) gets a folder under `runs/`, named by date and topic.
+Each chat (or `ask`) gets a folder under `~/.abc/runs/`, named by date and topic.
 Its `session.md` lists every question with its answer; each experiment that
 ran has a folder in it with `report.md` (the results), `figures/`, and
 `record/` (the evidence). `runs/README.md` lists all sessions.
@@ -92,7 +94,7 @@ ran has a folder in it with `report.md` (the results), `figures/`, and
 | `abc dashboard` | the chat as a local web page, next to the terminal; also reads your sessions, reports and figures |
 | `abc ask "<question>"` | one question, then exit |
 | `abc results` | rebuild the list of sessions in `runs/README.md` and the experiment index |
-| `abc export runs/<session>/<task>` | package a task's simulator source to send to someone |
+| `abc export ~/.abc/runs/<session>/<task>` | package a task's simulator source to send to someone |
 | `abc clean` | list files you can delete; add `--yes` to delete them |
 | `abc update` | update the harness |
 

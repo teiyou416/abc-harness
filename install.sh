@@ -60,7 +60,8 @@ say ""
 say "Installed. Try it from any folder:"
 say "  abc chat"
 say "The first run asks for your model API key and Modal token and saves them to $ABC_HOME/.env."
-say "Results go into runs/ in the folder you run it from. Update later with: abc update"
+say "Your papers, skills and results go into $ABC_HOME (papers/, skills/, runs/), whichever folder you run it from."
+say "Update later with: abc update"
 case ":$PATH:" in
     *":$ABC_BIN:"*) ;;
     *) say ""

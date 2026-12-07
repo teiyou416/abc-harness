@@ -1,5 +1,5 @@
 #!/bin/sh
-# Remove the checkout and launcher created by install.sh.
+# Remove the checkout and launcher created by install.sh; the researcher's files in ABC_HOME stay.
 set -eu
 
 ABC_HOME="${ABC_HOME:-$HOME/.abc}"
@@ -23,4 +23,5 @@ if [ -e "$app" ] || [ -L "$app" ]; then
     rm -rf -- "$app"
 fi
 rm -f -- "$launcher"
-printf '%s\n' "ABC Harness is uninstalled."
+printf '%s\n' "ABC Harness is uninstalled. Your keys, prompts, skills, papers and results stay in $ABC_HOME;" \
+    "delete that folder to remove them too."

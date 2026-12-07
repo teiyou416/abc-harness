@@ -23,6 +23,9 @@ from abc_harness.tools.base import ToolContext, ToolError
 
 SKILL_FILE = "SKILL.md"
 TEMPLATE = "example"  # skills/example/ is a template to copy (skills/README.md); it is never loaded
+# The template in the harness's own checkout, for a skills folder that has none (an installed harness keeps
+# the researcher's skills in ~/.abc/skills, outside the checkout).
+BUILTIN_TEMPLATE = Path(__file__).resolve().parents[3] / "skills" / TEMPLATE / SKILL_FILE
 MAX_SKILL_CHARS = 20_000
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 

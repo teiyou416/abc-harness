@@ -216,9 +216,10 @@ browser ──HTTP/SSE── server threads ──queues── main thread: chat
   or opens its `session.md` to read when it cannot be resumed. The chat in
   the middle, with model, effort and auto mode in the request box and a ring
   per limit above it. The open session's file tree on the right: every file
-  is listed, and only those on the allowlist open. The Sessions and Files
-  buttons hide or show the left and right columns, and the browser remembers
-  which; on a narrower window a column is a drawer instead.
+  is listed, and only those on the allowlist open. A panel button at each
+  end of the top bar hides or shows the column on its side, drawn pressed
+  while the column shows, and the browser remembers which; on a narrower
+  window a column is a drawer instead.
 - **Keys.** The page saves a provider key, the Modal token or the default
   model through `save_env_values` to the same `.env` the CLI uses, all or
   nothing (a value with whitespace saves nothing), then reads `.env` again: the

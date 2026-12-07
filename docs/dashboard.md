@@ -14,6 +14,7 @@ This file keeps the decisions, what is out of scope, and what is left.
 | One researcher, one machine. The server binds `127.0.0.1` only, with no accounts and no setting to bind elsewhere. | The MVP is a local tool. Accounts and remote access would add a trust boundary the harness does not guard. |
 | Write a thin layer of our own: no Open WebUI, Chainlit, Gradio or Streamlit. | Open WebUI is a general chat client for OpenAI-style APIs. Approval and clarification would have to run as a plugin inside its process and container, which brings accounts, a database, a multi-GB image and a branding clause. Chat frameworks keep their own sessions and storage, but the session folder in `runs/` is the record. The harness stays small ([AGENTS.md](../AGENTS.md) hard rules 4 to 7). |
 | Run on the host, not in Docker. | The harness itself starts Docker containers and reads `.env`. Inside a container it would need the host's Docker socket (which amounts to root on the host), the keys and `runs/` mounted in, and host paths for the playground mounts that differ from the container's. `install.sh` already installs the harness locally, so Docker would buy nothing. waku-agent's `waku dashboard` works the same way; it uses Docker only for its hosted multi-user deployment. |
+| The `@` menu shows a paper as `@"Title"` in the request box, and Send replaces it in place with its library path in backticks (`` `papers/FC/Draft.pdf` ``). | It is the same text the terminal's `@` menu inserts and the label the agent's list of library papers uses, so the agent finds the paper either way and decides itself when to read it. An added instruction such as "read this paper" would move the reference out of the researcher's sentence and make every pick parse the whole PDF. |
 | Standard library `http.server.ThreadingHTTPServer`, no new dependency. | The agent loop and its `ask`/`review` callbacks are synchronous and block. Threads fit them directly; an async framework (Starlette, aiohttp) would need a bridge between its event loop and a worker thread. The cost is about 100 to 150 more lines for routing, JSON and SSE. Move to a framework only if WebSocket or many more routes are needed; the session logic stays the same. |
 | Static HTML, CSS and JavaScript, no build step, no framework, no CDN. | Nothing to install or compile, and the page works offline. Every asset ships inside the package. |
 | Terminal and dashboard are equal entry points; a chat session is open in one of them at a time. | Two live views of one session would race over the same pending question. The existing `active.pid` lock (`execution/sessions.py`) already refuses to resume a session another process holds. |
@@ -22,7 +23,7 @@ This file keeps the decisions, what is out of scope, and what is left.
 
 Several researchers or remote access; watching a terminal session live from
 the browser; `/clean` and `/keep` (they stay in the terminal);
-pinning skills and the `@` paper picker; testing a key when it is saved;
+pinning skills; testing a key when it is saved;
 recording which entry point approved a plan (approvals from the page record
 `researcher`, as in the terminal).
 

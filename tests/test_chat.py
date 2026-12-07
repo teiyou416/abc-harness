@@ -415,6 +415,7 @@ def test_the_live_chat_cost_and_the_task_statistics_price_the_same_trace_alike(t
 
 
 def test_paper_menu_uses_index_titles_and_inserts_the_library_label(tmp_path):
+    from abc_harness.interfaces.common.papers import paper_options
     from abc_harness.interfaces.terminal import chat
 
     folder = tmp_path / "papers"
@@ -427,7 +428,7 @@ def test_paper_menu_uses_index_titles_and_inserts_the_library_label(tmp_path):
     }))
 
     def papers():
-        return chat.paper_options(folder)
+        return paper_options(folder)
 
     assert len(chat.completions("Compare @", papers=papers)) == 2
     assert chat.completions("Compare @consensus lat", papers=papers) == [

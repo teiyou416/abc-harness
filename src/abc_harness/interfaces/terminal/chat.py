@@ -11,7 +11,6 @@ passes a prompt_toolkit session with history.
 
 from __future__ import annotations
 
-import json
 import re
 import sys
 from bisect import bisect_left
@@ -40,9 +39,9 @@ from abc_harness.execution.cleanup import (
 from abc_harness.execution.results import write_index
 from abc_harness.execution.sessions import ResumeError
 from abc_harness.interfaces.common.events import Spend, Write
+from abc_harness.interfaces.common.papers import paper_options
 from abc_harness.interfaces.common.session_loop import ModelControl, SessionLoop, SkillControl
 from abc_harness.interfaces.terminal.display import ECHO_BAND, RESET, colors_on, splash
-from abc_harness.literature.library import LIBRARY_INDEX, library_pdfs
 from abc_harness.tools.read_skill import SkillError, skill_name
 
 Read = Callable[[str], str]
@@ -427,26 +426,6 @@ def _skills_command(skills: SkillControl | None, argument: str) -> str:
     again = " ".join(f"/skills {n}" for n in names)
     return (f"{', '.join(names)} will be used for your next request. After that request it turns off; "
             f"type {again} again to use it again.")  # fmt: skip
-
-
-def paper_options(folder: Path) -> list[tuple[str, str]]:
-    """Read index titles and list current PDF paths without hashing or parsing a PDF."""
-    try:
-        index = json.loads((folder / LIBRARY_INDEX).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        index = {}
-    titles = {}
-    if isinstance(index, dict):
-        for key, entry in index.items():
-            if isinstance(entry, dict) and isinstance(entry.get("title"), str):
-                relative = entry.get("path", key)  # older indexes were keyed by path
-                if isinstance(relative, str):
-                    titles[relative] = entry["title"]
-    options = []
-    for path in library_pdfs(folder):
-        relative = path.relative_to(folder).as_posix()
-        options.append((f"{folder.name}/{relative}", titles.get(relative) or path.stem))
-    return options
 
 
 def completions(

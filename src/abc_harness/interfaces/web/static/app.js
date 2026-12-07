@@ -56,18 +56,41 @@ const App = (() => {
   }
 
   // On a narrow window the sessions and the workspace are drawers over the chat; one is open at a time.
+  // On a wide window each is a column its button (Sessions, Files) hides and shows; the browser remembers which.
+  const SIDES = {
+    history: { button: "toggle-history", drawerAt: window.matchMedia("(max-width: 820px)"), hidden: "history-collapsed" },
+    workspace: { button: "toggle-files", drawerAt: window.matchMedia("(max-width: 1180px)"), hidden: "files-collapsed" },
+  };
+  const remembered = (side) => `abc-harness.${SIDES[side].hidden}`;
+
   function drawer(id) {
-    for (const side of ["history", "workspace"]) {
+    for (const [side, { button, drawerAt, hidden }] of Object.entries(SIDES)) {
       document.getElementById(side).classList.toggle("open", side === id);
-      document.getElementById(`toggle-${side === "history" ? "history" : "files"}`).setAttribute("aria-expanded", String(side === id));
+      const expanded = drawerAt.matches ? side === id : !document.body.classList.contains(hidden);
+      document.getElementById(button).setAttribute("aria-expanded", String(expanded));
     }
     document.getElementById("scrim").hidden = id === null;
   }
 
+  function toggle(side) {
+    const { drawerAt, hidden } = SIDES[side];
+    if (drawerAt.matches) {
+      drawer(document.getElementById(side).classList.contains("open") ? null : side);
+      return;
+    }
+    const hide = !document.body.classList.contains(hidden);
+    document.body.classList.toggle(hidden, hide);
+    try { localStorage.setItem(remembered(side), hide ? "1" : ""); } catch { /* storage off: not remembered */ }
+    drawer(null);
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     const $ = (id) => document.getElementById(id);
-    $("toggle-history").addEventListener("click", () => drawer($("history").classList.contains("open") ? null : "history"));
-    $("toggle-files").addEventListener("click", () => drawer($("workspace").classList.contains("open") ? null : "workspace"));
+    for (const [side, { button, drawerAt, hidden }] of Object.entries(SIDES)) {
+      try { document.body.classList.toggle(hidden, localStorage.getItem(remembered(side)) === "1"); } catch { /* none */ }
+      $(button).addEventListener("click", () => toggle(side));
+      drawerAt.addEventListener("change", () => drawer(null));
+    }
     $("scrim").addEventListener("click", () => drawer(null));
     $("open-keys").addEventListener("click", () => show("keys"));
     for (const back of document.querySelectorAll("#reader-close, .reader-back")) back.addEventListener("click", () => show("chat"));

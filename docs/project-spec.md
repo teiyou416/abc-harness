@@ -52,7 +52,7 @@ Defaults are relative to the package root in [the module map](architecture.md#mo
 | Time per judge call, retries included | 120 seconds | `agent/judge.py` |
 | Docker Desktop memory | 12 GB, to parse a PDF beside a simulation run | the researcher's Docker settings |
 | Cloud spend per task, Modal runner only: each sandbox's lifetime times its CPU and memory at list prices, accounted by the runner and checked by the task; concurrent work can overshoot | $3, about half an hour of 16 parallel sandboxes; `--cloud-limit-usd` changes it | `execution/limits.py`, prices in `execution/modal_runner.py` |
-| Simulation runs at once per task (Modal runner only) | 8 | `execution/modal_runner.py` |
+| Simulation runs at once per task (Modal runner only) | 16 | `execution/modal_runner.py` |
 | Playground copy-back after one command | regular files only; at most 10,000 files and 100 MB in total | `execution/playground.py` |
 | A sandbox's lifetime on Modal's side, the backstop if the harness dies | one-shot commands have a 5-minute grace period and transfers for plots and PDFs have extra time; the playground has a 2-hour lifetime and a 10-minute idle timeout and is closed while the agent waits for the researcher; the next command opens a new one from the host copy | `execution/modal_runner.py` |
 
@@ -72,7 +72,7 @@ Each supported simulator has a capability card in the repository. A card lists w
 
 ## Code changes
 
-- **Parameters.** The harness applies parameter values from the approved plan to each run's source copy. A code change does not set plan parameters. To try a configuration in the playground, the agent uses the entrypoint the runs use (`/opt/abc-harness/run` in a run folder holding a copy of the source and `params.json`) instead of editing the parameter file.
+- **Parameters.** The harness applies parameter values from the approved plan to each run's source copy. A code change does not set plan parameters. To try a configuration in the playground, the agent runs `abc-try [--original] <simulator> '<parameters as JSON>' [seed]`, which copies the source into a run folder, writes `params.json`, and calls the simulator's entrypoint (`/opt/abc-harness/<simulator>/run`), instead of editing the parameter file.
 - **New or modified code.** When a simulator lacks a required capability, such as a selfish mining strategy, the agent changes the source in its playground, builds and tries it there, and then proposes a plan that describes the intended behavior and may state a validation check. The agent proposes one by default when it adds new behaviour that a known result can check, and none for a small change or when nothing exists to check against; a plan without one is shown and reported as not validated, and the researcher can ask for a check. For selfish mining, the check can compare the simulated revenue share against the closed-form result of Eyal and Sirer (2014) within a stated tolerance, check that the strategy publishes its private chain at the right events, or both.
 - **The code change is a source snapshot.** At `propose_plan` the harness copies the plan's simulator source from the host copy of the playground (as last copied back) into a source snapshot in the task workspace ([what each task saves](#what-each-task-saves)), and puts the snapshot's hash in the plan, so the plan version's hash covers it. The snapshot keeps the original files as changed or deleted, file modes included, and adds every new file with one of the simulator's source extensions (`.java` for SimBlock, `.py` for BlockSim); other new files, such as bytecode, class files and simulator output, are left out and listed in the review. The review shows the diff of the snapshot against the original source, and for a later version what changed since the previous one. The diff is for reading; runs use the snapshot itself.
 - **Files the entrypoint rewrites.** Each simulator descriptor lists the parts of the source the run entrypoint rewrites: for BlockSim, the Bitcoin block of `InputsConfig.py` (parameters) and `Main.py` (seeds); for SimBlock, the files it writes parameters and the seed into. When a code change touches one of those files, the review and the `propose_plan` result warn that edits there may not take effect in the runs.
@@ -148,18 +148,7 @@ runs/
   .cache/index.sqlite                the experiment index, rebuilt from the folders above
 ```
 
-The session folder is named by its start time while the session runs; when it ends, the harness adds a title: the first approved plan's title, else the first ASCII words of the first question, else `chat`. Folder names are lowercase ASCII. A request that kept no task (a chat reply, a rejected plan, a plan never approved), whatever tools it used, appears only in `session.md`, with its full answer, and in the trace. A task's `record/` holds what the result rests on:
-
-| Path | Contents |
-|---|---|
-| `plans/` | every plan version proposed, by version hash; the approvals say which ran |
-| `approvals.jsonl` | every decision, bound to a plan version, naming who decided |
-| `results.json` | each run's status, metrics and raw file paths, and the validation verdict |
-| `raw.tar.gz` | the simulator's own output, `raw/<run_id>/` packed when the task ends |
-| `code/` | metric and validation scripts by content hash; each approved snapshot's diff against the original source and its changed files (`snapshot-<hash>.diff`, `snapshot-<hash>.tar.gz`); `runs.diff`, every run's parameter and seed edits |
-| `manifest.json` | simulator commit, images with their versions, command, limits, PDF parses, skills and status |
-| `literature.json` | searches, found and opened papers, viewed figures, and the source of each full text |
-| `judge.jsonl` | judgments, only once the task is judged |
+The session folder is named by its start time while the session runs; when it ends, the harness adds a title: the first approved plan's title, else the first ASCII words of the first question, else `chat`. Folder names are lowercase ASCII. A request that kept no task (a chat reply, a rejected plan, a plan never approved), whatever tools it used, appears only in `session.md`, with its full answer, and in the trace. A task's `record/` holds what the result rests on; [architecture](architecture.md#what-a-task-folder-holds) lists what each file holds.
 
 **The trace belongs to the session.** `trace.jsonl` opens with `session_started`, which names the session's kind (`chat`, `ask`, `run`, or `tuning`), gets a `session_resumed` event each time the session is resumed, and records every event of the session as it happens, each task event with its task ID: model calls with the model's summarized thinking, tool calls and their results, decisions, simulation runs, active and waiting time, errors and stop reasons. Playground commands are recorded with their output cut to a fixed length. `abc-harness trace summary`, the judge, and the tuning summary select one task's events by its ID. Deleting one task leaves its events in the trace; deleting the session removes the trace. `export` includes the task's events.
 
@@ -167,7 +156,7 @@ The session folder is named by its start time while the session runs; when it en
 
 **Disk at approval.** When the researcher approves a plan, before the first simulation run, the harness creates the task folder and writes the plans, `approvals.jsonl`, and the approved snapshot's diff and hash. From then on each record is written as it happens: each decision, each run's raw output as soon as the run ends. A crash or a stop at a limit keeps every completed run and the trace; a crash before approval loses only the task's working state, since nothing that counts has run.
 
-When a kept task ends, the harness writes the report, packs `record/raw/` into `raw.tar.gz`, and frees the task's memory. `read_file` reads a file of a packed task from the archive, which can take seconds for a large one, and `search_files` lists the archive's files. The transcript is not written: the trace records the same model and tool calls. `abc-harness export <task folder>` rebuilds the snapshot the latest batch ran from the original source and the snapshot's changed files, refuses if its hash differs from the approved one, and packages it.
+When a kept task ends, the harness writes the report, packs `record/raw/` into `raw.tar.gz`, and frees the task's memory. `read_file` reads a file of a packed task from the archive, which can take seconds for a large one, and `search_files` lists the archive's files. The transcript is not written: the trace records the same model and tool calls.
 
 **Session end.** When the session ends (`/quit`, `/new`, `/resume`, Ctrl+C at the prompt, or the end of `ask` or `run`), the harness writes the end time into `session.md`, names the folder, and adds the session to `runs/README.md`. `session.md` itself is written each time a request ends, so a finished request is there with its full answer whatever happens next. `--keep-replies`, or `/keep` during a chat, also keeps each reply's record (plans, `literature.json`, report) in `replies/<task_id>/`, for finding out why an answer went wrong. A crash leaves a `session.md` whose third line has no end time and which lacks the request that was running, or no `session.md` if the first request never ended. `abc-harness results`, and a resume before it continues, add each task the trace shows as started and the file does not list, after the requests already there and without changing them: with status `unfinished` if it never ended, its task folder if it was kept, and its answer from that folder's `report.md` if there is one. A session a running harness owns is left alone, and a second recovery adds nothing. `abc-harness results` then rebuilds `runs/README.md` and the experiment index.
 
@@ -185,7 +174,7 @@ A chat session (`abc-harness chat`) holds several tasks: each researcher request
 
 After a plan runs, the agent may draw static figures of the task's results. It writes a matplotlib script, which the harness runs in the analysis environment with the results read-only and no network. The script, PNG, and SVG are kept together, and the report shows each figure with its caption and a link to its script, so every plotted value can be traced to the results. Include enough information to rerun the experiment.
 
-Append events to the session's `trace.jsonl` as work happens. Show brief progress, retries, and errors in the terminal. Record model calls with the model's summarized thinking, tool calls, active and waiting time, errors, and the final stop reason. At the end, print the run statistics: time, model calls and tokens, tool calls, and completed simulation runs. Record token usage when the provider supplies it and label cost estimates as estimates.
+Show brief progress, retries, and errors in the terminal. At the end, print the run statistics: time, model calls and tokens, tool calls, and completed simulation runs. Record token usage when the provider supplies it and label cost estimates as estimates.
 
 ## Skills
 
@@ -203,7 +192,7 @@ After a task that executed a plan, the researcher may ask a model to judge wheth
 - **Tuning questions.** In a tuning run, a task of kind `question` (no simulation needed, [test set 1](test/testset_1.md)) is scored on a second dimension, `answer_quality` from 0 to 10, by a second rubric: is the answer correct against the task's reference points, are its sources ones the agent read in the task, and did it avoid a plan it did not need? The judge sees the question, the reference points, the results of the agent's reading tools (cards, papers, files, and its playground commands) from the trace, the number of plans proposed, and the answer. This dimension exists only in tuning runs, since only they have reference points.
 - **Which model.** `--model` chooses it; by default the first model in the judge preference list with a key in `.env` that is not the task's own model, because a model favours its own answers. A judgment by the task's own model is allowed but recorded as such.
 - **Limits.** A judgment runs after the task ended, so it does not use the task's limits; it has its own (see [Limits](#limits)).
-- **Record.** Each judgment appends one line to `judge.jsonl` in the task directory: the score, the reason and quoted sentences, the judge model and effort, the prompt's hash, token usage, estimated cost, and the time. An unreadable verdict is recorded as `no_verdict`, never guessed. The run statistics show the latest judgment.
+- **Record.** Each judgment appends one line to `record/judge.jsonl` in the task folder: the score, the reason and quoted sentences, the judge model and effort, the prompt's hash, token usage, estimated cost, and the time. An unreadable verdict is recorded as `no_verdict`, never guessed. The run statistics show the latest judgment.
 
 ## Acceptance criteria
 

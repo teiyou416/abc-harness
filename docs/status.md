@@ -32,8 +32,8 @@ history.
   script (exit 0 passes), and a task may run up to 4 plans in selected batches
   or remeasure saved runs. [M7, M7.1]
 - `make_figure` draws result figures; `search_files` searches task and example
-  files; `chat` tracks tasks across a session (`/tasks`, `/model`, `/effort`,
-  `/skills`, `/auto`, `/status`, `/judge`, `/clean`, `/keep`, `/new`). [M5.1]
+  files; `chat` tracks tasks across a session and has slash commands (`/help`
+  lists them). [M5.1]
 - Researcher skills (`skills/<name>/SKILL.md`, [guide](../skills/README.md))
   are listed for `read_skill` or pinned to one request (`ask --skill`,
   `/skills <name>`), and recorded with their SHA-256.
@@ -45,8 +45,7 @@ history.
   until its first approval; its workspace is a temporary folder removed when it
   ends, and its raw output is packed into `record/raw.tar.gz`. `--keep-replies`
   or `/keep` also keeps replies' records; `abc-harness clean` frees space, and
-  `clean --task`/`--session` deletes evidence by name. The 19 tasks saved before
-  this layout were moved with `scripts/migrate_layout.py`.
+  `clean --task`/`--session` deletes evidence by name.
 - The experiment index (`runs/.cache/index.sqlite`) lists every session, request
   and simulation run, rebuilt whole from the session folders; the agent queries
   it with `query_experiments` (one read-only `SELECT`) and reads a kept task of

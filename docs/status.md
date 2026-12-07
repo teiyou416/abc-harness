@@ -115,3 +115,6 @@ history.
 
 Open: more tuning rounds of the code tasks with the playground
 (C2 has no comparison yet), and the checks above.
+
+Planned: [M9](development-plan.md#m9-dashboard-planned), the dashboard, a local
+web page next to the chat ([design](dashboard.md)); no code yet.

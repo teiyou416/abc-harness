@@ -213,7 +213,9 @@ browser ──HTTP/SSE── server threads ──queues── main thread: chat
   earlier requests from `session.md` first. The status line carries what the
   running task has used of its limits.
 - **The page.** The sessions in `runs/` on the left: picking one resumes it,
-  or opens its `session.md` to read when it cannot be resumed. The chat in
+  or opens its `session.md` to read when it cannot be resumed; the Sessions
+  button hides or shows that column, and the browser remembers which (on a
+  narrow window it is a drawer instead). The chat in
   the middle, with model, effort and auto mode in the request box and a ring
   per limit above it. The open session's file tree on the right: every file
   is listed, and only those on the allowlist open.

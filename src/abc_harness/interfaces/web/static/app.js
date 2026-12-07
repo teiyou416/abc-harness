@@ -1,4 +1,4 @@
-// The page shell: the sessions on the left, one view in the middle (chat, reader or keys), the workspace on the
+// The page shell: the sessions on the left (a column that can be hidden), one view in the middle (chat, reader or keys), the workspace on the
 // right; the JSON helper every view uses, and short notices. Each view registers itself with App.view(name, show).
 "use strict";
 
@@ -56,17 +56,38 @@ const App = (() => {
   }
 
   // On a narrow window the sessions and the workspace are drawers over the chat; one is open at a time.
+  // On a wide window the sessions are a column the Sessions button hides and shows; the page remembers which.
+  const narrow = window.matchMedia("(max-width: 820px)");
+  const COLLAPSED = "abc-harness.sessions-hidden";
+
   function drawer(id) {
     for (const side of ["history", "workspace"]) {
       document.getElementById(side).classList.toggle("open", side === id);
       document.getElementById(`toggle-${side === "history" ? "history" : "files"}`).setAttribute("aria-expanded", String(side === id));
     }
     document.getElementById("scrim").hidden = id === null;
+    if (!narrow.matches) sessionsButton();
+  }
+
+  function sessionsButton() {
+    const hidden = document.body.classList.contains("history-collapsed");
+    document.getElementById("toggle-history").setAttribute("aria-expanded", String(narrow.matches ? false : !hidden));
+  }
+
+  function collapse(hidden) {
+    document.body.classList.toggle("history-collapsed", hidden);
+    try { localStorage.setItem(COLLAPSED, hidden ? "1" : ""); } catch { /* storage off: not remembered */ }
+    sessionsButton();
   }
 
   document.addEventListener("DOMContentLoaded", () => {
     const $ = (id) => document.getElementById(id);
-    $("toggle-history").addEventListener("click", () => drawer($("history").classList.contains("open") ? null : "history"));
+    try { document.body.classList.toggle("history-collapsed", localStorage.getItem(COLLAPSED) === "1"); } catch { /* none */ }
+    $("toggle-history").addEventListener("click", () => {
+      if (narrow.matches) drawer($("history").classList.contains("open") ? null : "history");
+      else collapse(!document.body.classList.contains("history-collapsed"));
+    });
+    narrow.addEventListener("change", () => drawer(null));
     $("toggle-files").addEventListener("click", () => drawer($("workspace").classList.contains("open") ? null : "workspace"));
     $("scrim").addEventListener("click", () => drawer(null));
     $("open-keys").addEventListener("click", () => show("keys"));

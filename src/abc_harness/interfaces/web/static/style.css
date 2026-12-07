@@ -174,7 +174,7 @@ main { min-height: 0; min-width: 0; display: flex; flex-direction: column; backg
 #session-label { margin: 0; flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 0.75rem; font-size: 0.85rem; }
 #session-label strong { font-size: 0.95rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #session-label .muted { white-space: nowrap; }
-/* The two pane buttons: a panel icon each, drawn pressed (filled pane, gold rim) while its column shows. */
+/* The two pane buttons, drawn pressed (gold rim) while their column shows. */
 .pane-toggle {
   flex: none;
   display: inline-grid;
@@ -188,6 +188,9 @@ main { min-height: 0; min-width: 0; display: flex; flex-direction: column; backg
 .pane-toggle:hover:not(:disabled) { color: var(--ink); }
 .pane-toggle[aria-expanded="true"] { color: var(--ink); background: var(--paper); border-color: var(--gold); }
 .pane-toggle[aria-expanded="true"] .pane { fill: currentColor; }
+/* The Files button is an arrow instead: left to show the workspace, right to hide it. */
+.pane-toggle .arrow { transition: transform 0.15s; }
+.pane-toggle[aria-expanded="true"] .arrow { transform: rotate(180deg); }
 body.auto-on .topbar { box-shadow: inset 0 3px 0 var(--red); }
 section.view { flex: 1; min-height: 0; }
 

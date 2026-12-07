@@ -66,6 +66,7 @@ class ChatSetup:
     spend: Spend = field(default_factory=Spend)
 
     def __post_init__(self) -> None:
+        self.budget_in_use: Budget | None = None  # the budget of the task running now, or of the last one
         self.skills = SkillControl(lambda: {n: s.description for n, s in load_skills(self.skills_dir).items()}, [])
         self.models = ModelControl(lambda: self.model.name, self.switch, self.available,
                                    effort=lambda: self.model.effort,
@@ -89,9 +90,10 @@ class ChatSetup:
         return self.time_limit_seconds, self.llm_call_limit
 
     def budget(self) -> Budget:
-        """A fresh budget for one task."""
-        return Budget(time_limit_seconds=self.time_limit_seconds, llm_call_limit=self.llm_call_limit,
-                      cloud_limit_usd=self.cloud_limit_usd)  # fmt: skip
+        """A fresh budget for one task, kept in `budget_in_use` so an entry point can show what is left."""
+        self.budget_in_use = Budget(time_limit_seconds=self.time_limit_seconds, llm_call_limit=self.llm_call_limit,
+                                    cloud_limit_usd=self.cloud_limit_usd)  # fmt: skip
+        return self.budget_in_use
 
     def run_turn(
         self, session: ChatSession, text: str, ask: Callable[[str], str], review: Callable[[Any], tuple[str, str]],

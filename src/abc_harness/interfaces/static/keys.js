@@ -7,8 +7,8 @@
   const { api, el, notice } = App;
   const $ = (id) => document.getElementById(id);
 
-  function row(provider, models, key, isSet, where) {
-    return el("tr", {},
+  function row(provider, models, key, isSet, where, place = "") {
+    return el("tr", { class: place },
       el("td", {}, el("strong", {}, provider), models ? el("div", { class: "muted small" }, models.join(", ")) : null),
       el("td", {}, el("code", {}, key), where ? el("div", { class: "muted small" }, `From ${where}`) : null),
       el("td", {}, el("span", { class: isSet ? "badge ok" : "badge" }, isSet ? "set" : "not set")),
@@ -20,7 +20,8 @@
     $("env-file").textContent = data.env_file;
     $("key-table").querySelector("tbody").replaceChildren(
       ...data.providers.map((p) => row(p.provider, p.models, p.key, p.set, p.where)),
-      ...data.modal.map((m) => row("Modal", null, m.key, m.set, m.where)));
+      ...data.modal.map((m, i) => row(i === 0 ? "Modal" : "", null, m.key, m.set, m.where,
+        data.modal.length > 1 ? (i === 0 ? "continues" : "continued") : "")));
     $("default-model").replaceChildren(...data.models.map((name) =>
       el("option", { value: name, selected: name === data.default_model }, name)));
     $("default-model").dataset.saved = data.default_model;

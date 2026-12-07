@@ -80,8 +80,8 @@ class PageChat:
         previous = signal.signal(signal.SIGINT, self._on_sigint) if on_main else None
         try:
             self.loop = SessionLoop(self.new_session, self._turn, self.setup.skills)
+            self._session_opened()
             self._line(f"Chat session {self.loop.session.session_id} (folder: {self.loop.session.dir}).")
-            self.publish({"type": "state"})
             while True:
                 try:
                     command = self.commands.get(timeout=0.2)
@@ -113,9 +113,11 @@ class PageChat:
                 self._request(command["text"])
             elif command["do"] == "new":
                 session = self.loop.new()
+                self._session_opened()
                 self._line(f"New chat session {session.session_id}; earlier tasks are forgotten.")
             elif command["do"] == "resume":
                 session = self.loop.resume(command["folder"])
+                self._session_opened()
                 self._line(f"Resumed the chat session in {session.dir}: {session.resumed} earlier requests.")
         except ResumeError as e:
             result = {"error": str(e)}
@@ -125,6 +127,12 @@ class PageChat:
             self.publish({"type": "state"})
             if "reply" in command:
                 command["reply"].put(result)
+
+    def _session_opened(self) -> None:
+        """Mark where the output of a newly opened session starts: the page shows only what follows the last mark."""
+        assert self.loop is not None
+        session = self.loop.session
+        self.publish({"type": "session", "folder": session.dir.name, "resumed": session.resumed})
 
     def _request(self, text: str) -> None:
         assert self.loop is not None
@@ -218,7 +226,15 @@ class PageChat:
     def _set_status(self, text: str) -> None:
         if text != self.status:
             self.status = text
-            self.publish({"type": "status", "text": text, "spend": self.setup.spend.short()})
+            self.publish({"type": "status", "text": text, "spend": self.setup.spend.short(), "usage": self._usage()})
+
+    def _usage(self) -> dict[str, float] | None:
+        """What the running task has used of its limits, or None with no task running."""
+        budget = self.setup.budget_in_use
+        if not self.in_turn or budget is None:
+            return None
+        return {"active_seconds": round(budget.active_seconds, 1), "llm_calls": budget.llm_calls,
+                "cloud_usd": round(budget.cloud_usd, 4)}  # fmt: skip
 
     def _current(self) -> tuple[str, str]:
         """The model and effort the next task uses."""
@@ -253,6 +269,7 @@ class PageChat:
             "models": setup.available(), "efforts": list(efforts_of(spec)) if spec else list(EFFORTS),
             "limits": {"time_limit_seconds": setup.time_limit_seconds, "llm_call_limit": setup.llm_call_limit,
                        "cloud_limit_usd": setup.cloud_limit_usd},
+            "usage": self._usage(),
             "spend": setup.spend.lines(), "spend_short": setup.spend.short(),
             "missing_keys": self.missing_keys(name),
         }  # fmt: skip

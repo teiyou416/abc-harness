@@ -27,6 +27,7 @@ change to the one file that covers it. This folder holds those files.
 | [project-spec.md](project-spec.md) | goals, MVP boundaries, required behaviour, acceptance criteria |
 | [architecture.md](architecture.md) | the current architecture diagram, how the system works, and which module is which part |
 | [glossary.md](glossary.md) | the project's terms and the words to avoid |
+| [dashboard.md](dashboard.md) | the design of the planned local web page (M9), with the decisions behind it |
 
 ## Measurements
 

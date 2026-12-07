@@ -73,15 +73,19 @@ DEFAULT_LIBRARY_DIR = Path("papers")
 DEFAULT_SKILLS_DIR = Path("skills")
 IMAGE_VERSIONS_DOC = Path("docs/image-versions.md")
 TUNE_AGENT = ("deepseek-flash", "high")  # the agent of the current tuning series (docs/test/tuning.md)
-# The researcher's defaults in .env; the first-run key setup writes the model, nothing else writes either. --model
-# and --effort override them.
+# The researcher's defaults in .env; the first-run key setup writes the model, and the dashboard's Manage page
+# either. --model and --effort override them.
 MODEL_SETTING, EFFORT_SETTING = "ABC_HARNESS_MODEL", "ABC_HARNESS_EFFORT"
 ENV_FILE_HELP = "file holding API keys (default: .env here if it exists, else ~/.abc/.env)"
 RUNNER_SETTING, RUNNERS, DEFAULT_RUNNER = "ABC_HARNESS_RUNNER", ("docker", "modal"), "modal"
 MODAL_TOKEN_NAMES = ("MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET")
 # Developer mode: each task's ID when it starts and its run statistics when it ends. --dev turns it on for one
 # command, this setting in .env for every command.
-DEV_SETTING, DEV_VALUES = "ABC_HARNESS_DEV", {"1": True, "true": True, "on": True, "0": False, "false": False, "off": False}
+DEV_SETTING = "ABC_HARNESS_DEV"
+# Auto mode for every ask, chat and dashboard: --auto turns it on for one command, this setting in .env (which the
+# researcher writes, or the dashboard's Manage page) for every one. Tuning approves by itself and ignores it.
+AUTO_SETTING = "ABC_HARNESS_AUTO"
+SWITCH_VALUES = {"1": True, "true": True, "on": True, "0": False, "false": False, "off": False}
 
 
 def prompt_decision(
@@ -201,11 +205,13 @@ def build_parser() -> argparse.ArgumentParser:
                            help="where to listen on 127.0.0.1 (default: 8765; if busy, the next free of 9 more)")  # fmt: skip
     dashboard.add_argument("--no-browser", action="store_true", help="do not open the page in the browser")
     dashboard.add_argument("--auto", action="store_true",
-                           help="start in auto mode: approve every plan without asking you; the page can turn it off")  # fmt: skip
+                           help=f"start in auto mode: approve every plan without asking you; the page can turn it "
+                                f"off (default: {AUTO_SETTING} in .env, else off)")  # fmt: skip
     for p in (ask, chat):
         p.add_argument("--auto", action="store_true",
                        help="auto mode: approve every plan without asking you; the plan is still shown, and its "
-                            "approval record and report say auto mode approved it")  # fmt: skip
+                            f"approval record and report say auto mode approved it (default: {AUTO_SETTING} in "
+                            ".env, else off)")  # fmt: skip
         p.add_argument("--keep-replies", action="store_true",
                        help="keep the record of a task that runs no plan (normally only kept tasks stay): for "
                             "finding out why an answer went wrong")  # fmt: skip
@@ -304,14 +310,16 @@ def _dashboard(args: argparse.Namespace) -> int:
     page saves them, and a request makes the model and the runner once they are there."""
     from abc_harness.agent.session import ChatSession
     from abc_harness.interfaces.web.page_chat import PageChat
-    from abc_harness.interfaces.web.server import Dashboard, Keys, serve
+    from abc_harness.interfaces.web.server import Dashboard, Defaults, Keys, serve
     from abc_harness.literature import HttpFetcher, Literature
 
-    keys = Keys(args.env_file, (*API_KEY_NAMES, *MODAL_TOKEN_NAMES, S2_KEY, MODEL_SETTING, EFFORT_SETTING,
-                                RUNNER_SETTING, DEV_SETTING), MODAL_TOKEN_NAMES, MODEL_SETTING, DEFAULT_MODEL)  # fmt: skip
+    keys = Keys(args.env_file, (*API_KEY_NAMES, *MODAL_TOKEN_NAMES, S2_KEY, RUNNER_SETTING), MODAL_TOKEN_NAMES,
+                Defaults(auto=AUTO_SETTING, developer=DEV_SETTING, model=MODEL_SETTING, effort=EFFORT_SETTING,
+                         model_default=DEFAULT_MODEL, effort_default=DEFAULT_EFFORT))  # fmt: skip
     try:
         name, effort = default_model(args, keys.secrets)
         developer = developer_mode(args, keys.get(DEV_SETTING))
+        args.auto_flag, args.auto = args.auto, auto_mode(args, keys.get(AUTO_SETTING))
     except ValueError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
@@ -337,7 +345,9 @@ def _dashboard(args: argparse.Namespace) -> int:
                       auto={"on": args.auto}, developer={"on": developer})  # fmt: skip
     chat = PageChat(setup, lambda resume=None: ChatSession(args.runs_dir, resume=resume), (name, effort),
                     make_runner=lambda: make_runner(args), missing_keys=missing)  # fmt: skip
-    return serve(Dashboard(args.runs_dir, keys.redact, chat, keys), args.port, open_browser=not args.no_browser)
+    _announce_auto(args)
+    return serve(Dashboard(args.runs_dir, keys.redact, chat, keys, args.skills_dir), args.port,
+                 open_browser=not args.no_browser)
 
 
 def _tune(
@@ -511,8 +521,8 @@ def make_runner(args: argparse.Namespace) -> Any:
 
 def default_model(args: argparse.Namespace, secrets: Secrets) -> tuple[str, str]:
     """The model and effort a command uses: --model and --effort if given, else the researcher's defaults in
-    .env (MODEL_SETTING, EFFORT_SETTING), else the harness's. Only the first-run key setup writes the model;
-    /model in chat changes the model for that chat only."""
+    .env (MODEL_SETTING, EFFORT_SETTING), else the harness's. The first-run key setup and the dashboard's Manage
+    page write them; /model in chat changes the model for that chat only."""
     name = args.model or (secrets.get(MODEL_SETTING) if secrets.has(MODEL_SETTING) else DEFAULT_MODEL)
     effort = args.effort or (secrets.get(EFFORT_SETTING).lower() if secrets.has(EFFORT_SETTING) else DEFAULT_EFFORT)
     if name not in MODELS:
@@ -526,11 +536,27 @@ def default_model(args: argparse.Namespace, secrets: Secrets) -> tuple[str, str]
 
 def developer_mode(args: argparse.Namespace, setting: str | None) -> bool:
     """--dev, else DEV_SETTING in .env (`setting`), else off. Raises ValueError for a value it does not know."""
-    if args.dev or setting is None:
-        return bool(args.dev)
-    if setting.strip().lower() not in DEV_VALUES:
-        raise ValueError(f"unknown value {setting!r} for {DEV_SETTING} in {args.env_file}; use 1 or 0")
-    return DEV_VALUES[setting.strip().lower()]
+    return _switch(args.dev, setting, DEV_SETTING, args.env_file)
+
+
+def auto_mode(args: argparse.Namespace, setting: str | None) -> bool:
+    """--auto, else AUTO_SETTING in .env (`setting`), else off. Raises ValueError for a value it does not know."""
+    return _switch(args.auto, setting, AUTO_SETTING, args.env_file)
+
+
+def _switch(flag: bool, setting: str | None, name: str, env_file: Path) -> bool:
+    if flag or setting is None:
+        return bool(flag)
+    if setting.strip().lower() not in SWITCH_VALUES:
+        raise ValueError(f"unknown value {setting!r} for {name} in {env_file}; use 1 or 0")
+    return SWITCH_VALUES[setting.strip().lower()]
+
+
+def _announce_auto(args: argparse.Namespace) -> None:
+    """Auto mode that came from .env, not from --auto, is said once at the start, before any plan."""
+    if args.auto and not args.auto_flag:
+        print(f"Auto mode is on ({AUTO_SETTING} in {args.env_file}): every plan is approved without asking you, "
+              "and its record and report say so.")  # fmt: skip
 
 
 def missing_keys(args: argparse.Namespace) -> list[str]:
@@ -662,12 +688,13 @@ def main(argv: list[str] | None = None) -> int:
             offer_key_setup(args)
 
         secrets = Secrets.load(args.env_file, names=(*API_KEY_NAMES, S2_KEY, MODEL_SETTING, EFFORT_SETTING,
-                                                     DEV_SETTING))  # fmt: skip
+                                                     DEV_SETTING, AUTO_SETTING))  # fmt: skip
 
         key = _key_lookup(secrets)
         try:
             if args.command != "tune":
                 args.dev = developer_mode(args, key(DEV_SETTING))
+                args.auto_flag, args.auto = args.auto, auto_mode(args, key(AUTO_SETTING))
             name, effort = default_model(args, secrets)
             model = make_model(name, effort, key)
             runner = make_runner(args)
@@ -675,6 +702,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: {e}", file=sys.stderr)
             return 2
         literature = Literature(HttpFetcher(), secrets.get(S2_KEY) if secrets.has(S2_KEY) else None)
+        if args.command != "tune":
+            _announce_auto(args)
         if args.command == "chat":
             return _chat(args, model, literature, secrets.redact, key, runner)
         if args.command == "tune":

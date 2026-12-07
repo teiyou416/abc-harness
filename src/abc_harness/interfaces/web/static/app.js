@@ -1,4 +1,4 @@
-// The page shell: the sessions on the left, one view in the middle (chat, reader or keys), the workspace on the
+// The page shell: the sessions on the left, one view in the middle (chat, reader or manage), the workspace on the
 // right; the JSON helper every view uses, and short notices. Each view registers itself with App.view(name, show).
 "use strict";
 
@@ -40,8 +40,8 @@ const App = (() => {
     toastTimer = setTimeout(() => { toast.hidden = true; }, bad ? 8000 : 3000);
   }
 
-  // The main column shows one view at a time: the chat, a file from the workspace (reader), or the keys.
-  // Only the chat and the keys have an address of their own; a reload of a file goes back to the chat.
+  // The main column shows one view at a time: the chat, a file from the workspace (reader), or Manage.
+  // Only the chat and Manage have an address of their own; a reload of a file goes back to the chat.
   function show(name, ...args) {
     if (!views[name]) return;
     for (const section of document.querySelectorAll("section.view")) section.hidden = section.id !== name;
@@ -92,7 +92,6 @@ const App = (() => {
       drawerAt.addEventListener("change", () => drawer(null));
     }
     $("scrim").addEventListener("click", () => drawer(null));
-    $("open-keys").addEventListener("click", () => show("keys"));
     for (const back of document.querySelectorAll("#reader-close, .reader-back")) back.addEventListener("click", () => show("chat"));
     document.addEventListener("keydown", (event) => { if (event.key === "Escape") drawer(null); });
     window.addEventListener("hashchange", () => show(location.hash.slice(1)));

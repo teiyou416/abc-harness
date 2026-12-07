@@ -17,8 +17,8 @@ history.
   into a transcript held in memory (`task/history.md`, with an index of each
   entry's line range), and questions needing no simulation get a sourced direct
   answer without a plan. [M2, M2.5, M3]
-- Auto mode (`--auto`, `/auto on`) approves every plan without a review;
-  records and reports name it, and `tune` uses the same approver.
+- Auto mode (`--auto`, `/auto on`, `ABC_HARNESS_AUTO` in `.env`) approves every
+  plan without a review; records and reports name it, and `tune` uses it too.
 - Literature tools search OpenAlex (plus Semantic Scholar with a key), read
   arXiv HTML or MinerU-parsed PDFs from `papers/`, view figures, save read
   papers with `save_paper`, and check every citation. [M4, M4.1, M4.2]
@@ -116,5 +116,5 @@ history.
 Open: more tuning rounds of the code tasks with the playground
 (C2 has no comparison yet), and the checks above.
 
-In progress: [M9](development-plan.md#m9-dashboard): `abc-harness dashboard` is built and
-tested offline; its live acceptance is left ([what](dashboard.md#what-is-left)).
+In progress: [M9](development-plan.md#m9-dashboard): `abc-harness dashboard`, its Manage page included, is
+built and tested offline; its live acceptance is left ([what](dashboard.md#what-is-left)).

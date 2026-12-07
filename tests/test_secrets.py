@@ -103,6 +103,22 @@ def test_developer_mode_comes_from_dev_or_env(tmp_path):
         developer("ABC_HARNESS_DEV=maybe\n")
 
 
+def test_auto_mode_comes_from_auto_or_env(tmp_path):
+    from abc_harness.interfaces import cli
+
+    def auto(env, *flags):
+        (tmp_path / ".env").write_text(env)
+        args = cli.build_parser().parse_args(["chat", *flags, "--env-file", str(tmp_path / ".env")])
+        return cli.auto_mode(args, Secrets.load(args.env_file).get(cli.AUTO_SETTING) if env else None)
+
+    assert auto("") is False
+    assert auto("", "--auto") is True
+    assert auto("ABC_HARNESS_AUTO=1\n") is True
+    assert auto("ABC_HARNESS_AUTO=0\n") is False
+    with pytest.raises(ValueError, match="ABC_HARNESS_AUTO in"):
+        auto("ABC_HARNESS_AUTO=maybe\n")
+
+
 def test_the_default_model_is_not_redacted(tmp_path):
     (tmp_path / ".env").write_text("ABC_HARNESS_MODEL=deepseek-v4-pro\n")
     secrets = Secrets.load(tmp_path / ".env", names=("ABC_HARNESS_MODEL",))

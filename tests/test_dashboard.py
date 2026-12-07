@@ -24,7 +24,7 @@ from abc_harness.agent.model import API_KEY_NAMES
 from abc_harness.agent.session import ChatSession
 from abc_harness.interfaces.common.session_loop import AUTO_MODE, ChatSetup
 from abc_harness.interfaces.web.page_chat import PageChat
-from abc_harness.interfaces.web.server import Dashboard, Keys, bind
+from abc_harness.interfaces.web.server import Dashboard, Defaults, Keys, bind
 from abc_harness.planning.approval import read_decisions
 
 
@@ -479,13 +479,15 @@ KEY = "sk-test-0123456789abcdef"
 def keys_for(tmp_path):
     env = tmp_path / "keys.env"
     env.write_text("# my keys\nABC_HARNESS_RUNNER=docker\n")
-    return Keys(env, (*API_KEY_NAMES, "MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET", "ABC_HARNESS_MODEL"),
-                ("MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET"), "ABC_HARNESS_MODEL", "deepseek-flash")  # fmt: skip
+    return Keys(env, (*API_KEY_NAMES, "MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET"), ("MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET"),
+                Defaults("ABC_HARNESS_AUTO", "ABC_HARNESS_DEV", "ABC_HARNESS_MODEL", "ABC_HARNESS_EFFORT",
+                         "deepseek-flash", "high"))  # fmt: skip
 
 
 @pytest.fixture
 def no_host_keys(monkeypatch):
-    for name in (*API_KEY_NAMES, "MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET", "ABC_HARNESS_MODEL"):
+    for name in (*API_KEY_NAMES, "MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET", "ABC_HARNESS_MODEL", "ABC_HARNESS_EFFORT",
+                 "ABC_HARNESS_AUTO", "ABC_HARNESS_DEV"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -538,3 +540,107 @@ def test_the_chat_names_a_missing_key_until_the_keys_page_saves_it(tmp_path, no_
 
     drive(tmp_path, ScriptedModel([]), script, keys=keys)
 
+
+
+# The Manage page: defaults, prompts, skills
+
+
+def test_defaults_are_saved_to_env_and_switch_the_open_chat(tmp_path, no_host_keys):
+    keys = keys_for(tmp_path)
+
+    def script(client, chat):
+        status, shown = client.json("GET", "/api/defaults")
+        assert status == 200 and shown["auto"] is False and shown["model"] == "deepseek-flash"
+        assert shown["effort"] == "high" and "high" in shown["efforts"]["deepseek-flash"]
+        status, saved = client.json("POST", "/api/defaults", {"auto": True, "developer": True,
+                                                              "model": "deepseek-flash", "effort": "low"})
+        assert status == 200 and saved["auto"] and saved["developer"] and saved["effort"] == "low"
+        text = keys.env_file.read_text()
+        assert "ABC_HARNESS_AUTO=1" in text and "ABC_HARNESS_DEV=1" in text and "ABC_HARNESS_EFFORT=low" in text
+        assert "# my keys" in text  # the rest of .env stays
+        state = client.json("GET", "/api/state")[1]
+        assert state["auto"] and state["developer"]  # the open chat uses them now
+
+    drive(tmp_path, ScriptedModel([]), script, keys=keys)
+
+
+@pytest.mark.parametrize("body", [
+    {"auto": "yes", "developer": False, "model": "deepseek-flash", "effort": "high"},
+    {"auto": False, "developer": False, "model": "no-such-model", "effort": "high"},
+    {"auto": False, "developer": False, "model": "deepseek-flash", "effort": "huge"},
+    {"auto": False, "developer": False},
+])
+def test_a_refused_default_saves_nothing(tmp_path, served, no_host_keys, body):
+    keys = keys_for(tmp_path)
+    before = keys.env_file.read_text()
+    client = served(Dashboard(tmp_path / "runs", keys.redact, keys=keys))
+    assert client.call("POST", "/api/defaults", body)[0] == 400
+    assert keys.env_file.read_text() == before
+
+
+def test_a_prompt_is_saved_as_the_researchers_copy_and_reset(tmp_path, served):
+    from abc_harness.agent import loop
+
+    client = served(Dashboard(tmp_path / "runs", lambda s: s))
+    status, listing = client.json("GET", "/api/prompts")
+    soul = next(p for p in listing["prompts"] if p["name"] == "SOUL.md")
+    assert status == 200 and not soul["custom"] and soul["text"] == loop.builtin_prompt("SOUL.md")
+    assert [p["name"] for p in listing["prompts"]] == ["SOUL.md", "rules.md"]
+
+    status, listing = client.json("POST", "/api/prompts", {"name": "SOUL.md", "text": "# Who you are\nA careful one."})
+    assert status == 200 and next(p for p in listing["prompts"] if p["name"] == "SOUL.md")["custom"]
+    assert (loop.custom_prompt_dir() / "SOUL.md").read_text() == "# Who you are\nA careful one.\n"
+    assert loop.system_prompt().startswith("# Who you are\nA careful one.")  # the next task runs with it
+
+    assert client.json("POST", "/api/prompts", {"name": "SOUL.md", "reset": True})[0] == 200
+    assert not (loop.custom_prompt_dir() / "SOUL.md").exists()
+    assert loop.system_prompt().startswith(loop.builtin_prompt("SOUL.md").strip())
+
+
+@pytest.mark.parametrize("body", [
+    {"name": "compact.md", "text": "x"},  # only SOUL.md and rules.md are the researcher's to edit
+    {"name": "../.env", "text": "x"},
+    {"name": "rules.md", "text": "   "},
+])
+def test_a_refused_prompt_writes_nothing(tmp_path, served, body):
+    from abc_harness.agent import loop
+
+    client = served(Dashboard(tmp_path / "runs", lambda s: s))
+    assert client.call("POST", "/api/prompts", body)[0] == 400
+    assert not loop.custom_prompt_dir().exists()
+
+
+SKILL = "---\nname: formal-tone\ndescription: Use for every answer\n---\nWrite formally.\n"
+
+
+def test_a_skill_is_created_edited_and_deleted(tmp_path, served):
+    from abc_harness.tools.read_skill import load_skills
+
+    skills = tmp_path / "skills"
+    client = served(Dashboard(tmp_path / "runs", lambda s: s, skills_dir=skills))
+    assert client.json("GET", "/api/skills")[1]["skills"] == []
+    status, listing = client.json("POST", "/api/skills", {"name": "formal-tone", "action": "create", "text": SKILL})
+    assert status == 200 and [s["name"] for s in listing["skills"]] == ["formal-tone"]
+    assert load_skills(skills)["formal-tone"].body == "Write formally."
+    assert client.call("POST", "/api/skills", {"name": "formal-tone", "action": "create", "text": SKILL})[0] == 409
+
+    edited = SKILL.replace("formally", "plainly")
+    assert client.json("POST", "/api/skills", {"name": "formal-tone", "action": "save", "text": edited})[0] == 200
+    assert load_skills(skills)["formal-tone"].body == "Write plainly."
+
+    assert client.json("POST", "/api/skills", {"name": "formal-tone", "action": "delete"})[0] == 200
+    assert load_skills(skills) == {} and not (skills / "formal-tone").exists()
+
+
+@pytest.mark.parametrize("body", [
+    {"name": "formal-tone", "action": "create", "text": SKILL.replace("name: formal-tone", "name: other")},
+    {"name": "formal-tone", "action": "create", "text": "no front matter"},
+    {"name": "../escape", "action": "create", "text": SKILL},
+    {"name": "example", "action": "create", "text": SKILL},  # the template is never loaded
+    {"name": "formal-tone", "action": "save", "text": SKILL},  # nothing to save over
+])
+def test_a_refused_skill_writes_nothing(tmp_path, served, body):
+    skills = tmp_path / "skills"
+    client = served(Dashboard(tmp_path / "runs", lambda s: s, skills_dir=skills))
+    assert client.call("POST", "/api/skills", body)[0] in (400, 404)
+    assert not skills.exists()

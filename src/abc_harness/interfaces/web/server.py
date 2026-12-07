@@ -18,13 +18,15 @@ import threading
 import time
 import webbrowser
 from collections.abc import Callable
+from dataclasses import dataclass
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
-from abc_harness.agent.model import MODELS
+from abc_harness.agent.loop import EDITABLE_PROMPTS, builtin_prompt, custom_prompt_dir, custom_prompts
+from abc_harness.agent.model import MODELS, efforts_of
 from abc_harness.agent.secrets import Secrets, save_env_values
 from abc_harness.agent.session import resumable_sessions
 from abc_harness.execution import record
@@ -34,9 +36,11 @@ from abc_harness.interfaces.common.events import folder_summary
 from abc_harness.interfaces.common.keys import WHERE
 from abc_harness.interfaces.common.papers import paper_options
 from abc_harness.interfaces.web.page_chat import PageChat, Refused
+from abc_harness.tools.read_skill import NAME, SKILL_FILE, TEMPLATE, SkillError, check_skill, parse_skill
 
 STATIC = Path(__file__).parent / "static"
-STATIC_FILES = ("index.html", "style.css", "app.js", "markdown.js", "sessions.js", "chat.js", "papers.js", "keys.js")
+STATIC_FILES = ("index.html", "style.css", "app.js", "markdown.js", "sessions.js", "chat.js", "papers.js", "keys.js",
+                "manage.js")
 DEFAULT_PORT, PORT_TRIES = 8765, 10  # when the port is busy, try the next 9
 MAX_BODY = 1 << 20
 # What the page may load: its own files and nothing else. The page has no inline script or style.
@@ -58,15 +62,31 @@ TREE_LIMIT = 2000  # paths listed in a session's file tree
 PING_SECONDS = 15  # a comment line on a quiet event stream, so a closed page is noticed
 
 
-class Keys:
-    """The API keys and Modal token in `.env`, read again after the page saves one: the next task uses it without
-    a restart and `redact` covers it at once. Only the names in `keys` and `modal` can be saved, and no answer
-    ever holds a key or any part of one (AGENTS.md hard rule 5)."""
+@dataclass(frozen=True)
+class Defaults:
+    """The names in `.env` of the researcher's defaults, and the harness's own model and effort without them."""
 
-    def __init__(self, env_file: Path, names: tuple[str, ...], modal: tuple[str, ...], model_setting: str,
-                 fallback_model: str) -> None:  # fmt: skip
-        self.env_file, self.names, self.modal = env_file, names, modal
-        self.model_setting, self.fallback_model = model_setting, fallback_model
+    auto: str
+    developer: str
+    model: str
+    effort: str
+    model_default: str
+    effort_default: str
+
+    @property
+    def names(self) -> tuple[str, ...]:
+        return self.auto, self.developer, self.model, self.effort
+
+
+class Keys:
+    """The API keys and Modal token in `.env`, and the researcher's defaults there, read again after the page saves
+    one: the next task uses it without a restart and `redact` covers it at once. Only the names in `keys`, `modal`
+    and `defaults` can be saved, and no answer ever holds a key or any part of one (AGENTS.md hard rule 5)."""
+
+    def __init__(self, env_file: Path, names: tuple[str, ...], modal: tuple[str, ...], defaults: Defaults) -> None:
+        self.env_file, self.modal, self.settings = env_file, modal, defaults
+        self.names = (*names, *defaults.names)
+        self.model_setting, self.fallback_model = defaults.model, defaults.model_default
         self.reload()
 
     def reload(self) -> None:
@@ -129,16 +149,47 @@ class Keys:
         self.reload()
         return sorted(entries)
 
+    def defaults(self) -> dict[str, Any]:
+        """Auto mode, developer mode, the model and the effort that chat, ask and the dashboard start with."""
+        names = self.settings
+
+        def switch(name: str) -> bool:
+            return (self.get(name) or "").strip().lower() in ("1", "true", "on")
+
+        model = self.get(names.model) or names.model_default
+        model = model if model in MODELS else names.model_default
+        effort = (self.get(names.effort) or names.effort_default).lower()
+        return {"auto": switch(names.auto), "developer": switch(names.developer), "model": model, "effort": effort,
+                "efforts": {name: list(efforts_of(spec)) for name, spec in MODELS.items()},
+                "env_file": str(self.env_file)}  # fmt: skip
+
+    def save_defaults(self, body: dict[str, Any]) -> dict[str, Any]:
+        """Save all four defaults, or nothing. Returns them as saved."""
+        names = self.settings
+        auto, developer, model, effort = (body.get(k) for k in ("auto", "developer", "model", "effort"))
+        if not isinstance(auto, bool) or not isinstance(developer, bool):
+            raise Refused(HTTPStatus.BAD_REQUEST, "auto and developer are true or false; nothing was saved")
+        if model not in MODELS:
+            raise Refused(HTTPStatus.BAD_REQUEST, f"unknown model {model!r}; nothing was saved")
+        if effort not in efforts_of(MODELS[model]):
+            raise Refused(HTTPStatus.BAD_REQUEST, f"{model} accepts effort {', '.join(efforts_of(MODELS[model]))}; "
+                                                  "nothing was saved")  # fmt: skip
+        save_env_values(self.env_file, {names.auto: "1" if auto else "0", names.developer: "1" if developer else "0",
+                                        names.model: model, names.effort: effort})  # fmt: skip
+        self.reload()
+        return {"auto": auto, "developer": developer, "model": model, "effort": effort}
+
 
 class Dashboard:
     """What the server serves. `redact` scrubs keys from everything sent to the browser."""
 
     def __init__(self, runs_root: Path, redact: Callable[[str], str], chat: PageChat | None = None,
-                 keys: Keys | None = None) -> None:  # fmt: skip
+                 keys: Keys | None = None, skills_dir: Path | None = None) -> None:  # fmt: skip
         self.runs_root = runs_root
         self.redact = redact
         self.chat = chat
         self.keys = keys
+        self.skills_dir = skills_dir
 
     def keys_or_refuse(self) -> Keys:
         if self.keys is None:
@@ -151,6 +202,101 @@ class Dashboard:
         if self.chat is not None:
             self.chat.keys_saved(saved, body.get("default_model"))
         return {"saved": saved, **keys.listing()}
+
+    def save_defaults(self, body: dict[str, Any]) -> dict[str, Any]:
+        """Save the defaults to `.env`, and switch the open chat to them too. A model whose key is missing is saved
+        as the default, and the open chat keeps the model it has; `note` says so."""
+        keys = self.keys_or_refuse()
+        saved = keys.save_defaults(body)
+        note = ""
+        if self.chat is not None:
+            self.chat.settings({"auto": saved["auto"], "developer": saved["developer"]})
+            try:
+                self.chat.settings({"model": saved["model"], "effort": saved["effort"]})
+            except Refused as e:
+                self.chat.wanted = (saved["model"], saved["effort"])  # made once its key is saved
+                note = f"Saved; this chat keeps its model for now: {e}"
+        return {**keys.defaults(), "note": note}
+
+    # The researcher's own copies of SOUL.md and rules.md, in ~/.abc/prompts/; without one, the harness's
+
+    def prompts(self) -> dict[str, Any]:
+        custom = custom_prompts()
+        return {"dir": str(custom_prompt_dir()), "prompts": [
+            {"name": name, "custom": name in custom,
+             "text": custom[name].read_text(encoding="utf-8") if name in custom else builtin_prompt(name)}
+            for name in EDITABLE_PROMPTS]}  # fmt: skip
+
+    def save_prompt(self, body: dict[str, Any]) -> dict[str, Any]:
+        """Save the researcher's copy of one editable prompt, or remove it (`reset`) to use the harness's again.
+        The next task runs with it; its manifest records each prompt's SHA-256 and which were the researcher's."""
+        name = body.get("name")
+        if name not in EDITABLE_PROMPTS:
+            raise Refused(HTTPStatus.BAD_REQUEST, f"only {' and '.join(EDITABLE_PROMPTS)} can be edited")
+        path = custom_prompt_dir() / name
+        if body.get("reset") is True:
+            path.unlink(missing_ok=True)
+            return self.prompts()
+        text = body.get("text")
+        if not isinstance(text, str) or not text.strip():
+            raise Refused(HTTPStatus.BAD_REQUEST, f"{name} cannot be empty; reset it to use the harness's own")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        _write_text(path, text.strip() + "\n")
+        return self.prompts()
+
+    # The researcher's skills, skills/<name>/SKILL.md (skills/README.md)
+
+    def skills(self) -> dict[str, Any]:
+        folder = self._skills_or_refuse()
+        rows = []
+        for path in sorted(folder.glob(f"*/{SKILL_FILE}")) if folder.is_dir() else []:
+            if path.parent.name == TEMPLATE:
+                continue
+            try:
+                parse_skill(path)
+                error = ""
+            except SkillError as e:
+                error = str(e)
+            rows.append({"name": path.parent.name, "text": path.read_text(encoding="utf-8"), "error": error})
+        template = folder / TEMPLATE / SKILL_FILE
+        return {"dir": str(folder), "skills": rows,
+                "template": template.read_text(encoding="utf-8") if template.is_file() else ""}  # fmt: skip
+
+    def save_skill(self, body: dict[str, Any]) -> dict[str, Any]:
+        """Create, change or delete one skill. A skill is checked as the agent's loader would check it before it is
+        written, so a saved skill never stops a task."""
+        folder = self._skills_or_refuse()
+        name, action = body.get("name"), body.get("action")
+        if not isinstance(name, str) or not NAME.match(name) or name == TEMPLATE:
+            raise Refused(HTTPStatus.BAD_REQUEST, "a skill's name uses lowercase letters, digits and hyphens, "
+                                                  "such as 'formal-tone'")  # fmt: skip
+        if action not in ("create", "save", "delete"):
+            raise Refused(HTTPStatus.BAD_REQUEST, "action is create, save or delete")
+        path = folder / name / SKILL_FILE
+        if action == "delete":
+            path.unlink(missing_ok=True)
+            if path.parent.is_dir() and not any(path.parent.iterdir()):
+                path.parent.rmdir()
+            return self.skills()
+        if action == "create" and path.exists():
+            raise Refused(HTTPStatus.CONFLICT, f"a skill named {name!r} already exists")
+        if action == "save" and not path.exists():
+            raise Refused(HTTPStatus.NOT_FOUND, f"no skill named {name!r}")
+        text = body.get("text")
+        if not isinstance(text, str):
+            raise Refused(HTTPStatus.BAD_REQUEST, "text is the whole SKILL.md")
+        try:
+            check_skill(text, path)
+        except SkillError as e:
+            raise Refused(HTTPStatus.BAD_REQUEST, f"{e}; nothing was saved") from None
+        path.parent.mkdir(parents=True, exist_ok=True)
+        _write_text(path, text.strip() + "\n")
+        return self.skills()
+
+    def _skills_or_refuse(self) -> Path:
+        if self.skills_dir is None:
+            raise Refused(HTTPStatus.NOT_FOUND, "this dashboard does not manage skills")
+        return self.skills_dir
 
     def chat_or_refuse(self) -> PageChat:
         if self.chat is None:
@@ -222,6 +368,13 @@ class Dashboard:
         if task_dir.parent != folder or not record.is_task_folder(task_dir):
             raise Refused(HTTPStatus.NOT_FOUND, f"{task!r} is not a task folder of {name}")
         return {"lines": folder_summary(task_dir)}
+
+
+def _write_text(path: Path, text: str) -> None:
+    """Write through a temporary file in the same folder, so a task never reads half a file."""
+    temporary = path.with_name(f".{path.name}.tmp")
+    temporary.write_text(text, encoding="utf-8")
+    temporary.replace(path)
 
 
 class Server(ThreadingHTTPServer):
@@ -323,6 +476,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_json(app.keys_or_refuse().listing())
         if path == "/api/papers":
             return self._send_json(app.papers())
+        if path == "/api/defaults":
+            return self._send_json(app.keys_or_refuse().defaults())
+        if path == "/api/prompts":
+            return self._send_json(app.prompts())
+        if path == "/api/skills":
+            return self._send_json(app.skills())
         parts = path.split("/")
         if len(parts) == 4 and parts[:3] == ["", "api", "sessions"]:
             return self._send_json(app.session(parts[3]))
@@ -340,6 +499,9 @@ class Handler(BaseHTTPRequestHandler):
             "/api/session": lambda: self.server.app.chat_or_refuse().session(body),
             "/api/settings": lambda: self.server.app.chat_or_refuse().settings(body),
             "/api/keys": lambda: self.server.app.save_keys(body),
+            "/api/defaults": lambda: self.server.app.save_defaults(body),
+            "/api/prompts": lambda: self.server.app.save_prompt(body),
+            "/api/skills": lambda: self.server.app.save_skill(body),
         }
         if path not in actions:
             raise Refused(HTTPStatus.NOT_FOUND, f"no such action: {path}")

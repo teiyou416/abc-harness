@@ -60,7 +60,11 @@ def load_skills(skills_dir: Path | None) -> dict[str, Skill]:
 
 
 def parse_skill(path: Path) -> Skill:
-    text = path.read_text(encoding="utf-8")
+    return check_skill(path.read_text(encoding="utf-8"), path)
+
+
+def check_skill(text: str, path: Path) -> Skill:
+    """The skill `text` would be at `path`, or SkillError saying why it cannot be used there."""
     match = re.match(r"^---\s*\n(.*?)\n---\s*\n?(.*)$", text, re.DOTALL)
     if not match:
         raise SkillError(f"{path}: start the file with front matter: ---, name: ..., description: ..., ---")

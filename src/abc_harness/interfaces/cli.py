@@ -635,7 +635,12 @@ def _print_result(result: TaskResult, session: SessionFolder, developer: bool) -
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    try:
+        parser = build_parser()
+    except ValueError as e:  # an ABC_HOME that is not an absolute path
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    args = parser.parse_args(argv)
     if hasattr(args, "env_file") and args.env_file is None:
         args.env_file = default_env_file()
 

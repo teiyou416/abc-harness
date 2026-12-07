@@ -291,3 +291,29 @@ def test_chat_resume_option_takes_a_folder_or_asks_which(earlier):
     assert pick_session(earlier.parent, Inputs("1"), out.append) == earlier.name
     assert pick_session(earlier.parent, Inputs(KeyboardInterrupt()), out.append) is None
     assert pick_session(earlier.parent / "none", Inputs(), out.append) is None and out[-1].startswith("No earlier chat")
+    picks = []
+
+    def choose(title, rows):
+        picks.append((title, rows))
+        return 0 if len(picks) == 1 else None  # the first row, then Esc
+
+    out = []
+    assert pick_session(earlier.parent, Inputs(), out.append, choose) == earlier.name
+    assert pick_session(earlier.parent, Inputs(), out.append, choose) is None
+    assert out == [] and "Delay and stale rate  (1 kept tasks, 2 requests)" in picks[0][1][0]  # nothing is listed
+
+
+@pytest.mark.parametrize(
+    ("keys", "expected"),
+    [("\r", 0), ("\x1b[B\x1b[B\x1b[A\r", 1), ("\x1b[A\r", 0), ("\x1b[B\x1b[B\x1b[B\x1b[B\r", 2),
+     ("\x1b[B\x1b", None), ("\x03", None)],
+)  # fmt: skip
+def test_the_picker_moves_with_the_arrow_keys_picks_with_enter_and_leaves_with_esc(keys, expected):
+    from prompt_toolkit.input.defaults import create_pipe_input
+    from prompt_toolkit.output import DummyOutput
+
+    from abc_harness.interfaces.chat import choose_row
+
+    with create_pipe_input() as keyboard:
+        keyboard.send_text(keys)
+        assert choose_row("Which?", ["a", "b", "c"], input=keyboard, output=DummyOutput()) == expected

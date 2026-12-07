@@ -53,6 +53,7 @@ from abc_harness.literature.library import LIBRARY_INDEX, library_pdfs
 from abc_harness.tools.read_skill import SkillError, skill_name
 
 Read = Callable[[str], str]
+Choose = Callable[[str, list[str]], "int | None"]  # a title and rows -> the row picked, or None
 PROMPT = "› "
 RESUME_LIST = 20  # the sessions /resume lists
 HELP = """Type a research request and press Enter (Alt+Enter for a new line). Each request runs as its own task.
@@ -68,7 +69,7 @@ Type @ in a request to choose a local paper. Filter by title or path, then press
                   or --tuning <id> deletes one
   /keep           also keep the records of this chat session's replies (tasks that ran no plan)
   /new            start a new chat session; the agent forgets the earlier tasks
-  /resume         end this chat session and continue an earlier one in its own folder: lists them, or
+  /resume         end this chat session and continue an earlier one in its own folder: pick one, or
                   /resume <session folder>
   /help           show this help
   /quit           leave (or Ctrl-D)
@@ -115,6 +116,7 @@ def run_chat(
     spend: Spend | None = None,
     auto: dict[str, bool] | None = None,
     first: ChatSession | None = None,
+    choose: Choose | None = None,
 ) -> int:
     """Run the chat session until the researcher leaves. Returns the exit status.
 
@@ -123,6 +125,8 @@ def run_chat(
 
     `auto["on"]` is auto mode: the turn approves every plan without asking. /auto switches it.
     Each session is closed when it ends (/quit, /new, /resume, or an error): it writes session.md and names its folder.
+
+    `choose` is the picker /resume opens (`choose_row` on a terminal); without it /resume lists the sessions by number.
 
     `show_answers` prints each final answer after its task; leave it off when the live output already shows it.
     `limits` returns the active runtime limit in seconds and the LLM call limit that each following task gets.
@@ -136,7 +140,7 @@ def run_chat(
     current = [session]  # the session to close when the chat ends, however it ends
     try:
         return _converse(current, new_session, run_turn, read, write, show_answers, models, limits, judge, skills,
-                         spend, auto)  # fmt: skip
+                         spend, auto, choose)  # fmt: skip
     finally:
         current[0].close()
 
@@ -145,7 +149,7 @@ def _converse(
     current: list[ChatSession], new_session: Callable[..., ChatSession], run_turn: Callable[[ChatSession, str], Turn],
     read: Read, write: Write, show_answers: bool, models: ModelControl | None,
     limits: Callable[[], tuple[float, int]] | None, judge: Callable[[Path], None] | None, skills: SkillControl | None,
-    spend: Spend | None, auto: dict[str, bool] | None,
+    spend: Spend | None, auto: dict[str, bool] | None, choose: Choose | None,
 ) -> int:
     session = current[0]
     while True:
@@ -180,7 +184,7 @@ def _converse(
                 write(f"New chat session {session.session_id}; earlier tasks are forgotten.")
             elif command == "/resume":
                 try:
-                    name = argument.strip() or pick_session(session.runs_root, read, write)
+                    name = argument.strip() or pick_session(session.runs_root, read, write, choose)
                     resumed = new_session(name) if name else None  # checked before this session is closed
                 except ResumeError as e:
                     write(f"! {e}")
@@ -220,17 +224,21 @@ def _converse(
             write(out)
 
 
-def pick_session(runs_root: Path, read: Read, write: Write) -> str | None:
-    """List the chat sessions that can be resumed, newest first, and ask which. Returns its folder name, or
-    None if there is none or the researcher picks none."""
+def pick_session(runs_root: Path, read: Read, write: Write, choose: Choose | None = None) -> str | None:
+    """Offer the chat sessions that can be resumed, newest first. Returns the folder name of the one picked, or
+    None if there is none or the researcher picks none. With `choose` (a terminal) the researcher picks in a
+    picker that leaves nothing on the screen; without it the sessions are listed and picked by number."""
     rows = resumable_sessions(runs_root)[:RESUME_LIST]
     if not rows:
         write("No earlier chat session to resume.")
         return None
-    for number, row in enumerate(rows, start=1):
-        when = str(row["started"] or "")[:16].replace("T", " ")
-        write(f"{number:>3}. {when}  {row['title'] or row['folder']}  "
-              f"({row['kept_tasks']} kept tasks, {row['requests']} requests)")  # fmt: skip
+    labels = [f"{str(row['started'] or '')[:16].replace('T', ' ')}  {row['title'] or row['folder']}  "
+              f"({row['kept_tasks']} kept tasks, {row['requests']} requests)" for row in rows]  # fmt: skip
+    if choose is not None:
+        picked = choose("Resume which chat session?", labels)
+        return None if picked is None else str(rows[picked]["folder"])
+    for number, label in enumerate(labels, start=1):
+        write(f"{number:>3}. {label}")
     try:
         answer = read("Resume which session? Its number, or Enter for none: ").strip()
     except (EOFError, KeyboardInterrupt):
@@ -240,6 +248,43 @@ def pick_session(runs_root: Path, read: Read, write: Write) -> str | None:
     if not answer.isdigit() or not 1 <= int(answer) <= len(rows):
         raise ResumeError(f"{answer!r} is not a number from 1 to {len(rows)}")
     return str(rows[int(answer) - 1]["folder"])
+
+
+def choose_row(title: str, rows: list[str], *, input: Any = None, output: Any = None) -> int | None:
+    """A full-screen picker: Up and Down move, Enter picks, Esc (or Ctrl+C) leaves. Returns the index of the row
+    picked, or None. It draws on the terminal's alternate screen, so the chat comes back as it was."""
+    from prompt_toolkit.application import Application
+    from prompt_toolkit.data_structures import Point
+    from prompt_toolkit.key_binding import KeyBindings
+    from prompt_toolkit.layout import HSplit, Layout, Window
+    from prompt_toolkit.layout.controls import FormattedTextControl
+
+    at = 0
+    keys = KeyBindings()
+
+    def move(step: int) -> None:
+        nonlocal at
+        at = max(0, min(len(rows) - 1, at + step))
+
+    keys.add("up")(lambda event: move(-1))
+    keys.add("c-p")(lambda event: move(-1))
+    keys.add("down")(lambda event: move(1))
+    keys.add("c-n")(lambda event: move(1))
+    keys.add("enter")(lambda event: event.app.exit(result=at))
+    keys.add("escape")(lambda event: event.app.exit(result=None))
+    keys.add("c-c")(lambda event: event.app.exit(result=None))
+
+    def listing() -> list[tuple[str, str]]:
+        return [("reverse" if i == at else "", f" {'>' if i == at else ' '} {row} \n") for i, row in enumerate(rows)]
+
+    control = FormattedTextControl(listing, get_cursor_position=lambda: Point(0, at))  # the window scrolls to it
+    body = HSplit([Window(FormattedTextControl([("bold", title)]), height=2),
+                   Window(control, wrap_lines=False),
+                   Window(FormattedTextControl([("#808080", "Up/Down: move   Enter: pick   Esc: cancel")]), height=1)])  # fmt: skip
+    app: Application[int | None] = Application(Layout(body), key_bindings=keys, full_screen=True,
+                                               input=input, output=output)  # fmt: skip
+    app.ttimeoutlen = 0.05  # Esc alone leaves at once; an arrow key's escape sequence still arrives whole
+    return app.run()
 
 
 def _resumed_note(session: ChatSession) -> str:

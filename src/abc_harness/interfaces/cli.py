@@ -37,6 +37,7 @@ from abc_harness.execution.trace import summarize_events
 from abc_harness.interfaces.chat import (
     ModelControl,
     SkillControl,
+    choose_row,
     clean_runs,
     judge_task,
     pick_session,
@@ -311,16 +312,17 @@ def _chat(
         return ChatSession(args.runs_dir, keep_replies=args.keep_replies, resume=resume)
 
     first = None
+    choose = choose_row if sys.stdin.isatty() and sys.stdout.isatty() else None
     if args.resume is not None:
         try:
-            name = args.resume or pick_session(args.runs_dir, read, print)
+            name = args.resume or pick_session(args.runs_dir, read, print, choose)
             first = new_session(name) if name else None  # none picked: a new chat session
         except ResumeError as e:
             print(f"error: {e}", file=sys.stderr)
             return 2
     return run_chat(new_session, turn, read, show_answers=args.quiet,
                     models=models, limits=lambda: (args.time_limit_seconds, args.llm_call_limit),
-                    judge=judge, skills=skills, spend=spend, auto=auto, first=first)  # fmt: skip
+                    judge=judge, skills=skills, spend=spend, auto=auto, first=first, choose=choose)  # fmt: skip
 
 
 def _tune(

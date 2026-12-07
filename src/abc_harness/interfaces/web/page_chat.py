@@ -80,7 +80,7 @@ class PageChat:
         on_main = threading.current_thread() is threading.main_thread()
         previous = signal.signal(signal.SIGINT, self._on_sigint) if on_main else None
         try:
-            self.loop = SessionLoop(self.new_session, self._turn, self.setup.skills)
+            self.loop = SessionLoop(self.new_session, self._turn, self.setup.skills, developer=self.setup.developer)
             self._session_opened()
             self._line(f"Chat session {self.loop.session.session_id} (folder: {self.loop.session.dir}).")
             while True:
@@ -169,6 +169,8 @@ class PageChat:
                                    on_start=self._started, show=self._line)  # fmt: skip
 
     def _started(self, task: Any) -> None:
+        if not self.setup.developer["on"]:
+            return
         self._line(f"Task {task.task_id} in session folder {task.session.dir} (a folder of its own once a plan is "
                    "approved)")  # fmt: skip
 
@@ -268,7 +270,7 @@ class PageChat:
                           for t in list(session.turns)],
             },
             "busy": busy, "running": self.in_turn, "pending": pending, "status": self.status,
-            "auto": setup.auto["on"],
+            "auto": setup.auto["on"], "developer": setup.developer["on"],
             "model": name, "effort": effort, "model_ready": setup.model is not None,
             "models": setup.available(), "efforts": list(efforts_of(spec)) if spec else list(EFFORTS),
             "limits": {"time_limit_seconds": setup.time_limit_seconds, "llm_call_limit": setup.llm_call_limit,
@@ -345,8 +347,12 @@ class PageChat:
         self.publish({"type": "state"})
 
     def settings(self, body: dict[str, Any]) -> dict[str, Any]:
-        """Auto mode, the model or the effort for the following tasks."""
+        """Auto mode, developer mode, the model or the effort for the following tasks."""
         setup = self.setup
+        if "developer" in body:
+            if not isinstance(body["developer"], bool):
+                raise Refused(HTTPStatus.BAD_REQUEST, "developer is true or false")
+            setup.developer["on"] = body["developer"]
         if "auto" in body:
             if not isinstance(body["auto"], bool):
                 raise Refused(HTTPStatus.BAD_REQUEST, "auto is true or false")

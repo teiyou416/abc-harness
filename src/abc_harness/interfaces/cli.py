@@ -33,7 +33,7 @@ from abc_harness.execution.runner import DockerRunner, RunnerError, build_image
 from abc_harness.execution.sessions import ASK, RUN, SESSION_FILE, TUNING, ResumeError, SessionFolder
 from abc_harness.execution.task import EXAMPLE_METRICS, TaskResult, run_task
 from abc_harness.execution.trace import summarize_events
-from abc_harness.interfaces.common.events import task_summary
+from abc_harness.interfaces.common.events import task_end
 from abc_harness.interfaces.common.session_loop import AUTO_MODE, ChatSetup
 from abc_harness.interfaces.terminal.chat import (
     choose_row,
@@ -79,6 +79,9 @@ MODEL_SETTING, EFFORT_SETTING = "ABC_HARNESS_MODEL", "ABC_HARNESS_EFFORT"
 ENV_FILE_HELP = "file holding API keys (default: .env here if it exists, else ~/.abc/.env)"
 RUNNER_SETTING, RUNNERS, DEFAULT_RUNNER = "ABC_HARNESS_RUNNER", ("docker", "modal"), "modal"
 MODAL_TOKEN_NAMES = ("MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET")
+# Developer mode: each task's ID when it starts and its run statistics when it ends. --dev turns it on for one
+# command, this setting in .env for every command.
+DEV_SETTING, DEV_VALUES = "ABC_HARNESS_DEV", {"1": True, "true": True, "on": True, "0": False, "false": False, "off": False}
 
 
 def prompt_decision(
@@ -157,6 +160,11 @@ def build_parser() -> argparse.ArgumentParser:
                      "(default: examples/metrics/<simulator>.py)")  # fmt: skip
     task_options(run)
 
+    def developer_option(p: argparse.ArgumentParser) -> None:
+        p.add_argument("--dev", action="store_true",
+                       help=f"developer mode: show each task's ID and its run statistics (time, model calls and "
+                            f"tokens, tools, cost); {DEV_SETTING}=1 in .env turns it on for every command")  # fmt: skip
+
     def agent_options(p: argparse.ArgumentParser, fixed: tuple[str, str] | None = None) -> None:
         """`fixed` is a (model, effort) pair that ignores .env, for runs that must compare with earlier ones."""
         model_help = f"default: {fixed[0]}, whatever .env says" if fixed else \
@@ -187,6 +195,8 @@ def build_parser() -> argparse.ArgumentParser:
     dashboard = sub.add_parser("dashboard", help="a local web page next to the terminal: chat with the agent and "
                                                  "read the sessions in runs/")  # fmt: skip
     agent_options(dashboard)
+    for p in (run, ask, chat, dashboard):
+        developer_option(p)
     dashboard.add_argument("--port", type=int, default=8765,
                            help="where to listen on 127.0.0.1 (default: 8765; if busy, the next free of 9 more)")  # fmt: skip
     dashboard.add_argument("--no-browser", action="store_true", help="do not open the page in the browser")
@@ -247,7 +257,7 @@ def _chat(
 
     setup = ChatSetup(model, runner, key, literature, redact, args.library, args.skills_dir,
                       args.time_limit_seconds, args.llm_call_limit, args.cloud_limit_usd,
-                      auto={"on": args.auto})  # fmt: skip
+                      auto={"on": args.auto}, developer={"on": args.dev})  # fmt: skip
     skills, spend = setup.skills, setup.spend  # spend: this chat's running cost, shown at the right of the input box
 
     def status() -> str:
@@ -262,7 +272,8 @@ def _chat(
         try:
             return setup.run_turn(session, text, lambda question: prompt_answer(question, read=read),
                                   lambda plan: prompt_decision(plan, read=read, allow_revise=True),
-                                  on_event=console, on_start=_announce)  # fmt: skip
+                                  on_event=console,
+                                  on_start=_announce if setup.developer["on"] else None)  # fmt: skip
         finally:
             if console:
                 console.idle()  # a stopped task must not leave the status line over the prompt
@@ -284,7 +295,8 @@ def _chat(
             print(f"error: {e}", file=sys.stderr)
             return 2
     return run_chat(new_session, turn, read, show_answers=args.quiet, models=setup.models, limits=setup.limits,
-                    skills=skills, spend=spend, auto=setup.auto, first=first, choose=choose)  # fmt: skip
+                    skills=skills, spend=spend, auto=setup.auto, first=first, choose=choose,
+                    developer=setup.developer)  # fmt: skip
 
 
 def _dashboard(args: argparse.Namespace) -> int:
@@ -296,9 +308,10 @@ def _dashboard(args: argparse.Namespace) -> int:
     from abc_harness.literature import HttpFetcher, Literature
 
     keys = Keys(args.env_file, (*API_KEY_NAMES, *MODAL_TOKEN_NAMES, S2_KEY, MODEL_SETTING, EFFORT_SETTING,
-                                RUNNER_SETTING), MODAL_TOKEN_NAMES, MODEL_SETTING, DEFAULT_MODEL)  # fmt: skip
+                                RUNNER_SETTING, DEV_SETTING), MODAL_TOKEN_NAMES, MODEL_SETTING, DEFAULT_MODEL)  # fmt: skip
     try:
         name, effort = default_model(args, keys.secrets)
+        developer = developer_mode(args, keys.get(DEV_SETTING))
     except ValueError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
@@ -321,7 +334,7 @@ def _dashboard(args: argparse.Namespace) -> int:
     literature = Literature(HttpFetcher(), keys.get(S2_KEY))
     setup = ChatSetup(model, runner, keys.get, literature, keys.redact, args.library, args.skills_dir,
                       args.time_limit_seconds, args.llm_call_limit, args.cloud_limit_usd,
-                      auto={"on": args.auto})  # fmt: skip
+                      auto={"on": args.auto}, developer={"on": developer})  # fmt: skip
     chat = PageChat(setup, lambda resume=None: ChatSession(args.runs_dir, resume=resume), (name, effort),
                     make_runner=lambda: make_runner(args), missing_keys=missing)  # fmt: skip
     return serve(Dashboard(args.runs_dir, keys.redact, chat, keys), args.port, open_browser=not args.no_browser)
@@ -511,6 +524,15 @@ def default_model(args: argparse.Namespace, secrets: Secrets) -> tuple[str, str]
     return name, effort
 
 
+def developer_mode(args: argparse.Namespace, setting: str | None) -> bool:
+    """--dev, else DEV_SETTING in .env (`setting`), else off. Raises ValueError for a value it does not know."""
+    if args.dev or setting is None:
+        return bool(args.dev)
+    if setting.strip().lower() not in DEV_VALUES:
+        raise ValueError(f"unknown value {setting!r} for {DEV_SETTING} in {args.env_file}; use 1 or 0")
+    return DEV_VALUES[setting.strip().lower()]
+
+
 def missing_keys(args: argparse.Namespace) -> list[str]:
     """The keys this command will need that neither .env nor the environment has: the selected model's provider
     key (ask, chat) and the Modal token when the runner is Modal. An invalid choice is left to the usual error."""
@@ -570,10 +592,10 @@ def _announce(task: Any) -> None:
     print(f"Task {task.task_id} in session folder {task.session.dir} (a folder of its own once a plan is approved)")
 
 
-def _print_result(result: TaskResult, session: SessionFolder) -> int:
-    """Print the run statistics and where the task and its session ended up (docs/project-spec.md, "What each
-    task saves")."""
-    for line in task_summary(result.manifest, result.events, [asdict(r) for r in result.runs], result.folder):
+def _print_result(result: TaskResult, session: SessionFolder, developer: bool) -> int:
+    """Print where the task and its session ended up (docs/project-spec.md, "What each task saves"), after the
+    run statistics in developer mode."""
+    for line in task_end(result.manifest, result.events, [asdict(r) for r in result.runs], result.folder, developer):
         print(line)
     print(f"Session: {session.dir / SESSION_FILE}")
     return 0 if result.status in ("completed", "rejected", "not_executed") else 1
@@ -639,10 +661,13 @@ def main(argv: list[str] | None = None) -> int:
         if args.command != "tune":  # tuning runs unattended with a fixed model
             offer_key_setup(args)
 
-        secrets = Secrets.load(args.env_file, names=(*API_KEY_NAMES, S2_KEY, MODEL_SETTING, EFFORT_SETTING))
+        secrets = Secrets.load(args.env_file, names=(*API_KEY_NAMES, S2_KEY, MODEL_SETTING, EFFORT_SETTING,
+                                                     DEV_SETTING))  # fmt: skip
 
         key = _key_lookup(secrets)
         try:
+            if args.command != "tune":
+                args.dev = developer_mode(args, key(DEV_SETTING))
             name, effort = default_model(args, secrets)
             model = make_model(name, effort, key)
             runner = make_runner(args)
@@ -677,7 +702,7 @@ def main(argv: list[str] | None = None) -> int:
                                  cloud_limit_usd=args.cloud_limit_usd),
             redact=secrets.redact,
             literature=literature,
-            on_start=_announce,
+            on_start=_announce if args.dev else None,
             library_dir=args.library,
             skills_dir=args.skills_dir,
             pinned_skills=pinned,
@@ -688,10 +713,11 @@ def main(argv: list[str] | None = None) -> int:
             print("\n" + result.summary.strip())
         result.folder = session.entries[-1].folder
         result.trace_path = session.dir / "trace.jsonl"
-        return _print_result(result, session)
+        return _print_result(result, session, args.dev)
 
     offer_key_setup(args)
     try:
+        args.dev = developer_mode(args, _key_lookup(Secrets.load(args.env_file, names=(DEV_SETTING,)))(DEV_SETTING))
         plan = load_plan(args.plan)
         if plan.legacy:
             raise PlanError(f"{args.plan} is from before metric scripts and cannot run again")
@@ -716,5 +742,5 @@ def main(argv: list[str] | None = None) -> int:
     session.close()
     result.folder = session.entries[-1].folder
     result.trace_path = session.dir / "trace.jsonl"
-    return _print_result(result, session)
+    return _print_result(result, session, args.dev)
 

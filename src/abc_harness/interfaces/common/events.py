@@ -1,5 +1,5 @@
-"""What to say about a task, for any front end: a line for each trace event and the status beside it, the run
-statistics at the end, and the estimated cost. How it is drawn is the front end's own: `terminal.console`
+"""What to say about a task, for any front end: a line for each trace event and the status beside it, what to
+show at its end (the run statistics in developer mode), and the estimated cost. How it is drawn is the front end's own: `terminal.console`
 paints it under a live status line, `web.page_chat` sends it to the page."""
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ from abc_harness.agent.judge import latest as latest_judgment
 from abc_harness.agent.model import price_for
 from abc_harness.execution import record
 from abc_harness.execution.money import jpy, to_jpy, usd_in_jpy
+from abc_harness.execution.task import FAILED, PARTIAL, STOPPED
 from abc_harness.execution.trace import MODEL_CALL_EVENTS, summarize_events
 
 Write = Callable[[str], None]
@@ -158,9 +159,9 @@ def _short(value: Any, limit: int = PREVIEW_CHARS) -> str:
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
-def folder_summary(folder: Path) -> list[str]:
-    """task_summary for a kept task folder."""
-    return task_summary(record.manifest(folder), record.task_events(folder), record.runs(folder), folder)
+def folder_summary(folder: Path, developer: bool = True) -> list[str]:
+    """task_end for a kept task folder: by default its run statistics."""
+    return task_end(record.manifest(folder), record.task_events(folder), record.runs(folder), folder, developer)
 
 
 def task_summary(manifest: dict[str, Any], events: list[dict[str, Any]], records: list[dict[str, Any]],
@@ -208,6 +209,20 @@ def task_summary(manifest: dict[str, Any], events: list[dict[str, Any]], records
     else:
         lines.append("Not kept: no simulation run started; the answer goes into the session's session.md.")
     return lines
+
+
+def task_end(manifest: dict[str, Any], events: list[dict[str, Any]], records: list[dict[str, Any]],
+             folder: Path | None, developer: bool) -> list[str]:  # fmt: skip
+    """What a front end shows after a task: the run statistics in developer mode; otherwise only how a task
+    that did not finish ended, and where a kept task's report is."""
+    if developer:
+        return task_summary(manifest, events, records, folder)
+    lines = [""]
+    if manifest.get("status") in (PARTIAL, STOPPED, FAILED):
+        lines.append(f"Status: {manifest.get('status')} ({manifest.get('stop_reason')})")
+    if folder is not None:
+        lines.append(f"Report: {folder / record.REPORT}")
+    return lines if len(lines) > 1 else []
 
 
 

@@ -92,7 +92,7 @@ def test_replies_leave_only_their_answer_unless_kept(tmp_path):
 
 def test_each_request_is_a_task_and_the_next_one_remembers_it(tmp_path):
     model = ScriptedModel([*experiment(), tool_turn("read_file", {"path": "x"}), text_turn("Base was lower.")])
-    inputs = Inputs("Does delay raise the stale rate?", "approve", "Which configuration was lower?", "/quit")
+    inputs = Inputs("Does delay raise the stale rate?", "approve", "/dev on", "Which configuration was lower?", "/quit")
     status, out, (session,) = chat(tmp_path, model, inputs, keep_replies=True)
     assert status == 0
     assert [t.status for t in session.turns] == ["completed", "not_executed"]
@@ -122,7 +122,11 @@ def test_each_request_is_a_task_and_the_next_one_remembers_it(tmp_path):
     index = (tmp_path / "runs" / "README.md").read_text()
     assert f"[{session.dir.name}]({session.dir.name}/session.md)" in index and "| 2 | 1 |" in index
     assert "The 60 s delay raised the stale rate." in [line.strip() for line in out]
-    assert any("── Run statistics" in line for line in out)
+    # Developer mode is off for the first task: only where its report is; /dev on adds the second's statistics.
+    dev_on = out.index(next(line for line in out if line.startswith("Developer mode is on")))
+    assert any(line.startswith("Report: ") and line.endswith("/01-delay-and-stale-rate/report.md") for line in out[:dev_on])
+    assert not any("Run statistics" in line for line in out[:dev_on])
+    assert any(f"── Run statistics of task {second.task_id}" in line for line in out[dev_on:])
 
 
 def test_earlier_tasks_are_readable_under_previous_and_nothing_else_is(tmp_path):

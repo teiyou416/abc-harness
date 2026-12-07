@@ -228,7 +228,7 @@ browser ──HTTP/SSE── server threads ──queues── main thread: chat
 | `GET /api/state` | the session and its tasks, whether a task runs, the pending prompt, the status line, auto mode, model and effort, limits and what the running task has used of them, spend, missing keys |
 | `GET /api/events` | server-sent events: output lines, a session opened, status line, pending prompt, state changed |
 | `POST /api/request`, `/api/answer`, `/api/stop` | `{text}`; `{id, answer}` or `{id, decision, comment}`; `{}` |
-| `POST /api/session`, `/api/settings` | `{action: "new"}` or `{action: "resume", folder}`; `{auto}`, `{model}`, `{effort}` |
+| `POST /api/session`, `/api/settings` | `{action: "new"}` or `{action: "resume", folder}`; `{auto}`, `{developer}`, `{model}`, `{effort}` |
 | `GET /api/sessions`, `/api/sessions/<folder>` | the sessions in `runs/`; one session's files on the allowlist, each kept task's run statistics, and its file tree (every file's path, and whether it opens) |
 | `GET /api/sessions/<folder>/<file>`, `/api/summary/<folder>/<task>` | one file on the allowlist; a kept task's run statistics |
 | `GET /api/papers` | the local library's papers for the request box's `@` menu: each one's label (the library folder's name and the path inside it) and title |

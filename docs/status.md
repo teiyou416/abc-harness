@@ -5,7 +5,7 @@ append to it. Demonstration numbers and acceptance runs belong to their
 milestone in [development-plan.md](development-plan.md), and git records the
 history.
 
-**Last updated:** 2026-12-06
+**Last updated:** 2026-12-07
 
 ## What works
 
@@ -116,5 +116,5 @@ history.
 Open: more tuning rounds of the code tasks with the playground
 (C2 has no comparison yet), and the checks above.
 
-Planned: [M9](development-plan.md#m9-dashboard-planned), the dashboard, a local
-web page next to the chat ([design](dashboard.md)); no code yet.
+In progress: [M9](development-plan.md#m9-dashboard-planned), the dashboard
+([design](dashboard.md)); step 1, the shared session loop, is done.

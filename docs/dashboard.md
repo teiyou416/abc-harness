@@ -35,14 +35,15 @@ browser ──HTTP/SSE── server threads ──queues── main thread: chat
 
 - **Main thread.** It runs the chat session loop, as `run_chat` does in the
   terminal: wait for the next request, run it as a task, repeat. It reads
-  requests from a queue that the server fills, not from the terminal. Reuse
-  `run_chat`, or the session logic split out of it, so that both entry points
-  share one loop ([step 1](#step-1-shared-session-logic)).
+  requests from a queue that the server fills, not from the terminal. It
+  drives `SessionLoop` and builds each task with `ChatSetup`
+  (`interfaces/session_loop.py`), as `run_chat` and `_chat` do, so both entry
+  points share one loop ([step 1](#step-1-shared-session-logic)).
 - **Server threads.** `serve_forever` runs in a daemon thread. Each request
   gets its own thread and only puts items on queues or reads state. It never
   calls the agent.
 - **Questions and approvals.** The `ask` and `review` callbacks passed to
-  `ChatSession.run_turn` publish a pending prompt (id, kind, question or plan
+  `ChatSetup.run_turn` publish a pending prompt (id, kind, question or plan
   text and diff) and block on a queue until `POST /api/answer` delivers the
   answer. `review` returns `(decision, comment)` exactly as `prompt_decision`
   does: approve, revise (needs a comment), or reject. While it waits,
@@ -125,8 +126,6 @@ artifacts.
   when it is busy, try the next 9), `--no-browser`, and the `chat` options that
   apply (`--model`, `--runner`, `--auto`, the limits, `--runs-dir`). Print the
   URL and open it with `webbrowser`.
-- Shared session wiring (model switching, budget, approver choice, `Spend`)
-  moves out of `_chat` so that `chat` and `dashboard` build the same turn.
 - Check that `uv_build` packs `static/` into the installed package, so that
   `abc dashboard` from `install.sh` serves the page.
 - Each new module gets a row in the [module map](architecture.md#module-map).
@@ -149,9 +148,9 @@ artifacts.
 
 ### Step 1: shared session logic
 
-Move the session loop and turn wiring so that a caller other than the
-terminal can drive them. Terminal behaviour and output stay exactly as
-before, and the existing chat tests pass unchanged.
+Done: `interfaces/session_loop.py` holds the session loop (`SessionLoop`) and
+what each task gets (`ChatSetup`); the terminal chat drives them, and
+`tests/test_session_loop.py` drives them without a terminal.
 
 ### Step 2: server and reading
 

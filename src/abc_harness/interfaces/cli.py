@@ -19,7 +19,6 @@ from abc_harness.agent.model import (
     EFFORTS,
     MODELS,
     ModelUnavailable,
-    closest_effort,
     make_model,
 )
 from abc_harness.agent.secrets import Secrets, default_env_file, save_env_values
@@ -35,8 +34,6 @@ from abc_harness.execution.sessions import ASK, RUN, SESSION_FILE, TUNING, Resum
 from abc_harness.execution.task import EXAMPLE_METRICS, TaskResult, run_task
 from abc_harness.execution.trace import summarize_events
 from abc_harness.interfaces.chat import (
-    ModelControl,
-    SkillControl,
     choose_row,
     clean_runs,
     judge_task,
@@ -44,7 +41,8 @@ from abc_harness.interfaces.chat import (
     run_chat,
     terminal_reader,
 )
-from abc_harness.interfaces.console import Console, Spend, task_summary
+from abc_harness.interfaces.console import Console, task_summary
+from abc_harness.interfaces.session_loop import AUTO_MODE, ChatSetup
 from abc_harness.interfaces.terminal import color_diff, colors_on
 from abc_harness.literature.pdf import PARSER_IMAGE
 from abc_harness.planning.approval import AutoApprove
@@ -81,7 +79,6 @@ MODEL_SETTING, EFFORT_SETTING = "ABC_HARNESS_MODEL", "ABC_HARNESS_EFFORT"
 ENV_FILE_HELP = "file holding API keys (default: .env here if it exists, else ~/.abc/.env)"
 RUNNER_SETTING, RUNNERS, DEFAULT_RUNNER = "ABC_HARNESS_RUNNER", ("docker", "modal"), "modal"
 MODAL_TOKEN_NAMES = ("MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET")
-AUTO_MODE = "auto mode"  # who approves when the researcher turned on --auto or /auto  # the researcher's skills, one <name>/SKILL.md each  # the researcher's local papers, read on demand
 
 
 def prompt_decision(
@@ -246,65 +243,34 @@ def _chat(
 ) -> int:
     from abc_harness.agent.session import ChatSession
 
-    current = {"model": model}
-    auto = {"on": args.auto}
-
-    skills = SkillControl(lambda: {n: s.description for n, s in load_skills(args.skills_dir).items()}, [])
+    setup = ChatSetup(model, runner, key, literature, redact, args.library, args.skills_dir,
+                      args.time_limit_seconds, args.llm_call_limit, args.cloud_limit_usd,
+                      auto={"on": args.auto})  # fmt: skip
+    skills, spend = setup.skills, setup.spend  # spend: this chat's running cost, shown at the right of the input box
 
     def status() -> str:
-        m = current["model"]
+        m = setup.model
         pinned = f" · skills (next task): {', '.join(skills.pinned)}" if skills.pinned else ""
-        mode = " · AUTO-APPROVE (/auto off)" if auto["on"] else ""
+        mode = " · AUTO-APPROVE (/auto off)" if setup.auto["on"] else ""
         return f"{m.name} · effort {m.effort}{mode}{pinned} · /help for commands · Alt+Enter for a new line"
 
     console = None if args.quiet else Console()
-    spend = Spend()  # this chat's running cost, shown at the right of the input box; gone when the chat ends
-
-    def on_event(event: dict[str, Any]) -> None:
-        spend(event)
-        if console:
-            console(event)
-
-    def switch(name: str, effort: str | None = None) -> str | None:
-        try:
-            # Switching models keeps the effort, or moves to the nearest level the new model accepts.
-            current["model"] = make_model(name, effort or closest_effort(name, current["model"].effort), key)
-        except ModelUnavailable as e:
-            return str(e)
-        return None
-
-    def available() -> list[str]:
-        return [name if key(spec.provider.key_name) else f"{name} (needs {spec.provider.key_name} in .env)"
-                for name, spec in MODELS.items()]  # fmt: skip
 
     def turn(session: ChatSession, text: str) -> Any:
         try:
-            return _turn(session, text)
+            return setup.run_turn(session, text, lambda question: prompt_answer(question, read=read),
+                                  lambda plan: prompt_decision(plan, read=read, allow_revise=True),
+                                  on_event=console, on_start=_announce)  # fmt: skip
         finally:
             if console:
                 console.idle()  # a stopped task must not leave the status line over the prompt
-
-    def _turn(session: ChatSession, text: str) -> Any:
-        return session.run_turn(
-            text, current["model"], runner,
-            lambda question: prompt_answer(question, read=read),
-            AutoApprove(AUTO_MODE, show=print) if auto["on"] else
-            lambda plan: prompt_decision(plan, read=read, allow_revise=True),
-            budget=lambda: Budget(time_limit_seconds=args.time_limit_seconds, llm_call_limit=args.llm_call_limit,
-                                 cloud_limit_usd=args.cloud_limit_usd),
-            literature=literature, redact=redact, on_event=on_event, on_start=_announce, library_dir=args.library,
-            skills_dir=args.skills_dir, pinned_skills=list(skills.pinned),
-        )  # fmt: skip
 
     def judge(task_dir: Path) -> None:
         judge_task(task_dir, None, lambda name: make_model(name, JUDGE_EFFORT, key),
                    lambda name: key(name) is not None, lambda: _confirm_yes(read), redact,
                    on_record=spend.add_judgment)  # fmt: skip
 
-    models = ModelControl(lambda: current["model"].name, switch, available,
-                          effort=lambda: current["model"].effort,
-                          set_effort=lambda level: switch(current["model"].name, level))
-    read = terminal_reader(args.runs_dir / ".chat_history", status, models, skills, cost=spend.short,
+    read = terminal_reader(args.runs_dir / ".chat_history", status, setup.models, skills, cost=spend.short,
                            library_dir=args.library)
     print(f"ABC Harness chat with {model.name}.")
 
@@ -320,9 +286,8 @@ def _chat(
         except ResumeError as e:
             print(f"error: {e}", file=sys.stderr)
             return 2
-    return run_chat(new_session, turn, read, show_answers=args.quiet,
-                    models=models, limits=lambda: (args.time_limit_seconds, args.llm_call_limit),
-                    judge=judge, skills=skills, spend=spend, auto=auto, first=first, choose=choose)  # fmt: skip
+    return run_chat(new_session, turn, read, show_answers=args.quiet, models=setup.models, limits=setup.limits,
+                    judge=judge, skills=skills, spend=spend, auto=setup.auto, first=first, choose=choose)  # fmt: skip
 
 
 def _tune(

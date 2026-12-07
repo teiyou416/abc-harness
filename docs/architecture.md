@@ -39,7 +39,8 @@ table or stay within a layer. Planning and literature are peers. The
 |---|---|---|
 | Entry | [`interfaces/__init__.py`](../src/abc_harness/interfaces/__init__.py) | Interface package. |
 | Entry | [`interfaces/cli.py`](../src/abc_harness/interfaces/cli.py) | Argument parsing, runner and model selection, approval prompts, command dispatch. |
-| Entry | [`interfaces/chat.py`](../src/abc_harness/interfaces/chat.py) | Interactive prompt, slash commands, picking a session to resume, skill selection and interrupts. |
+| Entry | [`interfaces/chat.py`](../src/abc_harness/interfaces/chat.py) | The terminal chat: interactive prompt, slash commands, picking a session to resume, skill selection. |
+| Entry | [`interfaces/session_loop.py`](../src/abc_harness/interfaces/session_loop.py) | What every chat task gets (model and effort switching, auto mode, pinned skills, limits, running cost) and the open chat session (new, resume, run a request, stop it on Ctrl-C), for any entry point. |
 | Entry | [`interfaces/tuning.py`](../src/abc_harness/interfaces/tuning.py) | Load and filter tuning tasks, approve plans, collect scores and trace statistics. |
 | Entry | [`interfaces/console.py`](../src/abc_harness/interfaces/console.py) | What to say about each trace event, task summary and estimated costs. |
 | Entry | [`interfaces/key_setup.py`](../src/abc_harness/interfaces/key_setup.py) | First-run prompt for the model (when none is set) and the keys a command lacks; saves them to `.env`. |

@@ -17,7 +17,6 @@ import sys
 from bisect import bisect_left
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
 from functools import cache
 from pathlib import Path
 from time import monotonic
@@ -41,13 +40,8 @@ from abc_harness.execution.cleanup import (
 from abc_harness.execution.money import jpy, to_jpy
 from abc_harness.execution.results import write_index
 from abc_harness.execution.sessions import ResumeError
-from abc_harness.interfaces.console import (
-    Spend,
-    Write,
-    folder_summary,
-    judgment_lines,
-    task_summary,
-)
+from abc_harness.interfaces.console import Spend, Write, judgment_lines
+from abc_harness.interfaces.session_loop import ModelControl, SessionLoop, SkillControl
 from abc_harness.interfaces.terminal import ECHO_BAND, RESET, colors_on, splash
 from abc_harness.literature.library import LIBRARY_INDEX, library_pdfs
 from abc_harness.tools.read_skill import SkillError, skill_name
@@ -81,28 +75,6 @@ HELP_COLUMN = 18
 COMMANDS = [(line.split()[0], line[HELP_COLUMN:].strip()) for line in HELP.splitlines() if line.startswith("  /")]
 
 
-@dataclass
-class ModelControl:
-    """How the chat shows and switches the model and its effort. `switch` and `set_effort` return why they
-    refused, or None."""
-
-    current: Callable[[], str]
-    switch: Callable[[str], str | None]
-    available: Callable[[], list[str]]
-    effort: Callable[[], str] | None = None
-    set_effort: Callable[[str], str | None] | None = None
-
-
-@dataclass
-class SkillControl:
-    """The researcher's skills in this chat: `available()` reads skills/ again (name to description, or raises
-    SkillError for a broken file), and `pinned` are the names the next request gets whole. The chat clears
-    `pinned` after that request, so a skill the researcher wants again is pinned again."""
-
-    available: Callable[[], dict[str, str]]
-    pinned: list[str]
-
-
 def run_chat(
     new_session: Callable[..., ChatSession],
     run_turn: Callable[[ChatSession, str], Turn],
@@ -131,28 +103,26 @@ def run_chat(
     `show_answers` prints each final answer after its task; leave it off when the live output already shows it.
     `limits` returns the active runtime limit in seconds and the LLM call limit that each following task gets.
     """
-    session = first or new_session()
+    loop = SessionLoop(new_session, run_turn, skills, first)
+    session = loop.session
     write(_resumed_note(session) if first else
           f"Chat session {session.session_id} (folder: {session.dir}). /help lists the commands.")  # fmt: skip
     size = dir_size(session.runs_root)
     if size > LARGE_RUNS_BYTES:
         write(_disk_note(session.runs_root, size))
-    current = [session]  # the session to close when the chat ends, however it ends
     try:
-        return _converse(current, new_session, run_turn, read, write, show_answers, models, limits, judge, skills,
-                         spend, auto, choose)  # fmt: skip
+        return _converse(loop, read, write, show_answers, models, limits, judge, skills, spend, auto, choose)
     finally:
-        current[0].close()
+        loop.close()  # the session open when the chat ends, however it ends
 
 
 def _converse(
-    current: list[ChatSession], new_session: Callable[..., ChatSession], run_turn: Callable[[ChatSession, str], Turn],
-    read: Read, write: Write, show_answers: bool, models: ModelControl | None,
+    loop: SessionLoop, read: Read, write: Write, show_answers: bool, models: ModelControl | None,
     limits: Callable[[], tuple[float, int]] | None, judge: Callable[[Path], None] | None, skills: SkillControl | None,
     spend: Spend | None, auto: dict[str, bool] | None, choose: Choose | None,
 ) -> int:
-    session = current[0]
     while True:
+        session = loop.session
         try:
             line = read(PROMPT).strip()
         except (EOFError, KeyboardInterrupt):
@@ -179,20 +149,15 @@ def _converse(
                 session.keep_replies = True
                 write(f"From now on, a reply's record is kept in {session.dir / 'replies'}/.")
             elif command == "/new":
-                session.close()
-                session = current[0] = new_session()
+                session = loop.new()
                 write(f"New chat session {session.session_id}; earlier tasks are forgotten.")
             elif command == "/resume":
                 try:
                     name = argument.strip() or pick_session(session.runs_root, read, write, choose)
-                    resumed = new_session(name) if name else None  # checked before this session is closed
+                    if name:
+                        write(_resumed_note(loop.resume(name)))
                 except ResumeError as e:
                     write(f"! {e}")
-                    continue
-                if resumed is not None:
-                    session.close()
-                    session = current[0] = resumed
-                    write(_resumed_note(session))
             elif command == "/model":
                 write(_model_command(models, argument.strip()))
             elif command == "/effort":
@@ -204,23 +169,7 @@ def _converse(
             else:
                 write(f"! unknown command {command}; /help lists the commands")
             continue
-        try:
-            turn = run_turn(session, line)
-        except KeyboardInterrupt:
-            if skills is not None:
-                skills.pinned.clear()  # a pinned skill applies to one request, stopped or not
-            last = session.turns[-1] if session.turns else None
-            where = f" Its report: {last.folder / 'report.md'}" if last and last.folder else ""
-            write(f"\n! Stopped the task; its containers were removed.{where}")
-            continue
-        if skills is not None:
-            skills.pinned.clear()  # a pinned skill applies to one request; pin it again for the next
-        if show_answers and turn.summary:
-            write(f"\n{turn.summary.strip()}")
-        lines = (task_summary(turn.result.manifest, turn.result.events, [asdict(r) for r in turn.result.runs],
-                              turn.result.folder) if turn.result is not None
-                 else folder_summary(turn.folder) if turn.folder is not None else [])  # fmt: skip
-        for out in lines:
+        for out in loop.request(line, show_answers):
             write(out)
 
 

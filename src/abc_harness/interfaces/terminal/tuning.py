@@ -19,7 +19,7 @@ from typing import Any
 from abc_harness.execution import record
 from abc_harness.execution.money import jpy, to_jpy
 from abc_harness.execution.trace import summarize_events
-from abc_harness.interfaces.console import Write, estimated_cost
+from abc_harness.interfaces.common.events import Write, estimated_cost
 from abc_harness.planning.approval import AutoApprove
 
 DECIDED_BY = "tuning script"

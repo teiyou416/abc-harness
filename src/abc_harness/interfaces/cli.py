@@ -33,16 +33,17 @@ from abc_harness.execution.runner import DockerRunner, RunnerError, build_image
 from abc_harness.execution.sessions import ASK, RUN, SESSION_FILE, TUNING, ResumeError, SessionFolder
 from abc_harness.execution.task import EXAMPLE_METRICS, TaskResult, run_task
 from abc_harness.execution.trace import summarize_events
-from abc_harness.interfaces.chat import (
+from abc_harness.interfaces.common.events import task_summary
+from abc_harness.interfaces.common.session_loop import AUTO_MODE, ChatSetup
+from abc_harness.interfaces.terminal.chat import (
     choose_row,
     clean_runs,
     pick_session,
     run_chat,
     terminal_reader,
 )
-from abc_harness.interfaces.console import Console, task_summary
-from abc_harness.interfaces.session_loop import AUTO_MODE, ChatSetup
-from abc_harness.interfaces.terminal import color_diff, colors_on
+from abc_harness.interfaces.terminal.console import Console
+from abc_harness.interfaces.terminal.display import color_diff, colors_on
 from abc_harness.literature.pdf import PARSER_IMAGE
 from abc_harness.planning.approval import AutoApprove
 from abc_harness.planning.plan import Plan, PlanError, load_plan
@@ -290,8 +291,8 @@ def _dashboard(args: argparse.Namespace) -> int:
     """The dashboard starts without the model's key or the Modal token: the page says what is missing, its Keys
     page saves them, and a request makes the model and the runner once they are there."""
     from abc_harness.agent.session import ChatSession
-    from abc_harness.interfaces.dashboard import Dashboard, Keys, serve
-    from abc_harness.interfaces.page_chat import PageChat
+    from abc_harness.interfaces.web.page_chat import PageChat
+    from abc_harness.interfaces.web.server import Dashboard, Keys, serve
     from abc_harness.literature import HttpFetcher, Literature
 
     keys = Keys(args.env_file, (*API_KEY_NAMES, *MODAL_TOKEN_NAMES, S2_KEY, MODEL_SETTING, EFFORT_SETTING,
@@ -334,7 +335,7 @@ def _tune(
 
     from abc_harness.agent.judge import JudgeRefused, default_model, judge, prepare, prepare_answer
     from abc_harness.agent.loop import run_agent_task
-    from abc_harness.interfaces.tuning import (
+    from abc_harness.interfaces.terminal.tuning import (
         NO_RESEARCHER_REPLY,
         QUESTION,
         load_tasks,
@@ -535,7 +536,7 @@ def offer_key_setup(args: argparse.Namespace, interactive: bool | None = None) -
     missing = missing_keys(args)
     if not missing:
         return
-    from abc_harness.interfaces.key_setup import ask_for_keys, choose_model
+    from abc_harness.interfaces.terminal.key_setup import ask_for_keys, choose_model
 
     settings: dict[str, str] = {}
     if args.command in ("ask", "chat") and not args.model:

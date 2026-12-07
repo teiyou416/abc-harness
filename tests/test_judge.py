@@ -20,7 +20,7 @@ from abc_harness.agent.judge import (
 from abc_harness.agent.loop import TRACE_RESULT_CHARS
 from abc_harness.agent.model import ModelDeadlineExceeded
 from abc_harness.agent.session import ChatSession
-from abc_harness.interfaces.console import folder_summary
+from abc_harness.interfaces.common.events import folder_summary
 
 ANSWER = "The 60 s delay clearly raised the stale rate from 0.20 to 0.30."
 VERDICT = json.dumps({"conclusion_supported": 4, "reason": "Two runs cannot support 'clearly'.",

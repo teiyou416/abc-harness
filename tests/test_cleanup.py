@@ -20,7 +20,7 @@ from abc_harness.execution.cleanup import (
 )
 from abc_harness.execution.sessions import Entry, write_session_file
 from abc_harness.interfaces import cli
-from abc_harness.interfaces.chat import run_chat
+from abc_harness.interfaces.terminal.chat import run_chat
 
 
 def make_session(runs, name, tasks=("01-a-plan",), status="completed"):

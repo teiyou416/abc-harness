@@ -133,7 +133,7 @@ def test_missing_keys_names_only_what_the_command_uses(tmp_path, no_host_keys):
 
 
 def test_key_setup_saves_what_the_researcher_pastes(tmp_path, no_host_keys):
-    from abc_harness.interfaces.key_setup import ask_for_keys
+    from abc_harness.interfaces.terminal.key_setup import ask_for_keys
 
     answers, shown = iter(["sk-pasted-key", " ak-token-id ", "as-token-secret"]), []
     assert ask_for_keys(["DEEPSEEK_API_KEY", "MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET"], tmp_path / ".env",
@@ -145,7 +145,7 @@ def test_key_setup_saves_what_the_researcher_pastes(tmp_path, no_host_keys):
 
 
 def test_key_setup_saves_nothing_when_cancelled(tmp_path):
-    from abc_harness.interfaces.key_setup import ask_for_keys
+    from abc_harness.interfaces.terminal.key_setup import ask_for_keys
 
     answers = iter(["sk-pasted-key", ""])
     assert not ask_for_keys(["DEEPSEEK_API_KEY", "MODAL_TOKEN_ID"], tmp_path / ".env",
@@ -188,7 +188,7 @@ def test_install_script_is_valid_sh():
 
 
 def test_first_run_asks_for_the_model_before_its_key(tmp_path, no_host_keys, monkeypatch):
-    from abc_harness.interfaces import key_setup
+    from abc_harness.interfaces.terminal import key_setup
 
     shown: list[str] = []
     choose, ask = key_setup.choose_model, key_setup.ask_for_keys
@@ -202,7 +202,7 @@ def test_first_run_asks_for_the_model_before_its_key(tmp_path, no_host_keys, mon
 
 
 def test_choose_model_takes_a_number_enter_or_nothing_off_the_list():
-    from abc_harness.interfaces.key_setup import choose_model
+    from abc_harness.interfaces.terminal.key_setup import choose_model
 
     models = [("deepseek-flash", "DeepSeek"), ("claude-sonnet-5-5", "Anthropic")]
     pick = lambda answer: choose_model(models, "deepseek-flash", read=lambda p: answer, show=lambda line: None)
@@ -212,7 +212,7 @@ def test_choose_model_takes_a_number_enter_or_nothing_off_the_list():
 
 
 def test_no_model_choice_when_one_is_set(tmp_path, no_host_keys, monkeypatch):
-    from abc_harness.interfaces import key_setup
+    from abc_harness.interfaces.terminal import key_setup
 
     asked: list[list[str]] = []
     monkeypatch.setattr(key_setup, "choose_model", lambda models, default: pytest.fail("asked for a model"))

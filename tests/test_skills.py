@@ -7,7 +7,7 @@ from doubles.fake_runner import FakeRunner
 from doubles.scripted_model import ScriptedModel, last_tool_result, text_turn, tool_turn
 
 from abc_harness.agent.loop import run_agent_task
-from abc_harness.interfaces.chat import SkillControl, _skills_command, completions
+from abc_harness.interfaces.terminal.chat import SkillControl, _skills_command, completions
 from abc_harness.tools.read_skill import SkillError, load_skills, parse_skill, skill_name, skills_prompt
 
 
@@ -128,7 +128,7 @@ def test_a_pinned_skill_applies_to_the_next_request_only(tmp_path):
     from test_chat import Inputs
 
     from abc_harness.agent.session import ChatSession
-    from abc_harness.interfaces.chat import run_chat
+    from abc_harness.interfaces.terminal.chat import run_chat
 
     skills = control(tmp_path / "skills")
     model = ScriptedModel([text_turn("First."), text_turn("Second.")])

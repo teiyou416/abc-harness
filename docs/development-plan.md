@@ -145,7 +145,7 @@ reasons: [dashboard.md](dashboard.md); how it works:
 [architecture](architecture.md#dashboard). Four steps, each its own branch:
 
 1. Shared session logic: the terminal's behaviour is unchanged and the
-   existing chat tests pass unchanged. Done (`interfaces/session_loop.py`).
+   existing chat tests pass unchanged. Done (`interfaces/common/session_loop.py`).
 2. Server and reading: sessions, `session.md`, reports and figures; Host,
    Origin and file guards. Done.
 3. Chat in the page: request, live progress, clarification, approve, revise

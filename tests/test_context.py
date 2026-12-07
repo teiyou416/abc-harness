@@ -228,7 +228,7 @@ def test_connection_timeout_is_independent_of_response_timeout(monkeypatch, budg
 
 
 def test_terminal_reports_retries_and_exhausted_connection_is_a_failure(tmp_path, monkeypatch):
-    from abc_harness.interfaces.console import Console
+    from abc_harness.interfaces.terminal.console import Console
 
     model, timeouts = _flaky_model(10, monkeypatch)
     lines = []

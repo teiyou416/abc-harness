@@ -1,11 +1,12 @@
 """Terminal drawing without trace events: the status line's animations and the chat's opening coin
-(terminal.StatusLine, terminal.splash)."""
+(terminal.display.StatusLine, terminal.display.splash)."""
 
 from __future__ import annotations
 
 import io
 
-from abc_harness.interfaces.terminal import COIN_DIAMETER, SPLASH_CREDIT, Animation, StatusLine, coin, splash
+from abc_harness.interfaces.common.events import Animation
+from abc_harness.interfaces.terminal.display import COIN_DIAMETER, SPLASH_CREDIT, StatusLine, coin, splash
 
 
 def test_the_status_line_writes_lasting_lines_above_itself_and_hides():

@@ -1,23 +1,41 @@
-"""Terminal output shared by every command: live trace events and the run statistics at the end."""
+"""What to say about a task, for any front end: a line for each trace event and the status beside it, the run
+statistics at the end, and the estimated cost. How it is drawn is the front end's own: `terminal.console`
+paints it under a live status line, `web.page_chat` sends it to the page."""
 
 from __future__ import annotations
 
 import json
-import sys
 import threading
 from collections.abc import Callable
 from datetime import datetime
+from enum import Enum
 from pathlib import Path
-from typing import Any, TextIO
+from typing import Any, Literal
 
 from abc_harness.agent.judge import latest as latest_judgment
 from abc_harness.agent.model import price_for
 from abc_harness.execution import record
 from abc_harness.execution.money import jpy, to_jpy, usd_in_jpy
 from abc_harness.execution.trace import MODEL_CALL_EVENTS, summarize_events
-from abc_harness.interfaces.terminal import Animation, Kind, StatusLine, colors_on
 
 Write = Callable[[str], None]
+
+# What a lasting line is, which sets its color in the terminal:
+# text: plain; tool: a tool call (cyan marker); ok: a success (green marker); warn: a problem the researcher
+# should see (red); note: an outcome the agent handles itself (dim).
+Kind = Literal["text", "tool", "ok", "warn", "note"]
+
+
+class Animation(Enum):
+    """What the status line is doing, which picks the terminal's marker in front of it."""
+
+    COIN = "coin"  # a coin turning: its face, then its edge
+    PROMPT = "prompt"  # a blinking shell prompt in front of the command
+    SEARCH_PAPERS = "search_papers"  # a light sweeping across the literature
+    SEARCH_FILES = "search_files"  # files flipped through one by one
+
+
+Status = tuple[str, Animation]
 
 PREVIEW_CHARS = 200
 SEARCHES = {"search_papers": Animation.SEARCH_PAPERS, "search_files": Animation.SEARCH_FILES}
@@ -25,40 +43,19 @@ SEARCHES = {"search_papers": Animation.SEARCH_PAPERS, "search_files": Animation.
 TARGET_KEYS = ("path", "pattern", "query", "command", "name", "simulator", "paper", "figure")
 
 
-class Console:
-    """Live progress: one status line, redrawn in place, says what the task is doing now; each tool call,
-    milestones, errors, and the final answer stay on screen above it. Details stay in trace.jsonl and
-    history.md.
+class EventText:
+    """What to say about each trace event of a task: the new status (None keeps the current one, "" text removes
+    it) and the lines that stay, each with its kind. It remembers what it needs across events: the tool calls the
+    model asked for, and how many runs the approved plan has and how many have started.
 
-    This class decides what to say about each trace event; terminal.StatusLine draws it. The status line is
-    drawn only on a terminal (`live`); elsewhere only the lasting lines are written.
+    Details stay in trace.jsonl and history.md.
     """
 
-    def __init__(self, write: Write = print, color: bool | None = None, live: bool | None = None,
-                 stream: TextIO | None = None, tick_seconds: float = 0.2) -> None:  # fmt: skip
-        self.write = write
-        self.line = StatusLine(stream or sys.stdout, sys.stdout.isatty() if live is None else live,
-                               colors_on() if color is None else color, tick_seconds)  # fmt: skip
+    def __init__(self) -> None:
         self._pending_tools: list[dict[str, Any]] = []
         self._runs = self._validation_runs = self._started_runs = 0
 
-    @property
-    def status(self) -> str:
-        return self.line.text
-
-    def __call__(self, event: dict[str, Any]) -> None:
-        if event.get("event") == "task_started":
-            self.line.restart_clock()
-        status, lines = self._describe(event)
-        self.line.update(lines, self.write, status)
-
-    def idle(self) -> None:
-        """Remove the status line, for example before the terminal reads input."""
-        self.line.hide()
-
-    def _describe(self, e: dict[str, Any]) -> tuple[tuple[str, Animation] | None, list[tuple[Kind, str]]]:
-        """The new status line and its animation (None keeps the current one, "" text removes it) and the lines
-        that stay, each with its kind."""
+    def __call__(self, e: dict[str, Any]) -> tuple[Status | None, list[tuple[Kind, str]]]:
         coin, gone = Animation.COIN, ("", Animation.COIN)
         event = e.get("event")
         if event == "task_started":
@@ -168,7 +165,7 @@ def folder_summary(folder: Path) -> list[str]:
 
 def task_summary(manifest: dict[str, Any], events: list[dict[str, Any]], records: list[dict[str, Any]],
                  folder: Path | None) -> list[str]:  # fmt: skip
-    """Run statistics for the terminal: time, model calls and tokens, tool calls, and simulation runs.
+    """Run statistics, for the terminal and the dashboard: time, model calls and tokens, tool calls, and simulation runs.
 
     Experiment results stay in report.md; this is about what the task used, not what it measured.
     """

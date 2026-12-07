@@ -9,7 +9,7 @@ from test_literature import blocksim_plan
 
 from abc_harness.agent.session import ChatSession
 from abc_harness.execution.sessions import ResumeError
-from abc_harness.interfaces.session_loop import AUTO_MODE, ChatSetup, SessionLoop
+from abc_harness.interfaces.common.session_loop import AUTO_MODE, ChatSetup, SessionLoop
 from abc_harness.planning.approval import read_decisions
 
 

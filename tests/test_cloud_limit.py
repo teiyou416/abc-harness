@@ -11,7 +11,7 @@ from doubles.fake_runner import FakeRunner
 from abc_harness.execution.limits import Budget, LimitReached
 from abc_harness.execution.modal_runner import ModalRunner, estimated_usd
 from abc_harness.execution.task import run_task
-from abc_harness.interfaces.console import folder_summary
+from abc_harness.interfaces.common.events import folder_summary
 from abc_harness.simulators import SIMULATORS
 
 

@@ -4,8 +4,9 @@ The chat session loop runs on the main thread (`PageChat.run`), as `run_chat` do
 requests from a queue the server fills. Server threads only put work on queues and read state; they never call
 the agent. A question or a plan to approve becomes the pending prompt, which the page answers with
 POST /api/answer. Stop sends SIGINT to the process itself, the path Ctrl-C takes in the terminal: the task stops,
-its containers are removed and its report is written. The output the page shows is the terminal's: the lines
-`Console` writes for each trace event, its status line, and the lines the loop writes after each task.
+its containers are removed and its report is written. The output the page shows is what the terminal shows, as
+plain text: the lines `common.events.EventText` gives for each trace event, its status, and the lines the loop
+writes after each task.
 """
 
 from __future__ import annotations
@@ -23,8 +24,8 @@ from abc_harness.agent.model import EFFORTS, MODELS, closest_effort, efforts_of
 from abc_harness.agent.session import ChatSession, Turn
 from abc_harness.execution.runner import RunnerError
 from abc_harness.execution.sessions import ResumeError
-from abc_harness.interfaces.console import Console
-from abc_harness.interfaces.session_loop import ChatSetup, SessionLoop
+from abc_harness.interfaces.common.events import EventText
+from abc_harness.interfaces.common.session_loop import ChatSetup, SessionLoop
 
 LOG_LIMIT = 2000  # output items kept for a page that connects later or reloads
 DECISIONS = ("approve", "revise", "reject")
@@ -70,7 +71,7 @@ class PageChat:
         self.stop_asked = False  # the page asked to stop it
         self.loop: SessionLoop | None = None
         self.status = ""
-        self.console = Console(write=self._line, color=False, live=False, tick_seconds=0)
+        self.event_text = EventText()
 
     # The main thread
 
@@ -172,8 +173,11 @@ class PageChat:
                    "approved)")  # fmt: skip
 
     def _event(self, event: dict[str, Any]) -> None:
-        self.console(event)
-        self._set_status(self.console.status)
+        status, lines = self.event_text(event)
+        for _, text in lines:
+            self._line(text)
+        if status is not None:
+            self._set_status(status[0])
 
     def _ask(self, question: str) -> str:
         self._line(f"Question from the agent: {question}")

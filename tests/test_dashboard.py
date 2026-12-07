@@ -22,9 +22,9 @@ from test_literature import blocksim_plan
 
 from abc_harness.agent.model import API_KEY_NAMES
 from abc_harness.agent.session import ChatSession
-from abc_harness.interfaces.dashboard import Dashboard, Keys, bind
-from abc_harness.interfaces.page_chat import PageChat
-from abc_harness.interfaces.session_loop import AUTO_MODE, ChatSetup
+from abc_harness.interfaces.common.session_loop import AUTO_MODE, ChatSetup
+from abc_harness.interfaces.web.page_chat import PageChat
+from abc_harness.interfaces.web.server import Dashboard, Keys, bind
 from abc_harness.planning.approval import read_decisions
 
 
@@ -106,14 +106,14 @@ def test_the_page_and_its_files_are_served_with_a_strict_policy(runs, served):
     assert "script-src 'self'" in headers["Content-Security-Policy"]
     status, headers, _ = client.get("/static/app.js")
     assert status == 200 and headers["Content-Type"].startswith("text/javascript")
-    assert client.get("/static/../dashboard.py")[0] == 404
+    assert client.get("/static/../server.py")[0] == 404
     assert client.get("/static/nothing.js")[0] == 404
 
 
 def test_the_page_loads_only_files_the_server_serves():
     import re
 
-    from abc_harness.interfaces.dashboard import STATIC, STATIC_FILES
+    from abc_harness.interfaces.web.server import STATIC, STATIC_FILES
 
     page = (STATIC / "index.html").read_text()
     loaded = set(re.findall(r'(?:src|href)="/static/([^"]+)"', page))

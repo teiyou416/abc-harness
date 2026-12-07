@@ -30,9 +30,9 @@ from abc_harness.agent.session import resumable_sessions
 from abc_harness.execution import record
 from abc_harness.execution.experiment_index import session_rows
 from abc_harness.execution.sessions import SESSION_FILE
-from abc_harness.interfaces.console import folder_summary
-from abc_harness.interfaces.key_setup import WHERE
-from abc_harness.interfaces.page_chat import PageChat, Refused
+from abc_harness.interfaces.common.events import folder_summary
+from abc_harness.interfaces.common.keys import WHERE
+from abc_harness.interfaces.web.page_chat import PageChat, Refused
 
 STATIC = Path(__file__).parent / "static"
 STATIC_FILES = ("index.html", "style.css", "app.js", "markdown.js", "sessions.js", "chat.js", "keys.js")

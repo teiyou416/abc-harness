@@ -3,8 +3,9 @@
 `ChatSetup` holds what the researcher sets for the following tasks of a chat (model and effort, auto mode,
 pinned skills, limits) and the chat's running cost, and builds each task from them. `SessionLoop` holds the open
 chat session: it starts a new one, resumes an earlier one, and runs a request as a task, turning Ctrl-C (or the
-SIGINT that stands for it) into a stopped task with its report. The terminal chat (`chat.run_chat`) drives both;
-another entry point drives them the same way with its own questions, approvals, and output.
+SIGINT that stands for it) into a stopped task with its report. The terminal chat (`terminal.chat.run_chat`)
+drives both; the dashboard (`web.page_chat`) drives them the same way with its own questions, approvals, and
+output.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from typing import Any
 from abc_harness.agent.model import MODELS, ModelUnavailable, closest_effort, make_model
 from abc_harness.agent.session import ChatSession, Turn
 from abc_harness.execution.limits import Budget
-from abc_harness.interfaces.console import Spend, folder_summary, task_summary
+from abc_harness.interfaces.common.events import Spend, folder_summary, task_summary
 from abc_harness.planning.approval import AutoApprove
 from abc_harness.tools.read_skill import load_skills
 

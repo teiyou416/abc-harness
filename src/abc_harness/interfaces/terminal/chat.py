@@ -39,9 +39,9 @@ from abc_harness.execution.cleanup import (
 )
 from abc_harness.execution.results import write_index
 from abc_harness.execution.sessions import ResumeError
-from abc_harness.interfaces.console import Spend, Write
-from abc_harness.interfaces.session_loop import ModelControl, SessionLoop, SkillControl
-from abc_harness.interfaces.terminal import ECHO_BAND, RESET, colors_on, splash
+from abc_harness.interfaces.common.events import Spend, Write
+from abc_harness.interfaces.common.session_loop import ModelControl, SessionLoop, SkillControl
+from abc_harness.interfaces.terminal.display import ECHO_BAND, RESET, colors_on, splash
 from abc_harness.literature.library import LIBRARY_INDEX, library_pdfs
 from abc_harness.tools.read_skill import SkillError, skill_name
 

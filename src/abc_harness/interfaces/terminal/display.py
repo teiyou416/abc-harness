@@ -1,6 +1,6 @@
 """How the terminal looks: whether to color, the palette, the live status line with its animations, and the
-chat's opening coin. Nothing here knows about trace events; console.py decides what to say, this module
-decides how it is drawn."""
+chat's opening coin. Nothing here knows about trace events; common/events.py decides what to say, this module
+decides how it is drawn in the terminal."""
 
 from __future__ import annotations
 
@@ -10,8 +10,9 @@ import sys
 import threading
 import time
 from collections.abc import Callable
-from enum import Enum
-from typing import Literal, TextIO
+from typing import TextIO
+
+from abc_harness.interfaces.common.events import Animation, Kind
 
 RESET = "\033[0m"
 GOLD = "\033[38;5;214m"  # bitcoin gold: the coin, the spinner
@@ -20,12 +21,6 @@ RED = "\033[31m"
 CYAN = "\033[36m"
 DIM = "\033[2m"
 ECHO_BAND = "\033[48;5;237m"  # the researcher's lines in the chat's scrollback: a dark grey band
-
-# What a lasting line is, which sets its color:
-# text: plain; tool: a tool call (cyan marker); ok: a success (green marker); warn: a problem the researcher
-# should see (red); note: an outcome the agent handles itself (dim).
-Kind = Literal["text", "tool", "ok", "warn", "note"]
-
 
 def colors_on(stream: TextIO | None = None) -> bool:
     """Color only on a terminal, and never when NO_COLOR is set."""
@@ -52,15 +47,6 @@ def paint(kind: Kind, text: str) -> str:
     if kind == "note":
         return f"{DIM}{text}{RESET}"
     return text
-
-
-class Animation(Enum):
-    """The marker in front of the status line."""
-
-    COIN = "coin"  # a coin turning: its face, then its edge
-    PROMPT = "prompt"  # a blinking shell prompt in front of the command
-    SEARCH_PAPERS = "search_papers"  # a light sweeping across the literature
-    SEARCH_FILES = "search_files"  # files flipped through one by one
 
 
 FRAMES = {

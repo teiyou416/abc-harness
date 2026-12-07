@@ -18,8 +18,8 @@ from doubles.scripted_model import (
 from test_literature import blocksim_plan
 
 from abc_harness.agent.session import ChatSession
-from abc_harness.interfaces.chat import HELP, ModelControl, _echo, run_chat
-from abc_harness.interfaces.console import Spend
+from abc_harness.interfaces.common.events import Spend
+from abc_harness.interfaces.terminal.chat import HELP, ModelControl, _echo, run_chat
 
 
 class Inputs:
@@ -199,7 +199,7 @@ def test_plan_review_and_questions_use_the_chat_input(tmp_path):
 
 
 def test_with_live_output_the_answer_is_printed_once(tmp_path):
-    from abc_harness.interfaces.console import Console
+    from abc_harness.interfaces.terminal.console import Console
 
     out = []
     model = ScriptedModel([tool_turn("describe_simulator", {"simulator": "blocksim"}, text="Checking."),
@@ -352,7 +352,7 @@ def _models():
 
 
 def test_slash_opens_the_menu_of_every_command_with_its_help_line():
-    from abc_harness.interfaces.chat import COMMANDS, completions
+    from abc_harness.interfaces.terminal.chat import COMMANDS, completions
 
     names = [c[0] for c in completions("/")]
     assert names == [c[0] for c in COMMANDS] and "/quit" in names
@@ -363,7 +363,7 @@ def test_slash_opens_the_menu_of_every_command_with_its_help_line():
 
 
 def test_model_and_effort_complete_their_argument():
-    from abc_harness.interfaces.chat import completions
+    from abc_harness.interfaces.terminal.chat import completions
 
     assert completions("/model g", _models()) == [("gpt-6.2-sol", "needs OPENAI_API_KEY in .env", 1)]
     efforts = completions("/effort ", _models())
@@ -372,7 +372,7 @@ def test_model_and_effort_complete_their_argument():
 
 
 def test_answers_and_unknown_commands_get_no_menu():
-    from abc_harness.interfaces.chat import completions
+    from abc_harness.interfaces.terminal.chat import completions
 
     assert completions("approve", _models()) == []
     assert completions("", _models()) == []
@@ -381,7 +381,7 @@ def test_answers_and_unknown_commands_get_no_menu():
 
 
 def test_scroll_back_returns_the_screen_and_puts_the_cursor_at_the_top_of_a_bottom_box():
-    from abc_harness.interfaces.chat import BOX_ROWS, _scroll_back
+    from abc_harness.interfaces.terminal.chat import BOX_ROWS, _scroll_back
 
     assert _scroll_back(9, 30) == "\033[1;1H" + "\033M" * 9 + f"\033[{30 - BOX_ROWS + 1};1H"
     assert _scroll_back(40, 10).count("\033M") == 10 - BOX_ROWS  # never more than the screen could scroll
@@ -398,7 +398,7 @@ def test_auto_command_switches_auto_mode(tmp_path):
 
 
 def test_the_live_chat_cost_and_the_task_statistics_price_the_same_trace_alike(tmp_path):
-    from abc_harness.interfaces.console import estimated_cost
+    from abc_harness.interfaces.common.events import estimated_cost
 
     usage = {"input_tokens": 40_000, "output_tokens": 8_000}
     events = [{"ts": "2026-11-27T10:00:00+00:00", "event": "model_call", "model": "claude-opus-5-5", "usage": usage},
@@ -415,7 +415,7 @@ def test_the_live_chat_cost_and_the_task_statistics_price_the_same_trace_alike(t
 
 
 def test_paper_menu_uses_index_titles_and_inserts_the_library_label(tmp_path):
-    from abc_harness.interfaces import chat
+    from abc_harness.interfaces.terminal import chat
 
     folder = tmp_path / "papers"
     (folder / "FC").mkdir(parents=True)
@@ -439,7 +439,7 @@ def test_paper_menu_uses_index_titles_and_inserts_the_library_label(tmp_path):
 
 
 def test_paper_display_hides_directories_but_keeps_cursor_offsets():
-    from abc_harness.interfaces.chat import _paper_line
+    from abc_harness.interfaces.terminal.chat import _paper_line
 
     line = "See `papers/FC/Draft Copy.pdf` and `other/file.pdf`"
     shown, offsets = _paper_line(line, "papers")
@@ -453,7 +453,7 @@ def test_paper_reader_shows_titles_and_sends_the_selected_path(tmp_path, monkeyp
     from prompt_toolkit import PromptSession
     from prompt_toolkit.document import Document
 
-    from abc_harness.interfaces import chat
+    from abc_harness.interfaces.terminal import chat
 
     folder = tmp_path / "papers"
     for name in ("FC", "AFT"):
@@ -481,7 +481,7 @@ def test_enter_confirms_paper_before_sending_question(tmp_path, monkeypatch, nav
     from prompt_toolkit.input.defaults import create_pipe_input
     from prompt_toolkit.output import DummyOutput
 
-    from abc_harness.interfaces import chat
+    from abc_harness.interfaces.terminal import chat
 
     folder = tmp_path / "papers"
     folder.mkdir()
@@ -520,7 +520,7 @@ def test_chat_ctrl_c_clears_and_only_a_quick_repeat_exits(tmp_path, monkeypatch,
     from prompt_toolkit.input.defaults import create_pipe_input
     from prompt_toolkit.output import DummyOutput
 
-    from abc_harness.interfaces import chat
+    from abc_harness.interfaces.terminal import chat
 
     clock = iter(times)
     monkeypatch.setattr(chat, "monotonic", lambda: next(clock))
@@ -545,7 +545,7 @@ def test_ctrl_c_shows_exit_hint_until_typing_resumes(tmp_path, monkeypatch):
     from prompt_toolkit.input.defaults import create_pipe_input
     from prompt_toolkit.output import DummyOutput
 
-    from abc_harness.interfaces import chat
+    from abc_harness.interfaces.terminal import chat
 
     session_type = prompt_toolkit.PromptSession
     hints = []

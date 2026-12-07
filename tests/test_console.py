@@ -1,4 +1,4 @@
-"""Live terminal output and the final metrics summary (console.Console, console.task_summary)."""
+"""Live terminal output and the final metrics summary (terminal.console.Console, common.events.task_summary)."""
 
 from __future__ import annotations
 
@@ -12,7 +12,8 @@ from test_literature import blocksim_plan
 from abc_harness.agent.loop import run_agent_task
 from abc_harness.execution.task import run_task
 from abc_harness.execution.trace import Trace, read_trace
-from abc_harness.interfaces import console
+from abc_harness.interfaces.common.events import cost_line, estimated_cost, folder_summary, task_summary
+from abc_harness.interfaces.terminal import console
 
 SECRET = "sk-ant-console-secret"
 
@@ -126,7 +127,7 @@ def test_the_listener_sees_events_after_redaction(tmp_path):
 
 def test_summary_lists_run_statistics_not_results(tmp_path, write_plan):
     result = run_task(write_plan(), FakeRunner(), lambda plan: ("approve", ""), runs_root=tmp_path)
-    summary = "\n".join(console.folder_summary(result.folder))
+    summary = "\n".join(folder_summary(result.folder))
     assert "── Run statistics of task" in summary and "Status: completed" in summary
     assert "Time: " in summary and "waiting for you" in summary
     runs = len(result.runs)
@@ -138,7 +139,7 @@ def test_summary_lists_run_statistics_not_results(tmp_path, write_plan):
 
 def test_agent_summary_counts_model_calls_tokens_and_tools(tmp_path):
     result, _, _ = run_watched(tmp_path, [tool_turn("describe_simulator", {"simulator": "blocksim"}), text_turn("Done.")])
-    summary = "\n".join(console.task_summary(result.manifest, result.events, [], result.folder))
+    summary = "\n".join(task_summary(result.manifest, result.events, [], result.folder))
     assert "Not kept" in summary
     assert "Model: 2 calls of 500" in summary and "tokens 200 in" in summary
     assert "Tools: describe_simulator 1; 0 refused or failed" in summary
@@ -162,9 +163,9 @@ def test_estimated_cost_prices_each_call_from_its_usage(tmp_path):
     trace.close()
     # 0.05*4 + 0.03*20 + 0.5*0.20 + 0.02*5 = 1.00; the summary call: 0.01*4 + 0.001*20 = 0.06
     events = read_trace(tmp_path / "trace.jsonl")
-    totals, priced, unknown = console.estimated_cost(events, "claude-opus-5-5")
+    totals, priced, unknown = estimated_cost(events, "claude-opus-5-5")
     assert round(totals["USD"], 6) == 1.06 and priced == {"claude-opus-5-5"} and unknown == set()
-    line = console.cost_line(*console.estimated_cost(events, "claude-opus-5-5"))
+    line = cost_line(*estimated_cost(events, "claude-opus-5-5"))
     assert line == "Estimated cost: JPY 169 at list prices for claude-opus-5-5 (an estimate, not a bill)"  # $1.06
 
 
@@ -178,15 +179,15 @@ def test_cny_and_usd_prices_are_summed_apart(tmp_path):
                 usage={"input_tokens": 100_000, "cache_read_input_tokens": 1_000_000, "output_tokens": 100_000})
     trace.close()
     events = read_trace(tmp_path / "trace.jsonl")
-    totals, _, _ = console.estimated_cost(events)
+    totals, _, _ = estimated_cost(events)
     assert round(totals["USD"], 6) == 4.0 and round(totals["CNY"], 6) == 9.4
     # one total in yen: $4.00 / 0.006281 + CNY 9.40 / 0.04186 = 636.8 + 224.6
-    assert console.cost_line(*console.estimated_cost(events)).startswith("Estimated cost: JPY 861 at")
+    assert cost_line(*estimated_cost(events)).startswith("Estimated cost: JPY 861 at")
 
 
 def test_unknown_models_are_named_not_guessed(tmp_path):
     result, _, _ = run_watched(tmp_path, [text_turn("Done.")])
-    summary = "\n".join(console.task_summary(result.manifest, result.events, [], result.folder))
+    summary = "\n".join(task_summary(result.manifest, result.events, [], result.folder))
     assert "Estimated cost: unknown (no list price for scripted)" in summary
 
 

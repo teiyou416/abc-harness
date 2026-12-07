@@ -17,7 +17,7 @@ from abc_harness.execution.results import rebuild
 from abc_harness.execution.sessions import ASK, CHAT, TUNING, ResumeError, SessionFolder, read_session_file
 from abc_harness.execution.task import run_task
 from abc_harness.interfaces import cli
-from abc_harness.interfaces.chat import pick_session, run_chat
+from abc_harness.interfaces.terminal.chat import pick_session, run_chat
 
 REPLY = "A block off the main chain.\n\n## 3. A heading inside an answer\n\nTask `not-a-task`. Outcome: none.\n\nNo question."
 
@@ -312,7 +312,7 @@ def test_the_picker_moves_with_the_arrow_keys_picks_with_enter_and_leaves_with_e
     from prompt_toolkit.input.defaults import create_pipe_input
     from prompt_toolkit.output import DummyOutput
 
-    from abc_harness.interfaces.chat import choose_row
+    from abc_harness.interfaces.terminal.chat import choose_row
 
     with create_pipe_input() as keyboard:
         keyboard.send_text(keys)

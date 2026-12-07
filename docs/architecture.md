@@ -37,17 +37,19 @@ table or stay within a layer. Planning and literature are peers. The
 
 | Layer | Source | Responsibility |
 |---|---|---|
-| Entry | [`interfaces/__init__.py`](../src/abc_harness/interfaces/__init__.py) | Interface package. |
-| Entry | [`interfaces/cli.py`](../src/abc_harness/interfaces/cli.py) | Argument parsing, runner and model selection, approval prompts, command dispatch. |
-| Entry | [`interfaces/chat.py`](../src/abc_harness/interfaces/chat.py) | The terminal chat: interactive prompt, slash commands, picking a session to resume, skill selection. |
-| Entry | [`interfaces/session_loop.py`](../src/abc_harness/interfaces/session_loop.py) | What every chat task gets (model and effort switching, auto mode, pinned skills, limits, running cost) and the open chat session (new, resume, run a request, stop it on Ctrl-C), for any entry point. |
-| Entry | [`interfaces/dashboard.py`](../src/abc_harness/interfaces/dashboard.py) | `abc-harness dashboard`: the local web server on 127.0.0.1, its Host, Origin and JSON guards, the routes, the server-sent event stream, the allowlist of session files it serves, and redaction of every response. |
-| Entry | [`interfaces/page_chat.py`](../src/abc_harness/interfaces/page_chat.py) | The chat session the dashboard drives: its loop on the main thread fed by a queue, the pending question or plan, Stop by SIGINT, and the output the page shows. |
-| Entry | [`interfaces/static/`](../src/abc_harness/interfaces/static/) | The dashboard page: HTML, CSS, and one script per view, with no build step and nothing loaded from elsewhere. |
-| Entry | [`interfaces/tuning.py`](../src/abc_harness/interfaces/tuning.py) | Load and filter tuning tasks, approve plans, collect scores and trace statistics. |
-| Entry | [`interfaces/console.py`](../src/abc_harness/interfaces/console.py) | What to say about each trace event, task summary and estimated costs. |
-| Entry | [`interfaces/key_setup.py`](../src/abc_harness/interfaces/key_setup.py) | First-run prompt for the model (when none is set) and the keys a command lacks; saves them to `.env`. |
-| Entry | [`interfaces/terminal.py`](../src/abc_harness/interfaces/terminal.py) | How the terminal looks: color switch, palette by line kind, the animated status line, the chat's opening coin. Knows nothing about trace events. |
+| Entry | [`interfaces/__init__.py`](../src/abc_harness/interfaces/__init__.py) | Interface package. `terminal/` and `web/` are the two front ends and never import each other; both use `common/`, which imports neither. Only `cli.py` sees all three. |
+| Entry | [`interfaces/cli.py`](../src/abc_harness/interfaces/cli.py) | Argument parsing, runner and model selection, approval prompts, command dispatch; starts the terminal chat or the dashboard. |
+| Entry | [`interfaces/common/events.py`](../src/abc_harness/interfaces/common/events.py) | What to say about a task, for any front end: the line and status for each trace event, the task summary, the chat's running cost, and estimated costs. |
+| Entry | [`interfaces/common/session_loop.py`](../src/abc_harness/interfaces/common/session_loop.py) | What every chat task gets (model and effort switching, auto mode, pinned skills, limits, running cost) and the open chat session (new, resume, run a request, stop it on Ctrl-C), for any front end. |
+| Entry | [`interfaces/common/keys.py`](../src/abc_harness/interfaces/common/keys.py) | Where to get each API key, shown by the terminal prompt and the dashboard. |
+| Entry | [`interfaces/terminal/chat.py`](../src/abc_harness/interfaces/terminal/chat.py) | The terminal chat: interactive prompt, slash commands, picking a session to resume, skill selection. |
+| Entry | [`interfaces/terminal/console.py`](../src/abc_harness/interfaces/terminal/console.py) | Live terminal output of a task: the event text from `common/events.py`, drawn under the status line. |
+| Entry | [`interfaces/terminal/display.py`](../src/abc_harness/interfaces/terminal/display.py) | How the terminal looks: color switch, palette by line kind, the animated status line, the chat's opening coin. Knows nothing about trace events. |
+| Entry | [`interfaces/terminal/key_setup.py`](../src/abc_harness/interfaces/terminal/key_setup.py) | First-run prompt for the model (when none is set) and the keys a command lacks; saves them to `.env`. |
+| Entry | [`interfaces/terminal/tuning.py`](../src/abc_harness/interfaces/terminal/tuning.py) | Load and filter tuning tasks, approve plans, collect scores and trace statistics. |
+| Entry | [`interfaces/web/server.py`](../src/abc_harness/interfaces/web/server.py) | `abc-harness dashboard`: the local web server on 127.0.0.1, its Host, Origin and JSON guards, the routes, the server-sent event stream, the allowlist of session files it serves, and redaction of every response. |
+| Entry | [`interfaces/web/page_chat.py`](../src/abc_harness/interfaces/web/page_chat.py) | The chat session the dashboard drives: its loop on the main thread fed by a queue, the pending question or plan, Stop by SIGINT, and the output the page shows. |
+| Entry | [`interfaces/web/static/`](../src/abc_harness/interfaces/web/static/) | The dashboard page: HTML, CSS, and one script per view, with no build step and nothing loaded from elsewhere. |
 | Entry | [`__init__.py`](../src/abc_harness/__init__.py) | CLI entry point. |
 | Agent | [`agent/loop.py`](../src/abc_harness/agent/loop.py) | The agent loop: call the model, run the requested tools, compress the context at the soft limit. |
 | Agent | [`agent/session.py`](../src/abc_harness/agent/session.py) | Per-request task lifecycle, previous-task context, the session folder, `session.md`, kept replies, and which sessions can be resumed. |
@@ -184,9 +186,9 @@ no accounts, and opens the browser.
 browser ──HTTP/SSE── server threads ──queues── main thread: chat session loop ── agent, runner
 ```
 
-- **One loop, two entry points.** `PageChat` (`interfaces/page_chat.py`) runs
+- **One loop, two entry points.** `PageChat` (`interfaces/web/page_chat.py`) runs
   the chat session loop on the main thread with `SessionLoop` and builds each
-  task with `ChatSetup` (`interfaces/session_loop.py`), as the terminal chat
+  task with `ChatSetup` (`interfaces/common/session_loop.py`), as the terminal chat
   does. It reads requests from a queue the server fills. Server threads only
   queue work and read state; they never call the agent. One request runs at a
   time; new and resume are refused while it runs. A session open in another
@@ -230,7 +232,7 @@ browser ──HTTP/SSE── server threads ──queues── main thread: chat
 | `GET /api/sessions/<folder>/<file>`, `/api/summary/<folder>/<task>` | one file on the allowlist; a kept task's run statistics |
 | `GET /api/keys`, `POST /api/keys` | per provider key and Modal token: set or not set, and the default model; `{values: {NAME: value}, default_model}` |
 
-Guards, in `interfaces/dashboard.py`:
+Guards, in `interfaces/web/server.py`:
 
 - A request whose `Host` is not `127.0.0.1:<port>` or `localhost:<port>` is
   refused, which stops DNS rebinding. A `POST` whose `Origin`, when present, is

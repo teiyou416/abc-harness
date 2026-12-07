@@ -114,6 +114,33 @@ def test_modules_import_only_their_own_or_lower_layers():
     assert not upward, "a lower layer imports a higher one: " + "; ".join(upward)
 
 
+FRONT_ENDS = {"terminal": {"common", "terminal"}, "web": {"common", "web"}, "common": {"common"}}
+
+
+def test_terminal_and_web_stay_apart():
+    """In interfaces/, terminal/ and web/ never import each other, and common/ imports neither (conventions §3)."""
+    import ast
+
+    crossed = []
+    for path in sorted((PACKAGE / "interfaces").rglob("*.py")):
+        parts = path.relative_to(PACKAGE / "interfaces").parts
+        allowed = FRONT_ENDS.get(parts[0]) if len(parts) > 1 else None
+        if allowed is None:
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.ImportFrom) and node.module:
+                targets = [node.module] + [f"{node.module}.{a.name}" for a in node.names]
+            elif isinstance(node, ast.Import):
+                targets = [a.name for a in node.names]
+            else:
+                continue
+            for target in targets:
+                part = target.split(".")
+                if part[:2] == ["abc_harness", "interfaces"] and len(part) > 2 and part[2] not in allowed:
+                    crossed.append(f"interfaces/{'/'.join(parts)} imports {target}")
+    assert not crossed, "terminal/, web/ and common/ must stay apart: " + "; ".join(sorted(set(crossed)))
+
+
 def test_every_module_is_in_the_module_map():
     text = (DOCS / "architecture.md").read_text(encoding="utf-8")
     section = text.split("## Module map", 1)[1].split("\n## ", 1)[0]

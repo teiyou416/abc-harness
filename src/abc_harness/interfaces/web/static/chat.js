@@ -19,12 +19,19 @@
     return "text";
   }
 
-  function addLine(text) {
+  // `given` is the kind the server sent, if any: the agent's final reply ("answer") is Markdown and is rendered.
+  function addLine(text, given) {
     const log = $("log");
     const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
-    const kind = kindOf(text);
-    const shown = text.replace(/^\n/, "");
-    log.append(el("div", { class: `line ${kind}` }, kind === "request" ? shown.replace(/^›\s*/, "") : shown));
+    if (given === "answer") {
+      const body = el("div", { class: "markdown answer" });
+      body.innerHTML = Markdown.render(text);
+      log.append(body);
+    } else {
+      const kind = kindOf(text);
+      const shown = text.replace(/^\n/, "");
+      log.append(el("div", { class: `line ${kind}` }, kind === "request" ? shown.replace(/^›\s*/, "") : shown));
+    }
     if (atBottom) log.scrollTop = log.scrollHeight;
   }
 
@@ -206,7 +213,7 @@
     const events = new EventSource("/api/events");
     events.onmessage = (message) => {
       const item = JSON.parse(message.data);
-      if (item.type === "line") addLine(item.text);
+      if (item.type === "line") addLine(item.text, item.kind);
       else if (item.type === "session") sessionOpened(item);
       else if (item.type === "status") setStatus(item.text, item.spend, item.usage);
       else if (item.type === "prompt") { if (state) showPrompt(item.prompt); refresh(); }

@@ -162,3 +162,13 @@ button.link-inline { border: 0; background: none; padding: 0; color: var(--accen
 #prompt-text, #request { margin-top: 0.5rem; }
 .buttons { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
 #request-form { display: flex; flex-direction: column; }
+
+/* Keys */
+#keys { overflow: auto; padding: 1rem 1.5rem 3rem; }
+#keys-form { max-width: 64rem; }
+#key-table { border-collapse: collapse; width: 100%; margin: 0.75rem 0; }
+#key-table th, #key-table td { text-align: left; padding: 0.5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+#key-table input { width: 100%; font-family: var(--mono); }
+.small { font-size: 0.8rem; }
+.badge { white-space: nowrap; display: inline-block; padding: 0.05rem 0.5rem; border-radius: 999px; font-size: 0.8rem; border: 1px solid var(--line); color: var(--muted); }
+.badge.ok { color: var(--ok); border-color: var(--ok); }

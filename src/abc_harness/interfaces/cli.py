@@ -299,36 +299,43 @@ def _chat(
 
 
 def _dashboard(args: argparse.Namespace) -> int:
-    """The dashboard starts without the model's key or the Modal token: the page says what is missing, and a
-    request makes the model and the runner once they are there."""
+    """The dashboard starts without the model's key or the Modal token: the page says what is missing, its Keys
+    page saves them, and a request makes the model and the runner once they are there."""
     from abc_harness.agent.session import ChatSession
-    from abc_harness.interfaces.dashboard import Dashboard, serve
+    from abc_harness.interfaces.dashboard import Dashboard, Keys, serve
     from abc_harness.interfaces.page_chat import PageChat
     from abc_harness.literature import HttpFetcher, Literature
 
-    secrets = Secrets.load(args.env_file, names=(*API_KEY_NAMES, *MODAL_TOKEN_NAMES, S2_KEY, MODEL_SETTING,
-                                                 EFFORT_SETTING, RUNNER_SETTING))  # fmt: skip
-    key = _key_lookup(secrets)
+    keys = Keys(args.env_file, (*API_KEY_NAMES, *MODAL_TOKEN_NAMES, S2_KEY, MODEL_SETTING, EFFORT_SETTING,
+                                RUNNER_SETTING), MODAL_TOKEN_NAMES, MODEL_SETTING, DEFAULT_MODEL)  # fmt: skip
     try:
-        name, effort = default_model(args, secrets)
+        name, effort = default_model(args, keys.secrets)
     except ValueError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
     try:
-        model = make_model(name, effort, key)
+        model = make_model(name, effort, keys.get)
     except ModelUnavailable:
         model = None
     try:
         runner = make_runner(args)
     except (RunnerError, ValueError):
         runner = None
-    literature = Literature(HttpFetcher(), secrets.get(S2_KEY) if secrets.has(S2_KEY) else None)
-    setup = ChatSetup(model, runner, key, literature, secrets.redact, args.library, args.skills_dir,
+
+    def missing(model_name: str) -> list[str]:
+        spec = MODELS.get(model_name)
+        needed = [spec.provider.key_name] if spec else []
+        runner_name = args.runner or (keys.get(RUNNER_SETTING) or DEFAULT_RUNNER).lower()
+        needed += MODAL_TOKEN_NAMES if runner_name == "modal" else ()
+        return [n for n in needed if not keys.has(n)]
+
+    literature = Literature(HttpFetcher(), keys.get(S2_KEY))
+    setup = ChatSetup(model, runner, keys.get, literature, keys.redact, args.library, args.skills_dir,
                       args.time_limit_seconds, args.llm_call_limit, args.cloud_limit_usd,
                       auto={"on": args.auto})  # fmt: skip
     chat = PageChat(setup, lambda resume=None: ChatSession(args.runs_dir, resume=resume), (name, effort),
-                    make_runner=lambda: make_runner(args))  # fmt: skip
-    return serve(Dashboard(args.runs_dir, secrets.redact, chat), args.port, open_browser=not args.no_browser)
+                    make_runner=lambda: make_runner(args), missing_keys=missing)  # fmt: skip
+    return serve(Dashboard(args.runs_dir, keys.redact, chat, keys), args.port, open_browser=not args.no_browser)
 
 
 def _tune(

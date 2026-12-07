@@ -24,15 +24,18 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
+from abc_harness.agent.model import MODELS
+from abc_harness.agent.secrets import Secrets, save_env_values
 from abc_harness.agent.session import resumable_sessions
 from abc_harness.execution import record
 from abc_harness.execution.experiment_index import session_rows
 from abc_harness.execution.sessions import SESSION_FILE
 from abc_harness.interfaces.console import folder_summary
+from abc_harness.interfaces.key_setup import WHERE
 from abc_harness.interfaces.page_chat import PageChat, Refused
 
 STATIC = Path(__file__).parent / "static"
-STATIC_FILES = ("index.html", "style.css", "app.js", "markdown.js", "sessions.js", "chat.js")
+STATIC_FILES = ("index.html", "style.css", "app.js", "markdown.js", "sessions.js", "chat.js", "keys.js")
 DEFAULT_PORT, PORT_TRIES = 8765, 10  # when the port is busy, try the next 9
 MAX_BODY = 1 << 20
 # What the page may load: its own files and nothing else. The page has no inline script or style.
@@ -53,13 +56,99 @@ TEXT_TYPES = {".md", ".json", ".jsonl", ".toml", ".diff", ".py"}
 PING_SECONDS = 15  # a comment line on a quiet event stream, so a closed page is noticed
 
 
+class Keys:
+    """The API keys and Modal token in `.env`, read again after the page saves one: the next task uses it without
+    a restart and `redact` covers it at once. Only the names in `keys` and `modal` can be saved, and no answer
+    ever holds a key or any part of one (AGENTS.md hard rule 5)."""
+
+    def __init__(self, env_file: Path, names: tuple[str, ...], modal: tuple[str, ...], model_setting: str,
+                 fallback_model: str) -> None:  # fmt: skip
+        self.env_file, self.names, self.modal = env_file, names, modal
+        self.model_setting, self.fallback_model = model_setting, fallback_model
+        self.reload()
+
+    def reload(self) -> None:
+        self.secrets = Secrets.load(self.env_file, names=self.names)
+
+    def get(self, name: str) -> str | None:
+        secrets = self.secrets
+        return secrets.get(name) if secrets.has(name) else None
+
+    def has(self, name: str) -> bool:
+        return self.secrets.has(name)
+
+    def redact(self, text: str) -> str:
+        return self.secrets.redact(text)
+
+    def listing(self) -> dict[str, Any]:
+        """Per provider: its models, the key it needs, and whether that key is set; the same for the Modal token;
+        and the default model."""
+        providers: dict[str, dict[str, Any]] = {}
+        for name, spec in MODELS.items():
+            row = providers.setdefault(spec.provider.key_name, {"provider": spec.provider.name,
+                                                                "key": spec.provider.key_name, "models": []})  # fmt: skip
+            row["models"].append(name)
+        secrets = self.secrets
+        return {
+            "providers": [{**row, "set": secrets.has(row["key"]), "where": WHERE.get(row["key"], "")}
+                          for row in providers.values()],
+            "modal": [{"key": name, "set": secrets.has(name), "where": WHERE.get(name, "")} for name in self.modal],
+            "default_model": secrets.get(self.model_setting) if secrets.has(self.model_setting) else self.fallback_model,
+            "models": list(MODELS),
+            "env_file": str(self.env_file),
+        }  # fmt: skip
+
+    def save(self, body: dict[str, Any]) -> list[str]:
+        """Save the keys in `body["values"]` and the default model, all or nothing. Returns the names saved."""
+        values = body.get("values") or {}
+        if not isinstance(values, dict):
+            raise Refused(HTTPStatus.BAD_REQUEST, "values maps a key's name to its value")
+        allowed = {row["key"] for row in self.listing()["providers"]} | set(self.modal)
+        unknown = sorted(str(name) for name in values if name not in allowed)
+        if unknown:
+            raise Refused(HTTPStatus.BAD_REQUEST, f"not a key the dashboard sets: {', '.join(unknown)}; nothing was saved")
+        entries: dict[str, str] = {}
+        for name, value in values.items():
+            if not isinstance(value, str):
+                raise Refused(HTTPStatus.BAD_REQUEST, f"{name} must be text; nothing was saved")
+            value = value.strip()
+            if any(c.isspace() for c in value):
+                raise Refused(HTTPStatus.BAD_REQUEST, f"{name} contains a space; nothing was saved. Check the key.")
+            if value:
+                entries[name] = value
+        default = body.get("default_model")
+        if default is not None:
+            if default not in MODELS:
+                raise Refused(HTTPStatus.BAD_REQUEST, f"unknown model {default!r}; nothing was saved")
+            entries[self.model_setting] = default
+        if not entries:
+            raise Refused(HTTPStatus.BAD_REQUEST, "nothing to save")
+        save_env_values(self.env_file, entries)
+        self.reload()
+        return sorted(entries)
+
+
 class Dashboard:
     """What the server serves. `redact` scrubs keys from everything sent to the browser."""
 
-    def __init__(self, runs_root: Path, redact: Callable[[str], str], chat: PageChat | None = None) -> None:
+    def __init__(self, runs_root: Path, redact: Callable[[str], str], chat: PageChat | None = None,
+                 keys: Keys | None = None) -> None:  # fmt: skip
         self.runs_root = runs_root
         self.redact = redact
         self.chat = chat
+        self.keys = keys
+
+    def keys_or_refuse(self) -> Keys:
+        if self.keys is None:
+            raise Refused(HTTPStatus.NOT_FOUND, "this dashboard does not set keys")
+        return self.keys
+
+    def save_keys(self, body: dict[str, Any]) -> dict[str, Any]:
+        keys = self.keys_or_refuse()
+        saved = keys.save(body)
+        if self.chat is not None:
+            self.chat.keys_saved(saved, body.get("default_model"))
+        return {"saved": saved, **keys.listing()}
 
     def chat_or_refuse(self) -> PageChat:
         if self.chat is None:
@@ -217,6 +306,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_json(app.chat_or_refuse().state())
         if path == "/api/events":
             return self._send_events(app.chat_or_refuse())
+        if path == "/api/keys":
+            return self._send_json(app.keys_or_refuse().listing())
         parts = path.split("/")
         if len(parts) == 4 and parts[:3] == ["", "api", "sessions"]:
             return self._send_json(app.session(parts[3]))
@@ -233,6 +324,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/stop": lambda: self.server.app.chat_or_refuse().stop(),
             "/api/session": lambda: self.server.app.chat_or_refuse().session(body),
             "/api/settings": lambda: self.server.app.chat_or_refuse().settings(body),
+            "/api/keys": lambda: self.server.app.save_keys(body),
         }
         if path not in actions:
             raise Refused(HTTPStatus.NOT_FOUND, f"no such action: {path}")
@@ -243,6 +335,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             seen = int(self.headers.get("Last-Event-ID") or 0)
         except ValueError:
+            seen = 0
+        if seen > chat.seq:  # the page saw a dashboard that has since restarted: send everything
             seen = 0
         self.send_response(HTTPStatus.OK)
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")

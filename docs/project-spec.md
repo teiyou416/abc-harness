@@ -26,7 +26,7 @@ compaction and retries' elapsed time, must fit within the remaining active time.
 Preserve partial results on a stop. The MVP excludes sub-agents, custom tools,
 additional simulators, automatic retries of failed simulations and memory
 across chat sessions: the [experiment index](#what-each-task-saves) and `chat --resume` are lookups of saved records, not memory the agent carries.
-A local web page next to the chat comes after the MVP ([M9](development-plan.md#m9-dashboard-planned), [design](dashboard.md)).
+A local web page next to the chat, the dashboard, is beyond the MVP ([M9](development-plan.md#m9-dashboard), [how it works](architecture.md#dashboard)).
 
 ## Limits
 

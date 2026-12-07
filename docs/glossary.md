@@ -43,7 +43,7 @@ Everything from starting `abc-harness chat` until leaving it (or `/new`), and wh
 _Avoid_: conversation, thread, conversation task
 
 **Dashboard**:
-The local web page `abc-harness dashboard` serves on 127.0.0.1, next to the terminal: it reads the sessions in `runs/` ([design](dashboard.md)). One researcher on one machine; no accounts.
+The local web page `abc-harness dashboard` serves on 127.0.0.1, next to the terminal: it does what `chat` does, reads the sessions in `runs/`, and saves keys to `.env` ([how it works](architecture.md#dashboard)). One researcher on one machine; no accounts.
 _Avoid_: web UI, GUI, frontend, console (Console is the terminal's live output)
 
 **Session summary**:

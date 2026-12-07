@@ -45,13 +45,16 @@ class PageChat:
     `setup` builds each task. Its model may be None when the dashboard started without the model's key; then
     `wanted` (model name, effort) is made when a request comes. `make_runner` makes the runner the same way
     when `setup.runner` is None. `stop` interrupts the running task; by default it sends SIGINT to this process.
+    `missing_keys(model)` names the keys a task with that model would lack.
     """
 
     def __init__(
         self, setup: ChatSetup, new_session: Callable[..., ChatSession], wanted: tuple[str, str],
         make_runner: Callable[[], Any] | None = None, stop: Callable[[], None] | None = None,
+        missing_keys: Callable[[str], list[str]] | None = None,
     ) -> None:
         self.setup = setup
+        self.missing_keys = missing_keys or (lambda model: [])
         self.new_session = new_session
         self.wanted = wanted
         self.make_runner = make_runner
@@ -251,6 +254,7 @@ class PageChat:
             "limits": {"time_limit_seconds": setup.time_limit_seconds, "llm_call_limit": setup.llm_call_limit,
                        "cloud_limit_usd": setup.cloud_limit_usd},
             "spend": setup.spend.lines(), "spend_short": setup.spend.short(),
+            "missing_keys": self.missing_keys(name),
         }  # fmt: skip
 
     def request(self, body: dict[str, Any]) -> dict[str, Any]:
@@ -303,6 +307,21 @@ class PageChat:
         if "error" in result:
             raise Refused(HTTPStatus.CONFLICT, result["error"])
         return result
+
+    def keys_saved(self, names: list[str], default_model: str | None) -> None:
+        """After the page saved keys: the following tasks use them. A running task keeps the clients it has."""
+        setup = self.setup
+        if setup.model is None:
+            if default_model in MODELS:
+                self.wanted = (default_model, closest_effort(default_model, self.wanted[1]))
+            setup.switch(*self.wanted)  # stays None while its key is still missing
+        elif setup.model is not None and MODELS.get(setup.model.name) and \
+                MODELS[setup.model.name].provider.key_name in names:  # fmt: skip
+            setup.switch(*self._current())  # a new key for the model in use
+        if setup.runner is not None and self.make_runner is not None and any("MODAL" in n for n in names):
+            setup.runner = None  # made again, with the new token, when the next request comes
+        self._line(f"Saved {', '.join(names)}; the following tasks use them.")
+        self.publish({"type": "state"})
 
     def settings(self, body: dict[str, Any]) -> dict[str, Any]:
         """Auto mode, the model or the effort for the following tasks."""

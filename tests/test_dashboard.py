@@ -20,8 +20,9 @@ from doubles.scripted_model import (
 )
 from test_literature import blocksim_plan
 
+from abc_harness.agent.model import API_KEY_NAMES
 from abc_harness.agent.session import ChatSession
-from abc_harness.interfaces.dashboard import Dashboard, bind
+from abc_harness.interfaces.dashboard import Dashboard, Keys, bind
 from abc_harness.interfaces.page_chat import PageChat
 from abc_harness.interfaces.session_loop import AUTO_MODE, ChatSetup
 from abc_harness.planning.approval import read_decisions
@@ -213,14 +214,14 @@ def pending(kind):
     return lambda state: (state["pending"] or {}).get("kind") == kind
 
 
-def drive(tmp_path, model, script, runner=None, auto=False, runs=None):
+def drive(tmp_path, model, script, runner=None, auto=False, runs=None, keys=None):
     """Run `script(client, chat)` against a dashboard whose chat loop runs here; return the chat."""
     setup = ChatSetup(model, runner or FakeRunner(), key=lambda _name: None, literature=None, redact=lambda s: s,
                       library_dir=None, skills_dir=tmp_path / "skills", time_limit_seconds=600, llm_call_limit=50,
                       cloud_limit_usd=3.0, auto={"on": auto})  # fmt: skip
     runs = runs or tmp_path / "runs"
     chat = PageChat(setup, lambda resume=None: ChatSession(runs, resume=resume), ("scripted-model", "high"))
-    server = bind(Dashboard(runs, lambda s: s, chat), 0)
+    server = bind(Dashboard(runs, lambda s: s, chat, keys), 0)
     threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
     client = Client(server.port)
     errors = []
@@ -250,10 +251,11 @@ def drive(tmp_path, model, script, runner=None, auto=False, runs=None):
     return chat
 
 
-def events(client, until, timeout=10.0):
-    """Read the event stream from its start until `until(item)`; return the items read."""
+def events(client, until, timeout=10.0, last_seen=None):
+    """Read the event stream from its start (or after `last_seen`) until `until(item)`; return the items read."""
     connection = http.client.HTTPConnection("127.0.0.1", client.port, timeout=timeout)
-    connection.request("GET", "/api/events", headers={"Host": client.host})
+    headers = {"Host": client.host} | ({"Last-Event-ID": str(last_seen)} if last_seen is not None else {})
+    connection.request("GET", "/api/events", headers=headers)
     response = connection.getresponse()
     assert response.status == 200 and response.getheader("Content-Type").startswith("text/event-stream")
     items = []
@@ -285,6 +287,10 @@ def test_a_request_runs_through_approval_and_its_output_arrives_over_sse(tmp_pat
         wait_for(client, idle)
         lines = [i["text"] for i in events(client, lambda i: "Run statistics" in i.get("text", "")) if i["type"] == "line"]
         assert lines[1] == "› Run it." and any("approved" in line for line in lines)
+        later = events(client, lambda i: True, last_seen=3)
+        assert later[0]["seq"] == 4  # a reconnecting page gets what it missed
+        restarted = events(client, lambda i: True, last_seen=10**6)
+        assert restarted[0]["seq"] == 1  # a page from before a restart gets everything
 
     chat = drive(tmp_path, ScriptedModel(experiment()), script)
     (turn,) = chat.loop.session.turns
@@ -417,3 +423,72 @@ def test_without_a_model_a_request_says_what_is_missing(tmp_path):
 
     chat = drive(tmp_path, ScriptedModel([]), script)
     assert chat.loop.session.turns == []
+
+
+# The Keys page
+
+KEY = "sk-test-0123456789abcdef"
+
+
+def keys_for(tmp_path):
+    env = tmp_path / "keys.env"
+    env.write_text("# my keys\nABC_HARNESS_RUNNER=docker\n")
+    return Keys(env, (*API_KEY_NAMES, "MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET", "ABC_HARNESS_MODEL"),
+                ("MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET"), "ABC_HARNESS_MODEL", "deepseek-flash")  # fmt: skip
+
+
+@pytest.fixture
+def no_host_keys(monkeypatch):
+    for name in (*API_KEY_NAMES, "MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET", "ABC_HARNESS_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+
+
+def test_keys_are_saved_to_env_and_never_sent_back(tmp_path, served, no_host_keys):
+    keys = keys_for(tmp_path)
+    client = served(Dashboard(tmp_path / "runs", keys.redact, keys=keys))
+    status, listing = client.json("GET", "/api/keys")
+    deepseek = next(p for p in listing["providers"] if p["key"] == "DEEPSEEK_API_KEY")
+    assert status == 200 and not deepseek["set"] and "deepseek-flash" in deepseek["models"] and deepseek["where"]
+    status, _, body = client.call("POST", "/api/keys", {"values": {"DEEPSEEK_API_KEY": f"  {KEY} \n", "OPENAI_API_KEY": ""},
+                                                        "default_model": "deepseek-v4-pro"})
+    saved = json.loads(body)
+    assert status == 200 and saved["saved"] == ["ABC_HARNESS_MODEL", "DEEPSEEK_API_KEY"] and KEY.encode() not in body
+    assert next(p for p in saved["providers"] if p["key"] == "DEEPSEEK_API_KEY")["set"]
+    assert saved["default_model"] == "deepseek-v4-pro"
+    text = keys.env_file.read_text()
+    assert f"DEEPSEEK_API_KEY={KEY}" in text and "# my keys" in text and "OPENAI_API_KEY" not in text
+    assert keys.get("DEEPSEEK_API_KEY") == KEY  # the next task uses it without a restart
+    assert keys.redact(f"leaked {KEY}") == "leaked [REDACTED]"  # and redaction covers it at once
+    assert KEY.encode() not in client.get("/api/keys")[2]
+
+
+@pytest.mark.parametrize("body", [
+    {"values": {"DEEPSEEK_API_KEY": KEY, "OPENAI_API_KEY": "sk-two words"}},  # a space: nothing is saved
+    {"values": {"DEEPSEEK_API_KEY": KEY, "PATH": "/tmp"}},  # not a key the page sets
+    {"values": {"DEEPSEEK_API_KEY": KEY}, "default_model": "no-such-model"},
+    {"values": {"DEEPSEEK_API_KEY": 12345}},
+    {"values": {}},
+])
+def test_a_refused_value_saves_nothing(tmp_path, served, no_host_keys, body):
+    keys = keys_for(tmp_path)
+    before = keys.env_file.read_text()
+    client = served(Dashboard(tmp_path / "runs", keys.redact, keys=keys))
+    status, _, answer = client.call("POST", "/api/keys", body)
+    assert status == 400 and KEY.encode() not in answer and b"two words" not in answer
+    assert keys.env_file.read_text() == before and not keys.has("DEEPSEEK_API_KEY")
+
+
+def test_the_chat_names_a_missing_key_until_the_keys_page_saves_it(tmp_path, no_host_keys):
+    keys = keys_for(tmp_path)
+
+    def script(client, chat):
+        chat.setup.model, chat.setup.key = None, keys.get
+        chat.wanted = ("deepseek-flash", "high")
+        chat.missing_keys = lambda model: [n for n in ("DEEPSEEK_API_KEY",) if not keys.has(n)]
+        assert client.json("GET", "/api/state")[1]["missing_keys"] == ["DEEPSEEK_API_KEY"]
+        status, _ = client.json("POST", "/api/keys", {"values": {"DEEPSEEK_API_KEY": KEY}})
+        assert status == 200 and client.json("GET", "/api/state")[1]["missing_keys"] == []
+        assert chat.setup.switch("deepseek-flash", "high") is None  # the model can be made now
+
+    drive(tmp_path, ScriptedModel([]), script, keys=keys)
+

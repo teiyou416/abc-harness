@@ -173,6 +173,71 @@ under `sessions/`. The index is rebuilt whole from the session folders and holds
 answer and evidence. Tuning questions also supply reference points, reading-tool
 results and the number of proposed plans. See [what a task folder holds](#what-a-task-folder-holds).
 
+## Dashboard
+
+`abc-harness dashboard` serves a local web page that does what `chat` does,
+next to the terminal; [dashboard.md](dashboard.md) gives the decisions behind
+it. It listens on `127.0.0.1` only (port 8765, else the next free of 9), with
+no accounts, and opens the browser.
+
+```
+browser ──HTTP/SSE── server threads ──queues── main thread: chat session loop ── agent, runner
+```
+
+- **One loop, two entry points.** `PageChat` (`interfaces/page_chat.py`) runs
+  the chat session loop on the main thread with `SessionLoop` and builds each
+  task with `ChatSetup` (`interfaces/session_loop.py`), as the terminal chat
+  does. It reads requests from a queue the server fills. Server threads only
+  queue work and read state; they never call the agent. One request runs at a
+  time; new and resume are refused while it runs. A session open in another
+  process cannot be resumed (`active.pid`).
+- **Questions and approvals.** The `ask` and `review` callbacks publish a
+  pending prompt (a question, or the rendered plan with its diff) and block
+  until `POST /api/answer` delivers the answer: approve, revise (with a
+  comment), or reject. The approval records `researcher`, as in the terminal.
+  The active-runtime clock stops while it waits, and a reload shows the
+  prompt again.
+- **Stop.** Stop sends `SIGINT` to the process, the path Ctrl-C takes: the
+  task stops, its containers are removed and its report is written. A Stop
+  that arrives after the task ended does nothing; Ctrl-C in the dashboard's
+  terminal with no task running quits.
+- **Output.** Each trace event goes through a `Console`, as in the terminal;
+  its lines, its status line and the loop's own lines go to the page as
+  server-sent events, the last 2000 kept for a page that connects later.
+- **Keys.** The page saves a provider key, the Modal token or the default
+  model through `save_env_values` to the same `.env` the CLI uses, all or
+  nothing (a value with whitespace saves nothing), then reads `.env` again: the
+  next task uses the key and redaction covers it at once. The dashboard starts
+  without the model's key or the Modal token and makes the model and the
+  runner when they are there.
+
+| Method and path | Does |
+|---|---|
+| `GET /`, `/static/<file>` | the page: `index.html`, `style.css`, `app.js`, `markdown.js`, and one script per view |
+| `GET /api/state` | the session and its tasks, whether a task runs, the pending prompt, the status line, auto mode, model and effort, limits, spend, missing keys |
+| `GET /api/events` | server-sent events: output lines, status line, pending prompt, state changed |
+| `POST /api/request`, `/api/answer`, `/api/stop` | `{text}`; `{id, answer}` or `{id, decision, comment}`; `{}` |
+| `POST /api/session`, `/api/settings` | `{action: "new"}` or `{action: "resume", folder}`; `{auto}`, `{model}`, `{effort}` |
+| `GET /api/sessions`, `/api/sessions/<folder>` | the sessions in `runs/`; one session's files on the allowlist and each kept task's run statistics |
+| `GET /api/sessions/<folder>/<file>`, `/api/summary/<folder>/<task>` | one file on the allowlist; a kept task's run statistics |
+| `GET /api/keys`, `POST /api/keys` | per provider key and Modal token: set or not set, and the default model; `{values: {NAME: value}, default_model}` |
+
+Guards, in `interfaces/dashboard.py`:
+
+- A request whose `Host` is not `127.0.0.1:<port>` or `localhost:<port>` is
+  refused, which stops DNS rebinding. A `POST` whose `Origin`, when present, is
+  not the dashboard's own, or without `Content-Type: application/json`, is
+  refused, so a page on another site cannot send a cross-site request to
+  approve a plan or spend cloud money (hard rule 3). There is no token.
+- Only an allowlist of session files is served (`session.md`, a kept task's
+  `report.md`, `figures/*.png|svg|py`, and JSON, Markdown, TOML and diff files
+  under `record/`), each path resolved and checked to stay in its session
+  folder: never `.env`, the trace, raw output, `runs/.cache/` or `tuning/`.
+- Every response passes through the secrets' `redact`; no response holds a key
+  or any part of one, and the server logs no request. The page allows only its
+  own scripts and styles; a served file comes with a sandbox policy, so an SVG
+  opened by itself runs no script.
+
 ## What a task folder holds
 
 A kept task's folder is `runs/<session folder>/<NN>-<plan title>/`

@@ -56,6 +56,7 @@ const App = (() => {
     document.getElementById("tabs").addEventListener("click", (event) => {
       if (event.target.dataset.tab) show(event.target.dataset.tab);
     });
+    window.addEventListener("hashchange", () => show(location.hash.slice(1)));
     const first = location.hash.slice(1);
     show(views[first] ? first : document.querySelector("#tabs button").dataset.tab);
   });

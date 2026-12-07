@@ -91,10 +91,12 @@
     $("spend").textContent = state.spend_short;
     $("spend").title = state.spend.join("\n");
     const problem = $("problem");
-    problem.hidden = state.model_ready;
-    if (!state.model_ready) {
-      problem.replaceChildren(`${state.model} has no API key yet, so a request cannot run. `,
-        App.hasView("keys") ? el("button", { type: "button", class: "link-inline", onclick: () => App.show("keys") }, "Add it on the Keys page.") : "Add it to .env.");
+    const missing = state.missing_keys || [];
+    problem.hidden = missing.length === 0 && state.model_ready;
+    if (!problem.hidden) {
+      const names = missing.length ? missing.join(" and ") : `the key for ${state.model}`;
+      problem.replaceChildren(`A request needs ${names}, which ${missing.length > 1 ? "are" : "is"} not set yet. `,
+        el("button", { type: "button", class: "link-inline", onclick: () => App.show("keys") }, "Add it on the Keys page."));
     }
     $("send").disabled = state.busy;
     $("stop").hidden = !state.running;
